@@ -1,10 +1,10 @@
 # Repository Guidelines
 
-Perfect Training Planner is an Astro 6 SSR app with React islands, TypeScript, Tailwind 4, Supabase auth, and Cloudflare Workers deployment. Use @context/foundation/prd.md, @context/foundation/tech-stack.md, and @context/foundation/infrastructure.md for product and stack decisions.
+Perfect Training Planner is an Astro 6 SSR app with React 19 islands, TypeScript, Tailwind 4, Supabase auth, shadcn/ui components, and Cloudflare Workers deployment. Use @context/foundation/prd.md, @context/foundation/tech-stack.md, and @context/foundation/infrastructure.md for product and stack decisions.
 
 ## Hard Rules
 
-- Use pnpm, not npm or bun; package manager and version are locked in @package.json.
+- Use pnpm, not npm, npx, or bun. The package manager and version are locked in @package.json.
 - Treat this as a Cloudflare Workers app. Use Wrangler/Workers commands only; do not switch to Cloudflare Pages commands.
 - Keep `.env`, `.env.production`, `.dev.vars`, Supabase keys, and Cloudflare tokens out of git and chat.
 - `SUPABASE_KEY` must be a publishable or anon key, never a `service_role` or `sb_secret_...` key.
@@ -13,28 +13,71 @@ Perfect Training Planner is an Astro 6 SSR app with React islands, TypeScript, T
 ## Commands
 
 - `pnpm install --frozen-lockfile` installs dependencies for CI-equivalent checks.
-- `pnpm dev` starts Astro dev with the Cloudflare adapter runtime.
-- `pnpm lint` runs type-aware ESLint and Prettier checks.
-- `pnpm build` runs the production Astro SSR build.
-- `pnpm preview` previews the built app locally.
+- `pnpm dev` starts the Astro dev server with the Cloudflare workerd runtime.
+- `pnpm build` runs the production SSR build (`@astrojs/cloudflare`).
+- `pnpm preview` previews the production build locally.
+- `pnpm lint` runs type-aware ESLint. `pnpm lint:fix` auto-fixes lint issues.
+- `pnpm format` runs Prettier (with prettier-plugin-astro and prettier-plugin-tailwindcss).
+- `pnpm exec supabase start` starts local Supabase (requires Docker).
 - `pnpm exec wrangler deploy` deploys the Worker after build gates pass.
+- `pnpm dlx shadcn@latest add [name]` adds a shadcn/ui component.
 
-## Project Structure
-
-- `src/pages/` contains Astro routes; auth API endpoints live in `src/pages/api/auth/`.
-- `src/components/` contains Astro and React UI; shadcn-style primitives live in `src/components/ui/`.
-- `src/lib/` holds shared helpers such as Supabase and `cn()` class merging.
-- `src/middleware.ts` resolves `context.locals.user` and protects routes listed in `PROTECTED_ROUTES`.
-- `context/foundation/` stores planning contracts; `context/deployment/` stores deployment history and runbooks.
-
-## Coding Conventions
-
-Use `@/*` imports for `src/*` paths, 2-space formatting, double quotes, semicolons, and 120-character lines per @.prettierrc.json and @tsconfig.json. Prefer Astro components for static route/layout work; use React components only for interactive UI. Use `cn()` from `@/lib/utils` for conditional Tailwind class merging.
+Pre-commit hooks: husky and lint-staged run `eslint --fix` on `*.{ts,tsx,astro}` and `prettier --write` on `*.{json,css,md}`.
 
 ## Testing And CI
 
-There is no test runner configured yet, so do not invent test commands. Before handoff, run `pnpm lint` and `pnpm build`; CI also runs `pnpm astro sync` on pushes and PRs to `master` via @.github/workflows/ci.yml.
+Before handoff, run `pnpm lint` and `pnpm build`.
+
+Test commands:
+
+- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
+- `pnpm test:ui` runs the Vitest React UI tests.
+- `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache.
+
+CI runs on pushes and pull requests to `master`. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
+
+## Architecture
+
+### Rendering mode
+
+Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages are server-rendered by default. API routes must export `const prerender = false`.
+
+### Auth flow
+
+- `src/lib/supabase.ts` creates a Supabase SSR client with `@supabase/ssr` and cookie-based sessions. It reads `SUPABASE_URL` and `SUPABASE_KEY` from `astro:env/server`. Both are server-only secrets declared in `astro.config.mjs` `env.schema`.
+- `src/middleware.ts` runs on every request. It resolves the current user, attaches it to `context.locals.user`, and redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- API endpoints: `src/pages/api/auth/{signin,signup,signout}.ts`.
+- Auth pages: `src/pages/auth/{signin,signup}.astro`.
+- Protected page example: `src/pages/dashboard.astro`.
+
+## Project Structure
+
+- `src/pages/` contains Astro routes. Auth API endpoints live in `src/pages/api/auth/`.
+- `src/components/` contains Astro and React UI. shadcn-style primitives live in `src/components/ui/`. Extract React hooks to `src/components/hooks/`.
+- `src/lib/` holds shared helpers, such as the Supabase client and `cn()`. Business logic goes in `src/lib/services/`.
+- `src/types.ts` holds shared types, such as entities and DTOs.
+- `src/middleware.ts` resolves `context.locals.user` and protects routes listed in `PROTECTED_ROUTES`.
+- `supabase/migrations/` holds database migrations.
+- `context/foundation/` stores planning contracts. `context/deployment/` stores deployment history and runbooks.
+
+## Coding Conventions
+
+- Use `@/*` imports for `src/*` paths. Path settings are in @tsconfig.json.
+- Formatting: 2 spaces, double quotes, semicolons, and 120-character lines. Settings are in @.prettierrc.json.
+- Use Astro components for static routes and layout. Use React components only for interactive UI.
+- Do not add Next.js directives such as `"use client"` to React files.
+- Use `cn()` from `@/lib/utils` for conditional Tailwind class names. Do not concatenate class strings by hand.
+- shadcn/ui components use the "new-york" style variant.
+- API routes export uppercase `GET` or `POST` functions. Validate input with zod.
+- Supabase migrations use the name format `YYYYMMDDHHmmss_short_description.sql`. Enable RLS on every new table. Write granular, per-operation, per-role policies.
+
+## Environment
+
+- Node.js 22.14.0 (see `.nvmrc`).
+- For Node, copy `.env.example` to `.env`. For Cloudflare local dev, put secrets in `.dev.vars`. Both files are gitignored.
+- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `AI_CONFIRMATION_SIGNING_SECRET`.
+- Deploy with `pnpm exec wrangler deploy`. This needs a Cloudflare account and Wrangler authentication.
 
 ## Commits And PRs
 
-Recent history uses short imperative messages, sometimes with Conventional Commit prefixes such as `ci:`. Keep commits focused and mention any deployment, secret, Supabase, or auth impact in PR notes.
+Recent history uses short imperative messages, sometimes with Conventional Commit prefixes such as `ci:`. Keep commits focused. Mention any deployment, secret, Supabase, or auth impact in PR notes.
