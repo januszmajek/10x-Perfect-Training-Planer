@@ -14,6 +14,7 @@ Perfect Training Planner is an Astro 6 SSR app with React 19 islands, TypeScript
 
 - `pnpm install --frozen-lockfile` installs dependencies for CI-equivalent checks.
 - `pnpm dev` starts the Astro dev server with the Cloudflare workerd runtime.
+- `pnpm dev:agent` starts the dev server on port 4322 for browser checks by agents. Local Supabase must be running first.
 - `pnpm build` runs the production SSR build (`@astrojs/cloudflare`).
 - `pnpm preview` previews the production build locally.
 - `pnpm lint` runs type-aware ESLint. `pnpm lint:fix` auto-fixes lint issues.
@@ -35,6 +36,17 @@ Test commands:
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache.
 
 CI runs on pushes and pull requests to `master`. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
+
+### Browser checks by agents
+
+After a change to the UI, check it in the browser before handoff. The `playwright` MCP server in `.mcp.json` gives you headless Chromium through the `mcp__playwright__browser_*` tools.
+
+1. If `http://127.0.0.1:4322` does not respond, run `pnpm dev:agent` in the background. Stop it when you finish, but only if you started it.
+2. Create a throwaway account at `/auth/signup` with an `agent-<timestamp>@example.test` email. Never use a real account.
+3. Check the changed flow at 360x720 and 1280x720 with `browser_resize`. Also check `browser_console_messages` for errors.
+4. Report what you checked and what you saw. Let `browser_take_screenshot` pick the file name, so the file goes to the ignored `.playwright-mcp/` folder.
+
+All agents in a session share one browser, so run only one browser check at a time. These checks do not replace the `e2e/` tests.
 
 ## Architecture
 

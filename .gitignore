@@ -27,6 +27,7 @@ pnpm-debug.log*
 .idea/
 blob-report/
 test-results/
+.playwright-mcp/
 
 # local agent skills and tooling
 .agents/
