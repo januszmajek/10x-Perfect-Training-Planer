@@ -165,4 +165,4 @@ For the exact rollout, smoke checks, rollback notes, and Supabase Auth configura
 
 Use pnpm, keep changes focused, and run the checks relevant to the modified area. Before handing off application code,
 run at least `pnpm lint` and `pnpm build`. CI runs the full local Supabase, database, Node, UI, browser, lint, and build
-pipeline for pushes and pull requests to `master`.
+pipeline for pushes and pull requests to `master`. A change to Markdown files only needs no checks and starts no CI.
