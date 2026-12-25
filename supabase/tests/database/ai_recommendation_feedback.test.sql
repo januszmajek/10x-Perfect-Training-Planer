@@ -18,6 +18,29 @@ select is(
   'proposal recording exposes one unambiguous PostgREST function'
 );
 
+select ok(
+  (
+    select bool_and(exists (
+      select 1
+      from pg_index
+      join pg_class on pg_class.oid = pg_index.indexrelid
+      join pg_am on pg_am.oid = pg_class.relam
+      where pg_index.indrelid = pg_constraint.conrelid
+        and pg_am.amname = 'btree'
+        and pg_index.indisvalid
+        and pg_index.indpred is null
+        and pg_index.indnkeyatts >= cardinality(pg_constraint.conkey)
+        and (pg_index.indkey::smallint[])[0:cardinality(pg_constraint.conkey) - 1] @> pg_constraint.conkey
+    ))
+    from pg_constraint
+    where contype = 'f'
+      and confdeltype = 'c'
+      and conrelid = 'public.ai_workout_proposal_events'::regclass
+      and confrelid = 'public.ai_workout_proposals'::regclass
+  ),
+  'every cascade from proposals to proposal events has a full index on the foreign key columns'
+);
+
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000901', 'feedback-owner@example.test'),
   ('00000000-0000-0000-0000-000000000902', 'feedback-other@example.test');
