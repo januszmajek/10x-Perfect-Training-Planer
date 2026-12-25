@@ -6,7 +6,11 @@ import {
   saveAiPlannedWorkout,
   type AiWorkoutGenerationDependencies,
 } from "./ai-workouts.ts";
-import { parseAiWorkoutProposalJson, parseHistoryAwareAiWorkoutProposalJson } from "./ai-workout-contract.ts";
+import {
+  type buildAiWorkoutResponseSchema,
+  parseAiWorkoutProposalJson,
+  parseHistoryAwareAiWorkoutProposalJson,
+} from "./ai-workout-contract.ts";
 import { aiGenerationFailureResponse } from "./ai-workout-api.ts";
 import {
   createReducedGenerationConfirmation,
@@ -1343,4 +1347,91 @@ void test("history-aware all-marked re-roll penalises the on-screen exercises; o
   assert.equal(recommenderInputs[0].fixedExerciseIds, undefined);
   assert.equal(recommenderInputs[0].excludedExerciseIds, undefined);
   assert.equal("penalizedExerciseIds" in recommenderInputs[1], false);
+});
+
+/** Runs the real OpenRouter client and lets the test answer with the IDs that the model received. */
+function modelReplying(reply: (prompt: { fixed: string[]; candidates: string[]; allowed: string[] }) => string[]) {
+  const bodies: string[] = [];
+  const requestWorkout: AiWorkoutGenerationDependencies["requestOpenRouterWorkout"] = (request) =>
+    requestOpenRouterWorkout(request, (_input, init) => {
+      if (typeof init?.body !== "string") throw new Error("expected JSON request body");
+      bodies.push(init.body);
+      const body = JSON.parse(init.body) as {
+        messages: { content: string }[];
+        response_format: {
+          json_schema: { schema: ReturnType<typeof buildAiWorkoutResponseSchema> };
+        };
+      };
+      const user = body.messages[1].content;
+      const context = JSON.parse(user.slice(user.indexOf(": ") + 2)) as Record<
+        "fixed" | "candidates",
+        { id: string; name: string }[]
+      >;
+      const ids = reply({
+        fixed: context.fixed.map(({ id }) => id),
+        candidates: [U3, C2].map(({ name }) => context.candidates.find((item) => item.name === name)?.id ?? "missing"),
+        allowed: [...body.response_format.json_schema.schema.properties.exercises.items.properties.exerciseId.enum],
+      });
+      const content = JSON.stringify({ exercises: ids.map((exerciseId) => ({ exerciseId, sets: 3, reps: 12 })) });
+      return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content } }] })));
+    });
+  return { bodies, requestWorkout };
+}
+
+void test("partial re-rolls use short exercise IDs only between the server and the model", async () => {
+  const command = {
+    version: 1 as const,
+    reroll: {
+      exercises: [keep(P1, 5, 5), mark(U1), keep(L1, 2, 20), mark(C1), keep(P2)],
+      excludedExerciseIds: [U2.id],
+    },
+  };
+  const run = async (reply: Parameters<typeof modelReplying>[0], historyAware: boolean) => {
+    const model = modelReplying(reply);
+    const { client, calls } = recordingClient();
+    const harness = partialHarness([]);
+    const overrides = { requestOpenRouterWorkout: model.requestWorkout };
+    const result = await generateColdStartAiWorkout(
+      client as never,
+      USER_ID,
+      "provider/model",
+      historyAware
+        ? historyDependencies(harness, recommendHistoryAwareWorkout, overrides)
+        : dependencies({ ...harness.overrides, ...overrides }),
+      command,
+    );
+    return { result, calls, bodies: model.bodies };
+  };
+  const merged = [keep(P1, 5, 5), pick(U3), keep(L1, 2, 20), pick(C2), keep(P2)];
+  const mergedIds = merged.map(({ exerciseId }) => exerciseId);
+
+  for (const historyAware of [false, true]) {
+    const valid = await run(({ fixed, candidates, allowed }) => {
+      assert.equal(fixed.length, 3);
+      assert.ok(candidates.every((id) => allowed.includes(id)));
+      assert.ok(fixed.every((id) => !allowed.includes(id)));
+      return candidates;
+    }, historyAware);
+    assert.ok(valid.result.ok);
+    assert.deepEqual(valid.result.data.proposal.exercises, merged);
+    assert.equal(valid.bodies.length, 1);
+    assert.doesNotMatch(valid.bodies[0], /[0-9a-f]{8}-[0-9a-f]{4}-/);
+    assert.deepEqual(valid.calls, historyAware ? [["record_ai_workout_proposal", { p_exercise_ids: mergedIds }]] : []);
+
+    // An unknown alias, an unknown UUID, a kept exercise and a duplicate all fail in the same way.
+    for (const reply of [
+      ({ candidates }) => ["e999", candidates[1]],
+      ({ candidates }) => [UNKNOWN_ID, candidates[1]],
+      ({ fixed, candidates }) => [fixed[0], candidates[1]],
+      ({ candidates }) => [candidates[0], candidates[0]],
+    ] satisfies Parameters<typeof modelReplying>[0][]) {
+      const invalid = await run(reply, historyAware);
+      assert.deepEqual(invalid.result, {
+        ok: false,
+        code: "invalid_output",
+        internal: { layer: "service", technicalCode: "PROPOSAL_INVALID_PROPOSAL" },
+      });
+      assert.deepEqual(invalid.calls, []);
+    }
+  }
 });

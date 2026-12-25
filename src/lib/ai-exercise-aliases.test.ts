@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { aliasExerciseIds } from "./ai-exercise-aliases.ts";
+
+const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+
+void test("gives each UUID one alias in the prompt and in the allowed list", () => {
+  const user = `Fixed: ${JSON.stringify({ fixed: [{ id: id(1) }], candidates: [{ id: id(2) }, { id: id(3) }, { id: id(2) }] })}`;
+  const aliases = aliasExerciseIds(user, [id(3), id(2), id(4)]);
+
+  assert.equal(aliases.user, 'Fixed: {"fixed":[{"id":"e1"}],"candidates":[{"id":"e2"},{"id":"e3"},{"id":"e2"}]}');
+  assert.deepEqual(aliases.allowedExerciseIds, ["e3", "e2", "e4"]);
+});
+
+void test("restores every alias exactly, also when one alias is the start of another", () => {
+  const ids = Array.from({ length: 60 }, (_, index) => id(index + 1));
+  const aliases = aliasExerciseIds("catalogue", ids);
+  const exercises = (exerciseIds: string[]) => exerciseIds.map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+
+  assert.equal(new Set(aliases.allowedExerciseIds).size, 60);
+  assert.deepEqual(JSON.parse(aliases.restore(JSON.stringify({ exercises: exercises(aliases.allowedExerciseIds) }))), {
+    exercises: exercises(ids),
+  });
+});
+
+void test("leaves unknown IDs, wrong shapes and invalid JSON for the validators to reject", () => {
+  const { restore } = aliasExerciseIds("catalogue", [id(1)]);
+  for (const content of [
+    '{"exercises":[{"exerciseId":"e2","sets":3,"reps":10}]}',
+    '{"exercises":[{"exerciseId":"E1","sets":3,"reps":10}]}',
+    '{"exercises":[{"exerciseId":" e1","sets":3,"reps":10}]}',
+    '{"exercises":[{"exerciseId":1,"sets":3,"reps":10},null,"e1"]}',
+    '{"exercises":{"exerciseId":"e1"}}',
+    '{"exercises":[],"note":"e1"}',
+    "[]",
+    "null",
+    "not e1 json",
+    '{"exercises":[{"exerciseId":"e1"',
+  ]) {
+    assert.equal(restore(content), content);
+  }
+  assert.equal(
+    restore('{"exercises":[{"exerciseId":"e1","sets":3,"reps":10,"note":"e1"}],"extra":"e1"}'),
+    `{"exercises":[{"exerciseId":"${id(1)}","sets":3,"reps":10,"note":"e1"}],"extra":"e1"}`,
+  );
+});
