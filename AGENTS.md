@@ -49,6 +49,14 @@ After a change to the UI, check it in the browser before handoff. The `playwrigh
 
 All agents in a session share one browser, so run only one browser check at a time. These checks do not replace the `e2e/` tests.
 
+### Commands in the Codex sandbox
+
+The default Codex sandbox blocks local ports, Docker, and the list of network interfaces.
+
+- These commands work in the sandbox: `pnpm lint`, `pnpm test:node`, and `pnpm test:ui`.
+- These commands always fail in the sandbox: `pnpm build`, `pnpm dev`, `pnpm dev:agent`, `pnpm astro check`, `pnpm astro sync`, `pnpm test:e2e`, and all `supabase` commands. Request permission on the first try. Do not run them in the sandbox first.
+- Do not put commands from both groups in one command. If the build fails, you must then repeat the lint.
+
 ## Architecture
 
 ### Rendering mode
