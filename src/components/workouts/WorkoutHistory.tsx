@@ -421,23 +421,30 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
   useEffect(() => {
     const target = sentinelRef.current;
     if (!target || !page.nextCursor || isReplacing || isAppending) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) {
-          appendExitObservedRef.current = true;
-          return;
-        }
-        if (appendFailureLockedRef.current) {
-          if (!appendExitObservedRef.current) return;
-          resetAppendRecovery();
-          setAppendFailure(null);
-        }
-        void loadMore();
-      },
-      { rootMargin: "0px 0px 400px" },
-    );
+    const handleIntersection: IntersectionObserverCallback = ([entry]) => {
+      if (!entry.isIntersecting) {
+        appendExitObservedRef.current = true;
+        return;
+      }
+      if (appendFailureLockedRef.current) {
+        if (!appendExitObservedRef.current) return;
+        resetAppendRecovery();
+        setAppendFailure(null);
+      }
+      void loadMore();
+    };
+    let observer = new IntersectionObserver(handleIntersection, { rootMargin: "0px 0px 400px" });
     observer.observe(target);
+    // Look further ahead only while the user scrolls. An idle list or a failed load keeps the short distance.
+    const lookFurtherAhead = () => {
+      if (appendFailureLockedRef.current) return;
+      observer.disconnect();
+      observer = new IntersectionObserver(handleIntersection, { rootMargin: "0px 0px 2400px" });
+      observer.observe(target);
+    };
+    window.addEventListener("scroll", lookFurtherAhead, { once: true, passive: true });
     return () => {
+      window.removeEventListener("scroll", lookFurtherAhead);
       observer.disconnect();
     };
   }, [isAppending, isReplacing, loadMore, page.nextCursor, resetAppendRecovery]);
