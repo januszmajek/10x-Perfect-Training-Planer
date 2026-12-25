@@ -70,7 +70,8 @@ export async function loadAiExercisePreferences(
 ): Promise<WorkoutResult<Map<string, AiExercisePreference>>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
 
-  const { data, error } = await client.rpc("get_ai_exercise_preferences");
+  // A GET request, because the workout builder page starts this read before the session check ends.
+  const { data, error } = await client.rpc("get_ai_exercise_preferences", undefined, { get: true });
   if (error) return workoutFailure("persistence_failed", "database", error.code);
 
   const preferences = new Map<string, AiExercisePreference>();

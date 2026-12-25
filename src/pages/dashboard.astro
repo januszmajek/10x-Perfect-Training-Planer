@@ -1,7 +1,7 @@
 ---
 import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
-import { loadCurrentPlannedWorkout } from "@/lib/planned-workouts";
+import { loadPageData } from "@/lib/page-reads";
 import { consumeToastStatus, getToastNotification, type ToastStatus } from "@/lib/toast-notifications";
 
 const { user, supabase } = Astro.locals;
@@ -10,7 +10,7 @@ if (!user || !supabase) {
   return Astro.redirect("/auth/signin");
 }
 
-const planResult = await loadCurrentPlannedWorkout(supabase, user.id);
+const planResult = await loadPageData("/dashboard", Astro.locals.pageRead, supabase, user.id, Astro.url);
 const currentPlan = planResult.ok ? planResult.data : null;
 const toastStatus = consumeToastStatus(Astro.cookies);
 

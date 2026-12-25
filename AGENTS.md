@@ -69,6 +69,7 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 
 - `src/lib/supabase.ts` creates a Supabase SSR client with `@supabase/ssr` and cookie-based sessions. It reads `SUPABASE_URL` and `SUPABASE_KEY` from `astro:env/server`. Both are server-only secrets declared in `astro.config.mjs` `env.schema`.
 - `src/middleware.ts` runs on every request. On protected routes and the sign-in and sign-up pages, it resolves the current user with one Auth server call and attaches it to `context.locals.user`. It redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- `src/lib/page-reads.ts` lists the data of each signed-in page. The middleware starts these reads while the Auth server checks the session, and cancels them if the check fails. Only add idempotent GET reads there, and keep at most 6 calls at the same time, including the Auth call.
 - Services in `src/lib` do not call the Auth server again. Pass them the verified user. RLS limits every query to the owner.
 - API endpoints: `src/pages/api/auth/{signin,signup,signout}.ts`.
 - Auth pages: `src/pages/auth/{signin,signup}.astro`.
