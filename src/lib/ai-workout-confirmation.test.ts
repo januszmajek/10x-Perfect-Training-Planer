@@ -43,10 +43,6 @@ void test("partial re-roll fingerprints are domain-separated and bind every requ
   assert.match(fingerprint, /^[0-9a-f]{64}$/);
   assert.equal(fingerprint, await fingerprintPartialReroll({ ...base, candidateIds: ["c1", "c2"] }));
   assert.notEqual(fingerprint, await fingerprintCandidates(base.candidateIds));
-  assert.notEqual(
-    await fingerprintPartialReroll({ ...base, keptIds: [], markedIds: [], excludedIds: [] }),
-    await fingerprintCandidates(base.candidateIds),
-  );
   for (const changed of [
     { ...base, candidateIds: ["c1"] },
     { ...base, keptIds: ["k2"] },

@@ -4,22 +4,9 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
-select has_type('public', 'ai_exercise_preference', 'explicit preference enum exists');
-select enum_has_labels('public', 'ai_exercise_preference', array['liked', 'dont_suggest'], 'preference states are exact');
-select has_table('public', 'ai_exercise_preferences', 'private preferences exist');
-select has_table('public', 'ai_workout_proposals', 'private proposals exist');
-select has_table('public', 'ai_workout_proposal_events', 'typed proposal events exist');
-select has_table('public', 'ai_workout_completion_events', 'independent completion events exist');
-select has_table('public', 'ai_reduced_generation_confirmations', 'reduced confirmation records exist');
-select col_is_pk('public', 'ai_exercise_preferences', array['user_id', 'exercise_id'], 'one preference exists per owner and exercise');
 select ok((select relrowsecurity from pg_class where oid = 'public.ai_workout_proposals'::regclass), 'proposal RLS is enabled');
 select ok(not has_table_privilege('authenticated', 'public.ai_workout_proposals', 'select, insert, update, delete'), 'telemetry tables have no direct authenticated access');
 select ok(exists (select 1 from cron.job where jobname = 'purge-expired-ai-recommendation-data'), 'one stable retention job is installed');
-select matches(
-  pg_get_functiondef('private.purge_expired_ai_recommendation_data()'::regprocedure),
-  'delete from public\.ai_workout_completion_events',
-  'the stable retention job function includes independent completion telemetry'
-);
 select is(
   (
     select count(*)
@@ -29,12 +16,6 @@ select is(
   ),
   1::bigint,
   'proposal recording exposes one unambiguous PostgREST function'
-);
-select has_function(
-  'public',
-  'record_ai_workout_proposal',
-  array['uuid[]', 'uuid'],
-  'proposal recording exposes the phase-3 re-roll signature'
 );
 
 insert into auth.users (id, email) values

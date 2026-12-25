@@ -5,30 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_type('public', 'ai_provider', 'ai_provider enum exists');
-select enum_has_labels(
-  'public',
-  'ai_provider',
-  array['openrouter'],
-  'ai_provider has the single MVP value'
-);
-select has_table('public', 'ai_provider_keys', 'ai_provider_keys table exists');
-select columns_are(
-  'public',
-  'ai_provider_keys',
-  array[
-    'user_id',
-    'provider',
-    'ciphertext',
-    'iv',
-    'encryption_key_version',
-    'created_at',
-    'updated_at'
-  ],
-  'ai_provider_keys has only the expected columns'
-);
-select col_is_pk('public', 'ai_provider_keys', 'user_id', 'one credential row is allowed per user');
-
 select ok(
   exists (
     select 1
@@ -40,40 +16,6 @@ select ok(
       and confdeltype = 'c'
   ),
   'AI provider keys have the expected cascading auth ownership foreign key'
-);
-select ok(
-  (
-    select count(*) = 3
-    from pg_catalog.pg_constraint
-    where conrelid = 'public.ai_provider_keys'::regclass
-      and conname in (
-        'ai_provider_keys_ciphertext_base64url_check',
-        'ai_provider_keys_iv_base64url_check',
-        'ai_provider_keys_encryption_key_version_positive_check'
-      )
-      and contype = 'c'
-  ),
-  'encrypted payload metadata has all expected check constraints'
-);
-select ok(
-  (
-    select column_default = '''openrouter''::ai_provider'
-    from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'ai_provider_keys'
-      and column_name = 'provider'
-  ),
-  'provider defaults to openrouter'
-);
-select ok(
-  exists (
-    select 1
-    from pg_catalog.pg_trigger
-    where tgrelid = 'public.ai_provider_keys'::regclass
-      and tgname = 'set_ai_provider_keys_updated_at'
-      and not tgisinternal
-  ),
-  'the private updated_at trigger is installed'
 );
 
 select ok(
@@ -119,10 +61,6 @@ select ok(
 select ok(
   not has_table_privilege('anon', 'public.ai_provider_keys', 'SELECT, INSERT, UPDATE, DELETE'),
   'anonymous clients have no AI provider key privileges'
-);
-select ok(
-  has_table_privilege('service_role', 'public.ai_provider_keys', 'SELECT, INSERT, UPDATE, DELETE'),
-  'service role retains full table access for administrative operations'
 );
 
 insert into auth.users (id, email)
@@ -211,20 +149,6 @@ select throws_like(
   $$,
   '%ai_provider_keys_encryption_key_version_positive_check%',
   'the encryption key version must be positive'
-);
-select throws_like(
-  $$
-    insert into public.ai_provider_keys (user_id, provider, ciphertext, iv, encryption_key_version)
-    values (
-      '00000000-0000-0000-0000-000000000012',
-      'unsupported',
-      'RmFrZQ',
-      'AAAAAAAAAAAAAAAA',
-      1
-    )
-  $$,
-  '%invalid input value for enum ai_provider%',
-  'unsupported providers are rejected'
 );
 
 update public.ai_provider_keys

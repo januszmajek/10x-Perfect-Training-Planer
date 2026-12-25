@@ -5,32 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_function(
-  'public',
-  'update_planned_workout',
-  array['uuid', 'integer', 'jsonb'],
-  'planned workout update has the public RPC signature'
-);
-select function_returns(
-  'public',
-  'update_planned_workout',
-  array['uuid', 'integer', 'jsonb'],
-  'integer',
-  'planned workout update returns the new revision'
-);
-select has_function(
-  'public',
-  'delete_planned_workout',
-  array['uuid', 'integer'],
-  'planned workout delete has the public RPC signature'
-);
-select function_returns(
-  'public',
-  'delete_planned_workout',
-  array['uuid', 'integer'],
-  'uuid',
-  'planned workout delete returns the deleted workout UUID'
-);
 select ok(
   not (select prosecdef from pg_proc where oid = 'public.update_planned_workout(uuid, integer, jsonb)'::regprocedure)
     and not (select prosecdef from pg_proc where oid = 'public.delete_planned_workout(uuid, integer)'::regprocedure),

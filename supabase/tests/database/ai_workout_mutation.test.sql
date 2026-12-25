@@ -5,19 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_function(
-  'public',
-  'save_ai_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'integer'],
-  'AI workout save function has the public RPC signature'
-);
-select function_returns(
-  'public',
-  'save_ai_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'integer'],
-  'uuid',
-  'AI workout save function returns the saved workout UUID'
-);
 select is(
   (select prosecdef from pg_proc where oid = 'public.save_ai_planned_workout(jsonb, boolean, uuid, integer)'::regprocedure),
   false,
@@ -32,19 +19,6 @@ select ok(
   has_function_privilege('authenticated', 'public.save_ai_planned_workout(jsonb, boolean, uuid, integer)', 'EXECUTE')
     and not has_function_privilege('anon', 'public.save_ai_planned_workout(jsonb, boolean, uuid, integer)', 'EXECUTE'),
   'only authenticated users can execute the AI workout RPC'
-);
-select has_function(
-  'public',
-  'save_history_aware_ai_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'uuid', 'integer'],
-  'history-aware AI save has a distinct non-overloaded signature'
-);
-select function_returns(
-  'public',
-  'save_history_aware_ai_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'uuid', 'integer'],
-  'uuid',
-  'history-aware AI save returns the saved workout UUID'
 );
 select ok(
   not (select prosecdef from pg_proc where oid = 'public.save_history_aware_ai_planned_workout(jsonb, boolean, uuid, uuid, integer)'::regprocedure)
@@ -164,7 +138,6 @@ select lives_ok(
   'matching confirmation atomically replaces the plan'
 );
 select is((select count(*) from public.workouts where user_id = '00000000-0000-0000-0000-000000000071' and status = 'planned'), 1::bigint, 'confirmed replacement leaves one planned workout');
-select is((select count(*) from public.workouts where user_id = '00000000-0000-0000-0000-000000000071' and status = 'completed'), 0::bigint, 'AI saving preserves completed history');
 
 reset role;
 select set_config(

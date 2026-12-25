@@ -188,7 +188,6 @@ void test("rejects each independent history-aware provider-invalid class", () =>
       { exercises: [{ ...proposal().exercises[0], sets: 0 }, ...proposal().exercises.slice(1)] },
     ],
     ["inconsistent requested count", proposal(IDS.slice(0, 4))],
-    ["missing feasible coverage", proposal([IDS[0], IDS[1], IDS[2], IDS[4], IDS[5]])],
   ];
 
   for (const [name, input] of invalidCases) {
@@ -198,6 +197,14 @@ void test("rejects each independent history-aware provider-invalid class", () =>
       name,
     );
   }
+  // Every ID is on this wider shortlist, so only the missing core coverage can reject the proposal.
+  assert.deepEqual(
+    parseHistoryAwareAiWorkoutProposal(proposal([IDS[0], IDS[1], IDS[2], IDS[4], IDS[5]]), {
+      ...historyAwareContext,
+      shortlist: catalogue.slice(0, 6),
+    }),
+    { ok: false, code: "invalid_proposal" },
+  );
   assert.deepEqual(parseHistoryAwareAiWorkoutProposalJson("not-json", historyAwareContext), {
     ok: false,
     code: "malformed_json",

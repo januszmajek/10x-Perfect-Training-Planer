@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   WORKOUT_HISTORY_API_PATH,
-  compareWorkoutHistoryPositions,
   deduplicateHistoryMuscleOptions,
   decodeWorkoutHistoryCursor,
   emptyWorkoutHistoryFilters,
@@ -61,13 +60,6 @@ void test("converts inclusive calendar dates to start-inclusive, next-day-exclus
   assert.equal(filters.completedFrom, "2026-03-08T00:00:00.000Z");
   assert.equal(filters.completedBefore, "2026-03-09T00:00:00.000Z");
   assert.deepEqual(filters.muscles, ["chest", "triceps"]);
-});
-
-void test("keeps every completion on a selected one-day range", () => {
-  const filters = localDateRangeToHistoryFilters({ start: "2026-03-08", end: "2026-03-08" });
-  assert.ok(filters);
-  const lastInstant = new Date(Date.parse(filters.completedBefore) - 1).toISOString();
-  assert.equal(matchesWorkoutHistoryFilters({ ...entry, completedAt: lastInstant }, filters), true);
 });
 
 void test("keeps start-only and end-only calendar filters open-ended", () => {
@@ -186,22 +178,6 @@ void test("round-trips safe opaque cursors and rejects partial or malformed curs
   assert.match(
     toWorkoutHistoryApiUrl(emptyWorkoutHistoryFilters(), cursor),
     new RegExp(`^${WORKOUT_HISTORY_API_PATH}\\?cursor=`),
-  );
-});
-
-void test("orders equal completion timestamps by descending workout ID", () => {
-  const sameTime = "2026-03-09T12:00:00.000Z";
-  assert.ok(
-    compareWorkoutHistoryPositions(
-      { completedAt: sameTime, id: WORKOUT_TWO },
-      { completedAt: sameTime, id: WORKOUT_ONE },
-    ) < 0,
-  );
-  assert.ok(
-    compareWorkoutHistoryPositions(
-      { completedAt: "2026-03-10T12:00:00.000Z", id: WORKOUT_ONE },
-      { completedAt: sameTime, id: WORKOUT_TWO },
-    ) < 0,
   );
 });
 

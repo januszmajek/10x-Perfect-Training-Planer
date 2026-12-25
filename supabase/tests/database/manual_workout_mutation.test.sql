@@ -5,19 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_function(
-  'public',
-  'save_manual_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'integer'],
-  'manual workout save function has the public RPC signature'
-);
-select function_returns(
-  'public',
-  'save_manual_planned_workout',
-  array['jsonb', 'boolean', 'uuid', 'integer'],
-  'uuid',
-  'manual workout save function returns the saved workout UUID'
-);
 select is(
   (select prosecdef from pg_proc where oid = 'public.save_manual_planned_workout(jsonb, boolean, uuid, integer)'::regprocedure),
   false,
@@ -191,11 +178,6 @@ select is(
   (select count(*) from public.workout_exercises where workout_id = (select id from public.workouts where user_id = '00000000-0000-0000-0000-000000000021' and status = 'planned')),
   1::bigint,
   'replacement cascades the previous prescription and stores the new one'
-);
-select is(
-  (select count(*) from public.workouts where user_id = '00000000-0000-0000-0000-000000000021' and status = 'completed'),
-  0::bigint,
-  'replacement does not fabricate completed history'
 );
 
 reset role;

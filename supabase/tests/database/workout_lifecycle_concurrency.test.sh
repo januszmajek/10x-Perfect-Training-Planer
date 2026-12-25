@@ -23,6 +23,13 @@ run_sql() {
   docker exec "$db_container" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "$1"
 }
 
+# Holds the locks of the open transaction until release_hold cancels the sleep. Ten seconds is only a safety limit.
+hold_sql='do $hold$ begin perform pg_sleep(10); exception when query_canceled then null; end $hold$;'
+
+release_hold() {
+  run_sql "select pg_cancel_backend(pid) from pg_stat_activity where application_name = '$1' and wait_event = 'PgSleep';" >/dev/null
+}
+
 cleanup() {
   run_sql "delete from public.workouts where id = '${test_workout_id}';" >/dev/null 2>&1 || true
   run_sql "delete from auth.users where id = '${test_user_id}';" >/dev/null 2>&1 || true
@@ -45,7 +52,7 @@ docker exec "$db_container" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d postg
   update public.workouts
   set status = 'completed', completed_at = now()
   where id = '${test_workout_id}';
-  select pg_sleep(3);
+  ${hold_sql}
   commit;
 " >/dev/null 2>&1 &
 completion_pid=$!
@@ -81,6 +88,7 @@ if [[ $blocked_status -eq 0 ]] || ! grep -q "canceling statement due to lock tim
   exit 1
 fi
 
+release_hold 'workout_completion_guard'
 wait "$completion_pid"
 
 set +e

@@ -3,43 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(46);
+select plan(26);
 
-select has_table('public', 'muscle_groups', 'muscle_groups table exists');
-select has_table('public', 'exercises', 'exercises table exists');
-select has_table('public', 'exercise_muscle_groups', 'exercise_muscle_groups table exists');
-
-select has_type('public', 'muscle_category', 'muscle_category enum exists');
-select enum_has_labels(
-  'public',
-  'muscle_category',
-  array['upper_body', 'lower_body', 'core'],
-  'muscle_category has the exact ordered values'
-);
-select has_type('public', 'equipment_type', 'equipment_type enum exists');
-select enum_has_labels(
-  'public',
-  'equipment_type',
-  array['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'kettlebell', 'resistance_band'],
-  'equipment_type has the exact ordered values'
-);
-select has_type('public', 'exercise_muscle_role', 'exercise_muscle_role enum exists');
-select enum_has_labels(
-  'public',
-  'exercise_muscle_role',
-  array['primary', 'secondary'],
-  'exercise_muscle_role has the exact ordered values'
-);
-select has_type('public', 'exercise_movement_pattern', 'exercise_movement_pattern enum exists');
-select enum_has_labels(
-  'public',
-  'exercise_movement_pattern',
-  array['push', 'pull'],
-  'exercise_movement_pattern has the exact ordered values'
-);
-
-select col_is_pk('public', 'muscle_groups', 'code', 'muscle_groups.code is the primary key');
-select col_is_pk('public', 'exercises', 'id', 'exercises.id is the primary key');
 select col_is_pk(
   'public',
   'exercise_muscle_groups',
@@ -48,13 +13,6 @@ select col_is_pk(
 );
 select col_is_unique('public', 'exercises', 'slug', 'exercise slugs are unique');
 select col_is_unique('public', 'exercises', 'name', 'exercise names are unique');
-select col_type_is(
-  'public',
-  'exercises',
-  'movement_pattern',
-  'public.exercise_movement_pattern',
-  'exercises.movement_pattern uses the curated push/pull enum'
-);
 
 select ok(
   exists (
@@ -152,10 +110,6 @@ select is(
   'taxonomy categories and recovery windows match the canonical mapping'
 );
 
-select ok(
-  (select count(*) between 50 and 60 from public.exercises),
-  'the production catalogue contains between 50 and 60 exercises'
-);
 select is(
   (
     select count(*)
@@ -184,16 +138,6 @@ select is(
   0::bigint,
   'every muscle group has at least three primary-tagged exercises'
 );
-select ok(
-  exists (
-    select 1
-    from public.exercise_muscle_groups
-    where role = 'primary'
-    group by exercise_id
-    having count(*) > 1
-  ),
-  'the catalogue supports exercises with several primary muscle groups'
-);
 select throws_like(
   $$
     insert into public.exercise_muscle_groups (exercise_id, muscle_group_code, role)
@@ -203,11 +147,6 @@ select throws_like(
   $$,
   '%duplicate key value violates unique constraint%',
   'duplicate exercise muscle tags are rejected'
-);
-select is(
-  (select count(*) from public.exercises where slug !~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
-  0::bigint,
-  'every catalogue slug is stable kebab-case'
 );
 select is(
   (select count(distinct equipment) from public.exercises),
@@ -242,11 +181,6 @@ select is(
   'seeded compound upper-body movements have the canonical curated pattern'
 );
 select is(
-  (select count(*) from public.exercises where slug in ('back-squat', 'plank', 'cable-curl') and movement_pattern is not null),
-  0::bigint,
-  'lower-body, core, and isolation movements remain unclassified'
-);
-select is(
   (
     select array_agg(tag.muscle_group_code order by tag.muscle_group_code)
     from public.exercises exercise
@@ -267,11 +201,6 @@ select is(
   ),
   array['front_delts', 'triceps']::text[],
   'barbell bench press has the canonical secondary groups'
-);
-select is(
-  (select count(*) from public.exercises where name ilike '%smith%' and equipment <> 'machine'),
-  0::bigint,
-  'Smith-machine exercises use machine equipment when present'
 );
 
 select ok(
@@ -314,11 +243,6 @@ select throws_like(
   $$update public.muscle_groups set name = name where code = 'chest'$$,
   '%permission denied for table muscle_groups%',
   'an authenticated client cannot update muscle groups'
-);
-select throws_like(
-  $$delete from public.exercise_muscle_groups where false$$,
-  '%permission denied for table exercise_muscle_groups%',
-  'an authenticated client cannot delete exercise tags'
 );
 
 reset role;

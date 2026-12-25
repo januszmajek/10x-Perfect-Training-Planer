@@ -6,8 +6,11 @@ on:
   pull_request:
     branches: [master]
 
+# The jobs do not depend on each other. Each job starts only the Supabase services that its tests use, because the
+# image downloads are the slowest part. `supabase start` applies all migrations and the seed on a fresh runner, and the
+# runner is deleted afterwards, so the jobs need no `db reset` and no `supabase stop`.
 jobs:
-  ci:
+  checks:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -20,10 +23,35 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Start local Supabase
-        run: pnpm exec supabase start > /dev/null
-      - name: Reset local database
-        run: pnpm exec supabase db reset --local
+      - name: Test Node contracts
+        run: pnpm test:node
+      - name: Test rendered UI contracts
+        run: pnpm test:ui
+      - name: Synchronize Astro types
+        run: pnpm astro sync
+      - name: Lint repository
+        run: pnpm lint
+      - name: Build Cloudflare Worker
+        run: pnpm build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+
+  database:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Start local database
+        run: pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
       - name: Lint public database schema
         run: pnpm exec supabase db lint --local --schema public --fail-on error
       - name: Run database tests
@@ -40,12 +68,26 @@ jobs:
           pnpm exec supabase gen types typescript --local --schema public > "$database_types_file"
           pnpm exec prettier --config .prettierrc.json --write "$database_types_file"
           diff --unified src/types/database.types.ts "$database_types_file"
-      - name: Test Node contracts
-        run: pnpm test:node
-      - name: Test rendered UI contracts
-        run: pnpm test:ui
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Start local Supabase and install Playwright Chromium
+        run: |
+          pnpm exec playwright install --with-deps --only-shell chromium &
+          browser_install=$!
+          pnpm exec supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
+          wait "$browser_install"
       - name: Test browser harness
         run: pnpm test:e2e
       - name: Upload browser failure artifacts
@@ -57,15 +99,3 @@ jobs:
             test-results/
             blob-report/
           if-no-files-found: ignore
-      - name: Synchronize Astro types
-        run: pnpm astro sync
-      - name: Lint repository
-        run: pnpm lint
-      - name: Build Cloudflare Worker
-        run: pnpm build
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-      - name: Stop local Supabase
-        if: always()
-        run: pnpm exec supabase stop --no-backup

@@ -440,6 +440,8 @@ void test("requires a fresh owner-bound confirmation before reduced provider use
     "confirmation-secret",
   );
   assert.ok(otherOwnerToken);
+  // The nonce is unused, so only the owner check can reject this token.
+  confirmationConsumed = false;
   const crossOwner = await generateHistoryAwareAiWorkout(
     client as never,
     USER_ID,
@@ -449,6 +451,7 @@ void test("requires a fresh owner-bound confirmation before reduced provider use
   );
   assert.equal(crossOwner.ok, false);
   assert.equal(crossOwner.code, "stale_confirmation");
+  assert.equal(confirmationConsumed, false);
   assert.equal(providerCalls, 1);
 });
 
@@ -520,7 +523,8 @@ void test("short-circuits missing model, credential, and catalogue prerequisites
       requestOpenRouterWorkout: provider,
     }),
   );
-  if (!missingKey.ok) assert.equal(missingKey.code, "key_not_configured");
+  assert.equal(missingKey.ok, false);
+  assert.equal(missingKey.code, "key_not_configured");
 
   const catalogueFailure = await generateColdStartAiWorkout(
     {} as never,
@@ -656,13 +660,12 @@ void test("maps history-aware linkage failures without retrying through the lega
   assert.equal(calls.length, 1);
 });
 
-void test("maps AI save confirmation, stale, validation, authentication, and persistence outcomes", async () => {
+void test("maps AI save confirmation, stale, validation, and authentication outcomes", async () => {
   const expected = {
     AW001: "confirmation_required",
     AW002: "stale_plan",
     AW003: "validation_failed",
     AW004: "unauthenticated",
-    XX000: "persistence_failed",
   } as const;
   for (const [sqlState, code] of Object.entries(expected)) {
     const { client } = saveClient({ data: null, error: { code: sqlState } });

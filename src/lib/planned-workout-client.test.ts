@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  PLANNED_WORKOUT_API_PATH,
   classifyCompletionReconciliation,
   parseCompletionReconciliationResponse,
   parseCurrentPlanResponse,
@@ -15,8 +14,7 @@ const plan = {
   exercises: [{ exerciseId: "00000000-0000-0000-0000-000000000002", name: "Squat", position: 0, sets: 3, reps: 10 }],
 };
 
-void test("uses the origin-neutral planned endpoint and accepts a revision-aware current-plan response", () => {
-  assert.equal(PLANNED_WORKOUT_API_PATH, "/api/workouts/planned");
+void test("accepts a revision-aware current-plan response", () => {
   assert.deepEqual(parseCurrentPlanResponse({ currentPlan: plan }), plan);
   assert.equal(parseCurrentPlanResponse({ currentPlan: null }), null);
 });

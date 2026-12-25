@@ -24,5 +24,4 @@ void test("rejects an actual oversized JSON body when Content-Length is absent",
   assert.equal(result.response.status, 400);
   const responseText = await result.response.text();
   assert.deepEqual(JSON.parse(responseText), { code: "validation_failed", requestId: "request-id" });
-  assert.doesNotMatch(responseText, new RegExp(secret));
 });

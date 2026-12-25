@@ -73,7 +73,7 @@ Each phase opens its own change folder. Status values are orchestrator state.
 | rendered components | Vitest / jsdom        | 4.1.11 / 28.1.0 | `pnpm test:ui` runs only `src/**/*.test.tsx` with the shared UI setup.                                                                      |
 | browser journeys    | Playwright / Chromium | 1.63.0          | `pnpm test:e2e` automatically discovers `e2e/`; it requires local Supabase and `pnpm exec playwright install chromium`.                     |
 
-Test-base profile: **meaningful** — 23 direct Node contract files, four rendered-component files, five browser specs, and
+Test-base profile: **meaningful** — 25 direct Node contract files, six rendered-component files, five browser specs, and
 database/explicit concurrency checks. The layers deliberately cover domain boundaries, controlled rendering, browser
 lifecycle, and persistence without overlapping runner ownership.
 
@@ -149,6 +149,9 @@ flows.
 
 ## 7. What We Deliberately Don't Test
 
+- **Facts that another gate already proves** — CI compares `src/types/database.types.ts` with the schema, so do not assert
+  that tables, columns, enum values, or function signatures exist. Do not assert a constraint in the catalog when a test
+  already violates it. Do not test the test harness or a fixture.
 - **New infrastructure and deployment internals** — preserve existing database, security, build, and runtime gates, but spend new rollout budget on UI, UX, AI responses, and user journeys. Re-evaluate if the hosting or persistence architecture changes. (Source: Phase 2 interview Q5.)
 
 ## 8. Freshness Ledger

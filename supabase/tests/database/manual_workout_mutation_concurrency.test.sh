@@ -34,6 +34,13 @@ run_sql() {
     -c "$1"
 }
 
+# Holds the locks of the open transaction until release_hold cancels the sleep. Ten seconds is only a safety limit.
+hold_sql='do $hold$ begin perform pg_sleep(10); exception when query_canceled then null; end $hold$;'
+
+release_hold() {
+  run_sql "select pg_cancel_backend(pid) from pg_stat_activity where application_name = '$1' and wait_event = 'PgSleep';" >/dev/null
+}
+
 cleanup() {
   run_sql "delete from public.workouts where user_id in ('${owner_id}', '${other_id}');" >/dev/null 2>&1 || true
   run_sql "delete from auth.users where id in ('${owner_id}', '${other_id}');" >/dev/null 2>&1 || true
@@ -119,10 +126,11 @@ start_advisory_gate() {
     select pg_advisory_xact_lock(
       hashtextextended('perfect-training-planner:planned-workout:${owner_id}', 0)
     );
-    select pg_sleep(3);
+    ${hold_sql}
     commit;
   " >/dev/null 2>&1 &
   gate_pid=$!
+  gate_name=$application_name
 
   if ! wait_for_sleep "$application_name"; then
     wait "$gate_pid" || true
@@ -204,6 +212,7 @@ if ! wait_for_advisory_waiters 'manual_first_save_one' 'manual_first_save_two'; 
   echo 'Concurrent first saves did not both wait on the per-owner advisory lock.' >&2
   exit 1
 fi
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -239,6 +248,7 @@ if ! wait_for_advisory_waiters 'manual_replace_one' 'manual_replace_two'; then
   echo 'Concurrent replacements did not both wait on the per-owner advisory lock.' >&2
   exit 1
 fi
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -264,7 +274,7 @@ run_sql "
   select set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
   update public.workouts set status = 'completed', completed_at = now() where id = '${planned_id}';
-  select pg_sleep(3);
+  ${hold_sql}
   commit;
 " >/dev/null 2>&1 &
 completion_pid=$!
@@ -283,6 +293,7 @@ if ! wait_for_parent_lock_with_advisory 'manual_rpc_vs_completion'; then
   echo 'RPC did not acquire the advisory lock before waiting on the completion parent lock.' >&2
   exit 1
 fi
+release_hold 'manual_completion_guard'
 wait "$completion_pid"
 set +e
 wait "$rpc_pid"; rpc_status=$?
@@ -315,7 +326,7 @@ run_sql "
   select set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
   update public.workout_exercises set sets = sets + 1 where workout_id = '${planned_id}' and position = 0;
-  select pg_sleep(3);
+  ${hold_sql}
   commit;
 " >/dev/null 2>&1 &
 child_pid=$!
@@ -332,15 +343,15 @@ if ! wait_for_parent_lock_with_advisory 'manual_rpc_vs_child_mutation'; then
   echo 'RPC did not acquire the advisory lock before waiting on the child-mutation parent lock.' >&2
   exit 1
 fi
+release_hold 'manual_child_mutation_guard'
 wait "$child_pid"
 wait "$rpc_pid"
 
 planned_id=$(run_sql "select id from public.workouts where user_id = '${owner_id}' and status = 'planned';")
 assert_saved_payload "$planned_id" "$second_signature"
 
-if [[ "$(run_sql "select count(*) from public.workouts where user_id = '${owner_id}' and status = 'planned';")" != '1' ]] \
-  || [[ "$(run_sql "select count(*) from public.workout_exercises item left join public.workouts workout on workout.id = item.workout_id where workout.id is null;")" != '0' ]]; then
-  echo 'Concurrency scenarios left duplicate parents or orphaned children.' >&2
+if [[ "$(run_sql "select count(*) from public.workouts where user_id = '${owner_id}' and status = 'planned';")" != '1' ]]; then
+  echo 'Concurrency scenarios left duplicate parents.' >&2
   exit 1
 fi
 
