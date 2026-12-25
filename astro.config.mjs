@@ -9,6 +9,8 @@ import cloudflare from "@astrojs/cloudflare";
 // https://astro.build/config
 export default defineConfig({
   output: "server",
+  // The built-in prefetch needs cacheable pages. src/lib/link-prefetch.ts replaces it.
+  prefetch: false,
   devToolbar: {
     enabled: false,
   },
