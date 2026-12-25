@@ -1,13 +1,16 @@
 ---
 import PlannedWorkoutEditor from "@/components/workouts/PlannedWorkoutEditor.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
-import { loadWorkoutBuilderData } from "@/lib/manual-workouts";
-import { loadForVerifiedUser } from "@/lib/request-session";
+import { loadPageData } from "@/lib/page-reads";
 import { parseWorkoutCatalogueNavigation, toWorkoutCatalogueNavigationUrl } from "@/lib/workout-catalogue-navigation";
 
-const loaded = await loadForVerifiedUser(Astro.locals, loadWorkoutBuilderData);
-if (!loaded) return Astro.redirect("/auth/signin");
-const editorResult = loaded.data;
+const { user, supabase } = Astro.locals;
+
+if (!user || !supabase) {
+  return Astro.redirect("/auth/signin");
+}
+
+const editorResult = await loadPageData("/workouts/edit", Astro.locals.pageRead, supabase, user.id, Astro.url);
 
 if (editorResult.ok && editorResult.data.currentPlan === null) {
   return Astro.redirect("/dashboard");

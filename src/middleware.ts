@@ -1,5 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
-import { startSessionCheck } from "@/lib/request-session";
+import { hasPageRead, startPageRead, type StartedPageRead } from "@/lib/page-reads";
 import { createClient } from "@/lib/supabase";
 
 const PROTECTED_ROUTES = ["/dashboard", "/history", "/account", "/api/account", "/workouts", "/api/workouts"];
@@ -18,9 +18,39 @@ function needsSession(pathname: string): boolean {
   return isProtectedPath(pathname) || AUTH_ENTRY_ROUTES.has(pathname);
 }
 
-/** Page loads only read data. Writes and API routes wait for the Auth server before they do anything. */
-function isProtectedPageLoad(request: Request, pathname: string): boolean {
-  return request.method === "GET" && isProtectedPath(pathname) && !pathname.startsWith("/api/");
+type RequestClient = NonNullable<ReturnType<typeof createClient>>;
+
+/**
+ * Asks the Auth server for the user. For a page load, the reads of the page start at the same time. They stay in the
+ * middleware until the Auth server confirms their user. For any other answer, they are cancelled.
+ */
+async function resolveUser(
+  supabase: RequestClient,
+  request: Request,
+  url: URL,
+): Promise<Pick<App.Locals, "user" | "pageRead">> {
+  let pageRead: StartedPageRead | null = null;
+  if (request.method === "GET" && hasPageRead(url.pathname)) {
+    // This waits for the refresh of an expired token, so the reads never use a token that is being replaced.
+    // A damaged session throws. `getUser` below handles it.
+    const session = await supabase.auth.getSession().catch(() => null);
+    // The refresh failed, and `getUser` would only repeat it.
+    if (session?.error) return { user: null, pageRead: null };
+    const accessToken = session?.data.session?.access_token;
+    if (accessToken) pageRead = startPageRead(url.pathname, url, accessToken);
+  }
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (pageRead && pageRead.userId === user?.id) return { user, pageRead };
+    pageRead?.cancel();
+    return { user, pageRead: null };
+  } catch (error) {
+    pageRead?.cancel();
+    throw error;
+  }
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -29,27 +59,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = needsSession(context.url.pathname) ? createClient(context.request.headers, context.cookies) : null;
   context.locals.supabase = supabase;
   context.locals.user = null;
-  context.locals.sessionCheck = null;
-
-  if (supabase && isProtectedPageLoad(context.request, context.url.pathname)) {
-    const sessionCheck = await startSessionCheck(supabase);
-    if (!sessionCheck) return context.redirect("/auth/signin");
-    const user = sessionCheck.user.then((confirmedUser) => (context.locals.user = confirmedUser));
-    context.locals.sessionCheck = { ...sessionCheck, user };
-
-    const response = await next();
-    // Pages use `loadForVerifiedUser`, but this check also protects a page that forgets to.
-    if (await user) return response;
-    await response.body?.cancel();
-    return context.redirect("/auth/signin");
-  }
+  context.locals.pageRead = null;
 
   if (supabase) {
-    // This is the only Auth server check of the other requests.
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // This is the only Auth server check of a request. No page or API route runs before it ends.
+    const { user, pageRead } = await resolveUser(supabase, context.request, context.url);
     context.locals.user = user;
+    context.locals.pageRead = pageRead;
   }
 
   if (isProtectedPath(context.url.pathname)) {

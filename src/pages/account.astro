@@ -1,13 +1,17 @@
 ---
 import AiKeyForm from "@/components/account/AiKeyForm";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
-import { getMaskedAiProviderKey, isAiProviderKeyEncryptionAvailable } from "@/lib/ai-provider-keys";
-import { loadForVerifiedUser } from "@/lib/request-session";
+import { isAiProviderKeyEncryptionAvailable } from "@/lib/ai-provider-keys";
+import { loadPageData } from "@/lib/page-reads";
 import { consumeToastStatus, getToastNotification } from "@/lib/toast-notifications";
 
-const loaded = await loadForVerifiedUser(Astro.locals, getMaskedAiProviderKey);
-if (!loaded) return Astro.redirect("/auth/signin");
-const { user, data: credentialResult } = loaded;
+const { user, supabase } = Astro.locals;
+
+if (!user || !supabase) {
+  return Astro.redirect("/auth/signin");
+}
+
+const credentialResult = await loadPageData("/account", Astro.locals.pageRead, supabase, user.id, Astro.url);
 const credential = credentialResult.ok ? credentialResult.data : null;
 const encryptionAvailable = isAiProviderKeyEncryptionAvailable();
 const accountEmail = user.email?.trim() || "Email unavailable";
