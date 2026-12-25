@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # No CI step checks Markdown, so a change to Markdown files only starts no jobs.
   push:
+    paths-ignore: ["**/*.md"]
     branches: [master]
   pull_request:
+    paths-ignore: ["**/*.md"]
     branches: [master]
 
 # The jobs do not depend on each other. Each job starts only the Supabase services that its tests use, because the

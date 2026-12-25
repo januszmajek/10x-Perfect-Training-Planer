@@ -27,7 +27,7 @@ Pre-commit hooks: husky and lint-staged run `eslint --fix` on `*.{ts,tsx,astro}`
 
 ## Testing And CI
 
-Before handoff, run `pnpm lint` and `pnpm build`.
+Before handoff, run `pnpm lint` and `pnpm build`. Skip both when you changed only Markdown files, because neither command checks them.
 
 Test commands:
 
@@ -35,7 +35,7 @@ Test commands:
 - `pnpm test:ui` runs the Vitest React UI tests.
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache.
 
-CI runs on pushes and pull requests to `master`. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
+CI runs on pushes and pull requests to `master`, except when only Markdown files change. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
 
 ### Browser checks by agents
 
