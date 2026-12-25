@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadWorkoutBuilderData } from "./manual-workouts.ts";
+import { loadWorkoutBuilderData, saveManualPlannedWorkout } from "./manual-workouts.ts";
 
 const USER_ID = "00000000-0000-0000-0000-000000000001";
 
@@ -39,7 +39,6 @@ function query(result: unknown, actions: unknown[]) {
 void test("loads only the authenticated owner's bounded completed recovery history with canonical roles", async () => {
   const actions: unknown[] = [];
   const client = {
-    auth: { getUser: () => Promise.resolve({ data: { user: { id: USER_ID } }, error: null }) },
     from(table: string) {
       actions.push(["from", table]);
       return {
@@ -115,4 +114,111 @@ void test("loads only the authenticated owner's bounded completed recovery histo
       (action) => Array.isArray(action) && action[0] === "select" && String(action[2]).includes("role,muscle_groups"),
     ),
   );
+});
+
+function catalogueRow(recoveryHours: number) {
+  return {
+    id: "00000000-0000-0000-0000-000000000010",
+    name: "Bench Press",
+    equipment: "barbell",
+    movement_pattern: "push",
+    exercise_muscle_groups: [
+      {
+        muscle_group_code: "chest",
+        role: "primary",
+        muscle_groups: { name: "Chest", category: "upper_body", recovery_hours: recoveryHours },
+      },
+    ],
+  };
+}
+
+function builderClient(results: { catalogue: unknown; plan?: unknown; recovery?: unknown }) {
+  const actions: unknown[] = [];
+  return {
+    actions,
+    client: {
+      from: (table: string) => ({
+        select(selection: string) {
+          if (table === "exercises") return query(results.catalogue, actions);
+          if (selection.includes("revision")) return query(results.plan ?? { data: null, error: null }, actions);
+          return query(results.recovery ?? { data: [], error: null }, actions);
+        },
+      }),
+    },
+  };
+}
+
+function recoveryWindowsInHours(actions: unknown[]) {
+  return actions.flatMap((action) =>
+    Array.isArray(action) && action[0] === "gte"
+      ? [Math.round((Date.now() - new Date(String(action[2])).getTime()) / 3_600_000)]
+      : [],
+  );
+}
+
+void test("starts the catalogue, plan, and recovery reads before any of them finishes", () => {
+  const { client, actions } = builderClient({ catalogue: new Promise(() => undefined) });
+
+  void loadWorkoutBuilderData(client as never, USER_ID);
+
+  assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["limit", 200])));
+  assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["eq", "status", "planned"])));
+  assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["eq", "status", "completed"])));
+});
+
+void test("reads recovery history again when a muscle recovers for longer than the expected maximum", async () => {
+  const usual = builderClient({ catalogue: { data: [catalogueRow(72)], error: null } });
+  assert.equal((await loadWorkoutBuilderData(usual.client as never, USER_ID)).ok, true);
+  assert.deepEqual(recoveryWindowsInHours(usual.actions), [72]);
+
+  const longer = builderClient({ catalogue: { data: [catalogueRow(96)], error: null } });
+  assert.equal((await loadWorkoutBuilderData(longer.client as never, USER_ID)).ok, true);
+  assert.deepEqual(recoveryWindowsInHours(longer.actions), [72, 96]);
+});
+
+void test("reports builder failures in the order catalogue, plan, recovery", async () => {
+  const failed = (code: string) => ({ data: null, error: { code } });
+  const catalogue = { data: [catalogueRow(48)], error: null };
+  const cases = [
+    [{ catalogue: failed("C1"), plan: failed("P1"), recovery: failed("R1") }, "C1"],
+    [{ catalogue, plan: failed("P1"), recovery: failed("R1") }, "P1"],
+    [{ catalogue, recovery: failed("R1") }, "R1"],
+  ] as const;
+  for (const [results, technicalCode] of cases) {
+    assert.deepEqual(await loadWorkoutBuilderData(builderClient(results).client as never, USER_ID), {
+      ok: false,
+      code: "persistence_failed",
+      internal: { layer: "database", technicalCode },
+    });
+  }
+});
+
+void test("saves a manual workout with one call and keeps every client error code", async () => {
+  const expected = {
+    MW001: "confirmation_required",
+    MW002: "stale_plan",
+    MW003: "validation_failed",
+    MW004: "unauthenticated",
+    XX000: "persistence_failed",
+  } as const;
+  for (const [sqlState, code] of Object.entries(expected)) {
+    const calls: string[] = [];
+    // Only the RPC exists here, so a save that adds an Auth or catalogue call fails.
+    const client = {
+      rpc: (name: string) => {
+        calls.push(name);
+        return Promise.resolve({ data: null, error: { code: sqlState } });
+      },
+    };
+    const result = await saveManualPlannedWorkout(client as never, USER_ID, {
+      version: 1,
+      replaceExisting: false,
+      expectedWorkoutId: null,
+      expectedRevision: null,
+      exercises: [{ exerciseId: "00000000-0000-0000-0000-999999999999", sets: 3, reps: 10 }],
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, code);
+    assert.deepEqual(calls, ["save_manual_planned_workout"]);
+  }
 });

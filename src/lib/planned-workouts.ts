@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { validateDraftItems, type CatalogueExercise, type ManualWorkoutDraftItem } from "./manual-workout-builder.ts";
+import type { CatalogueExercise, ManualWorkoutDraftItem } from "./manual-workout-builder.ts";
 import type {
   PlannedWorkoutCompleteRequest,
   PlannedWorkoutDeleteRequest,
@@ -7,6 +7,10 @@ import type {
 } from "@/lib/planned-workout-mutation";
 import type { Database, Json } from "@/types/database.types";
 
+/**
+ * The functions in this file and in the other workout services do not call the Auth server. The caller must pass the
+ * user that the middleware verified for this request. RLS limits every query to the owner of the access token.
+ */
 type WorkoutClient = SupabaseClient<Database>;
 
 export type WorkoutErrorCode =
@@ -63,19 +67,6 @@ export function workoutFailure(
   return { ok: false, code, internal: { layer, technicalCode: sanitizeTechnicalCode(technicalCode) } };
 }
 
-export async function verifyOwnedSession(client: WorkoutClient, userId: string): Promise<WorkoutFailure | null> {
-  const {
-    data: { user },
-    error,
-  } = await client.auth.getUser();
-
-  if (error || user?.id !== userId) {
-    return workoutFailure("unauthenticated", "service", error ? "AUTH_LOOKUP_FAILED" : "AUTH_MISMATCH");
-  }
-
-  return null;
-}
-
 function mapCurrentPlan(data: {
   id: string;
   revision: number;
@@ -109,8 +100,6 @@ export async function loadCurrentPlannedWorkout(
   userId: string | null,
 ): Promise<WorkoutResult<CurrentPlannedWorkout | null>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client
     .from("workouts")
@@ -130,8 +119,6 @@ export async function loadExpectedWorkoutState(
   expectedWorkoutId: string,
 ): Promise<WorkoutResult<ExpectedWorkoutState>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client
     .from("workouts")
@@ -150,8 +137,6 @@ export async function loadColdStartEligibility(
   userId: string | null,
 ): Promise<WorkoutResult<ColdStartEligibility>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client
     .from("workouts")
@@ -250,9 +235,6 @@ export async function loadRecentCompletedRecoveryWorkouts(
   userId: string,
   completedSince: string,
 ): Promise<WorkoutResult<CompletedRecoveryWorkout[]>> {
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
-
   const { data, error } = await client
     .from("workouts")
     .select(
@@ -268,21 +250,6 @@ export async function loadRecentCompletedRecoveryWorkouts(
   if (workouts.some((workout) => workout === null))
     return workoutFailure("persistence_failed", "service", "INVALID_RECOVERY_HISTORY");
   return { ok: true, data: workouts as CompletedRecoveryWorkout[] };
-}
-
-async function validateKnownExercises(
-  client: WorkoutClient,
-  exercises: readonly ManualWorkoutDraftItem[],
-): Promise<WorkoutFailure | null> {
-  const requestedIds = exercises.map(({ exerciseId }) => exerciseId);
-  const { data, error } = await client.from("exercises").select("id").in("id", requestedIds).limit(20);
-
-  if (error) return workoutFailure("persistence_failed", "database", error.code);
-  if (!validateDraftItems(exercises, new Set(data.map(({ id }) => id)))) {
-    return workoutFailure("validation_failed", "service", "CATALOGUE_MISMATCH");
-  }
-
-  return null;
 }
 
 function toRpcExercises(exercises: readonly ManualWorkoutDraftItem[]): Json {
@@ -302,11 +269,8 @@ export async function updatePlannedWorkout(
   request: PlannedWorkoutUpdateRequest,
 ): Promise<WorkoutResult<{ workoutId: string; revision: number }>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
-  const validationFailure = await validateKnownExercises(client, request.exercises);
-  if (validationFailure) return validationFailure;
 
+  // The RPC rejects unknown exercises itself (PW002).
   const { data, error } = await client.rpc("update_planned_workout", {
     p_expected_workout_id: request.expectedWorkoutId,
     p_expected_revision: request.expectedRevision,
@@ -329,8 +293,6 @@ export async function deletePlannedWorkout(
   request: PlannedWorkoutDeleteRequest,
 ): Promise<WorkoutResult<{ workoutId: string }>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client.rpc("delete_planned_workout", {
     p_expected_workout_id: request.expectedWorkoutId,
@@ -352,8 +314,6 @@ export async function completePlannedWorkout(
   request: PlannedWorkoutCompleteRequest,
 ): Promise<WorkoutResult<{ workoutId: string }>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client.rpc("complete_planned_workout", {
     p_expected_workout_id: request.expectedWorkoutId,

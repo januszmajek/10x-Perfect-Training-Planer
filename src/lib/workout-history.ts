@@ -4,19 +4,20 @@ import {
   deduplicateHistoryMuscleOptions,
   encodeWorkoutHistoryCursor,
   isCompletedWorkoutHistoryEntry,
+  parseWorkoutHistorySearchParams,
   WORKOUT_HISTORY_PAGE_SIZE,
   type CompletedWorkoutHistoryEntry,
   type MuscleOption,
   type WorkoutHistoryCursor,
   type WorkoutHistoryFilters,
   type WorkoutHistoryPage,
-} from "@/lib/workout-history-client";
+} from "./workout-history-client.ts";
 import {
   buildHistoryMembershipSelect,
   buildWorkoutHistoryCursorPredicate,
   historyMembershipFilters,
 } from "./workout-history-query.ts";
-import { verifyOwnedSession, workoutFailure, type WorkoutFailure, type WorkoutResult } from "@/lib/planned-workouts";
+import { workoutFailure, type WorkoutFailure, type WorkoutResult } from "./planned-workouts.ts";
 import type { Database } from "@/types/database.types";
 
 type WorkoutClient = SupabaseClient<Database>;
@@ -98,13 +99,7 @@ function historyFailure(technicalCode: string): WorkoutFailure {
   return workoutFailure("persistence_failed", "service", technicalCode);
 }
 
-export async function loadHistoryMuscleOptions(
-  client: WorkoutClient,
-  userId: string,
-): Promise<WorkoutResult<MuscleOption[]>> {
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
-
+async function loadHistoryMuscleOptions(client: WorkoutClient): Promise<WorkoutResult<MuscleOption[]>> {
   const { data, error } = await client.from("exercise_muscle_groups").select("muscle_groups(code,name)").limit(100);
   if (error) return workoutFailure("persistence_failed", "database", error.code);
   const options = (data as unknown[]).flatMap<MuscleOption>((item) => {
@@ -126,9 +121,6 @@ export async function loadCompletedWorkoutHistory(
   filters: WorkoutHistoryFilters,
   cursor: WorkoutHistoryCursor | null = null,
 ): Promise<WorkoutResult<WorkoutHistoryPage>> {
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
-
   const muscleFilters = historyMembershipFilters(filters.muscles);
   let query = client
     .from("workouts")
@@ -197,4 +189,25 @@ export async function loadCompletedWorkoutHistory(
   if (ordered.length > WORKOUT_HISTORY_PAGE_SIZE && !nextCursor) return historyFailure("INVALID_NEXT_CURSOR");
 
   return { ok: true, data: { entries, nextCursor } };
+}
+
+/**
+ * Loads the muscle options and starts the history query at the same time. Only the options can prove that a muscle in
+ * the URL exists, so the caller must validate the URL against them before it awaits `history`.
+ * `history` is null when the URL is invalid for any set of options.
+ */
+export async function loadHistoryWithMuscleOptions(
+  client: WorkoutClient,
+  userId: string,
+  params: URLSearchParams,
+  rejectUnknownParameters: boolean,
+): Promise<{
+  options: WorkoutResult<MuscleOption[]>;
+  history: Promise<WorkoutResult<WorkoutHistoryPage>> | null;
+}> {
+  const parsed = parseWorkoutHistorySearchParams(params, undefined, rejectUnknownParameters);
+  const history = parsed.valid ? loadCompletedWorkoutHistory(client, userId, parsed.filters, parsed.cursor) : null;
+  // The caller does not await this query when the URL is rejected.
+  history?.catch(() => undefined);
+  return { options: await loadHistoryMuscleOptions(client), history };
 }

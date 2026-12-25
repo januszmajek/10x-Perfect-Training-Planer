@@ -1,8 +1,9 @@
 import { AI_CONFIRMATION_SIGNING_SECRET, OPENROUTER_MODEL } from "astro:env/server";
 import type { APIRoute } from "astro";
-import { decryptOwnedAiProviderKey } from "@/lib/ai-provider-keys";
+import { decryptOwnedAiProviderKey, loadStoredAiProviderKey } from "@/lib/ai-provider-keys";
 import { aiGenerationFailureResponse, aiGenerationSuccessResponse } from "@/lib/ai-workout-api";
 import { parseAiWorkoutGenerationCommand } from "@/lib/ai-workout-client";
+import { startAiGenerationReads } from "@/lib/ai-workout-generation-reads";
 import { generateColdStartAiWorkout } from "@/lib/ai-workouts";
 import { buildColdStartWorkoutPrompt, buildHistoryAwareWorkoutPrompt } from "@/lib/ai-workout-prompt";
 import { requestOpenRouterWorkout } from "@/lib/openrouter-client";
@@ -39,13 +40,16 @@ export const POST: APIRoute = async (context) => {
     user.id,
     OPENROUTER_MODEL,
     {
-      decryptOwnedAiProviderKey,
-      loadColdStartEligibility,
-      loadWorkoutCatalogue,
+      ...startAiGenerationReads(supabase, user.id, {
+        loadColdStartEligibility,
+        loadWorkoutCatalogue,
+        loadHistoryAwareAiProfile,
+        loadStoredAiProviderKey,
+        decryptOwnedAiProviderKey,
+      }),
       buildColdStartWorkoutPrompt,
       requestOpenRouterWorkout,
       parseAiWorkoutProposalJson,
-      loadHistoryAwareAiProfile,
       recommendHistoryAwareWorkout,
       buildHistoryAwareWorkoutPrompt,
       parseHistoryAwareAiWorkoutProposalJson,
