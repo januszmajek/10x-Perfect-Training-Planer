@@ -121,6 +121,8 @@ pnpm exec playwright install chromium
 pnpm test:e2e                    # browser journeys; requires local Supabase
 ```
 
+While you edit a database migration, `pnpm db:reset` applies all migrations and the seed again in about two seconds.
+
 Before a database migration is committed, reset the local database, check it, regenerate types, and format the
 generated file:
 

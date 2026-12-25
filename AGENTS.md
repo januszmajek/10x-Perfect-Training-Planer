@@ -21,6 +21,7 @@ Perfect Training Planner is an Astro 6 SSR app with React 19 islands, TypeScript
 - `pnpm lint:fast` checks only the files that changed since its last run. Use it while you edit. It can miss a type error that your change causes in a file you did not change, so still run `pnpm lint` before handoff. `pnpm lint:fast --fix` also corrects the formatting and other simple errors.
 - `pnpm format` runs Prettier (with prettier-plugin-astro and prettier-plugin-tailwindcss).
 - `pnpm db:start` starts the four local Supabase services that the app and all tests use (requires Docker). `pnpm db:stop` stops them and keeps the data. Docker restarts them after every reboot, so stop them when you finish, but only if you started them.
+- `pnpm db:reset` deletes all local data, then applies all migrations and the seed. It does not restart the containers. After a change to `supabase/config.toml` or a Supabase CLI update, use `pnpm exec supabase db reset --local` instead.
 - `pnpm exec supabase start` starts the full stack. Use it only when you need Studio or Mailpit.
 - `pnpm exec wrangler deploy` deploys the Worker after build gates pass.
 - `pnpm dlx shadcn@latest add [name]` adds a shadcn/ui component.
