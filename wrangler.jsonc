@@ -9,6 +9,10 @@
     "directory": "./dist",
     "not_found_handling": "404-page",
   },
+  // Run the Worker near the Supabase database (AWS eu-west-3, Paris). If the Supabase region changes, change this value.
+  "placement": {
+    "region": "aws:eu-west-3",
+  },
   // The Astro adapter adds this binding. `wrangler preview` reads only this block and needs the explicit ID.
   "previews": {
     "kv_namespaces": [
