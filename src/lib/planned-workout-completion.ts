@@ -5,6 +5,7 @@ export type CompletionState = { kind: "idle" } | { kind: "grace-period"; deadlin
 export type CompletionEvent =
   | { type: "start"; now: number }
   | { type: "undo"; now: number }
+  | { type: "undo-declined" }
   | { type: "deadline-reached"; deadline: number; now: number }
   | { type: "reset" };
 
@@ -34,6 +35,11 @@ export function reduceCompletionState(state: CompletionState, event: CompletionE
     if (state.kind !== "grace-period") return { state, effect: { type: "none" } };
     if (event.now >= state.deadline) return { state: { kind: "committing" }, effect: { type: "submit" } };
     return { state: IDLE_COMPLETION_STATE, effect: { type: "restore" } };
+  }
+
+  if (event.type === "undo-declined") {
+    if (state.kind !== "grace-period") return { state, effect: { type: "none" } };
+    return { state: { kind: "committing" }, effect: { type: "submit" } };
   }
 
   if (state.kind !== "grace-period" || event.deadline !== state.deadline) {

@@ -46,6 +46,14 @@ const DELETE_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
 };
 
 const COMPLETION_TOAST_ID = "workout-completion";
+// Sonner removes a closed toast by its ID after the exit animation, so the next toast needs a different ID.
+const COMMITTING_TOAST_ID = "workout-completion-committing";
+const UNDO_BUTTON_SELECTOR = ".completion-action-toast [data-action]";
+
+function dismissCompletionToasts() {
+  toast.dismiss(COMPLETION_TOAST_ID);
+  toast.dismiss(COMMITTING_TOAST_ID);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,6 +92,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   const [requestId, setRequestId] = useState<string | null>(null);
   const completionStateRef = useRef<CompletionState>(IDLE_COMPLETION_STATE);
   const timerRef = useRef<number | null>(null);
+  const undoPressedRef = useRef(false);
   const markDoneRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const mutationsLocked = completionState.kind !== "idle" || deleting;
@@ -96,13 +105,13 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
 
   function restoreCard() {
     clearCompletionTimer();
-    toast.dismiss(COMPLETION_TOAST_ID);
+    dismissCompletionToasts();
     window.requestAnimationFrame(() => markDoneRef.current?.focus());
   }
 
   function resetCompletion(errorMessage?: string, nextRequestId?: string | null) {
     clearCompletionTimer();
-    toast.dismiss(COMPLETION_TOAST_ID);
+    dismissCompletionToasts();
     completionStateRef.current = IDLE_COMPLETION_STATE;
     setCompletionState(IDLE_COMPLETION_STATE);
     if (errorMessage) {
@@ -140,6 +149,11 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
             className: "completion-action-toast",
             closeButton: true,
             duration: COMPLETION_GRACE_PERIOD_MS,
+            onDismiss: ({ delete: dismissedByCode }) => {
+              // Sonner also calls this for toast.dismiss(), and for a tap on Undo after a cancelled swipe.
+              // Only a close by the user gives up Undo.
+              if (!dismissedByCode && !undoPressedRef.current) dispatchCompletion({ type: "undo-declined" });
+            },
             action: {
               label: "Undo",
               onClick: (clickEvent) => {
@@ -155,7 +169,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     if (transition.effect.type === "submit") {
       clearCompletionTimer();
       toast("Marking workout done…", {
-        id: COMPLETION_TOAST_ID,
+        id: event.type === "undo-declined" ? COMMITTING_TOAST_ID : COMPLETION_TOAST_ID,
         closeButton: true,
         duration: Infinity,
         icon: <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />,
@@ -176,7 +190,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
 
     let animationFrame = 0;
     const focusUndoAction = () => {
-      const undoAction = document.querySelector<HTMLElement>(".completion-action-toast [data-action]");
+      const undoAction = document.querySelector<HTMLElement>(UNDO_BUTTON_SELECTOR);
       if (undoAction) {
         undoAction.focus();
         return;
@@ -185,15 +199,24 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     };
     animationFrame = window.requestAnimationFrame(focusUndoAction);
 
+    undoPressedRef.current = false;
+    const trackUndoPress = ({ target }: PointerEvent) => {
+      undoPressedRef.current = target instanceof Element && target.closest(UNDO_BUTTON_SELECTOR) !== null;
+    };
+    document.addEventListener("pointerdown", trackUndoPress, true);
+
     return () => {
       window.cancelAnimationFrame(animationFrame);
+      document.removeEventListener("pointerdown", trackUndoPress, true);
     };
   }, [completionState.kind]);
 
   useEffect(() => {
     return () => {
+      // The toast outlives this card for a moment. Closing it then must not complete the workout.
+      completionStateRef.current = IDLE_COMPLETION_STATE;
       clearCompletionTimer();
-      toast.dismiss(COMPLETION_TOAST_ID);
+      dismissCompletionToasts();
     };
   }, []);
 

@@ -94,6 +94,36 @@ test("persists a routed AI proposal through edit, completion, and History", asyn
   await expect(page.getByText("4 sets × 12 reps")).toBeVisible();
 });
 
+test("closing the Undo message completes the workout at once and only once", async ({ page, authenticatedPage }) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await waitForHydration(page);
+
+  let completions = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") completions += 1;
+  });
+  await page.clock.install();
+  await page.getByRole("button", { name: "Mark done" }).click();
+  const undoToast = page.locator(".completion-action-toast");
+  await expect(undoToast.getByRole("button", { name: "Undo" })).toBeFocused();
+  expect(completions).toBe(0);
+  // Stop the clock, so the five seconds cannot end by themselves.
+  await page.clock.pauseAt(Date.now() + 1_000);
+  const completed = page.waitForRequest((request) => request.method() === "PATCH");
+  await undoToast.getByRole("button", { name: "Close toast" }).press("Enter");
+  await completed;
+  await page.clock.resume();
+
+  await expectDashboardToast(page, "Your workout was marked done and moved to completed history.");
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+  expect(completions).toBe(1);
+});
+
 test("discards an unsaved create draft on navigation", async ({ page, authenticatedPage }) => {
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
