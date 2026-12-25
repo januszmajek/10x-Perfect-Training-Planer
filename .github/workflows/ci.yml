@@ -9,6 +9,11 @@ on:
 # The jobs do not depend on each other. Each job starts only the Supabase services that its tests use, because the
 # image downloads are the slowest part. `supabase start` applies all migrations and the seed on a fresh runner, and the
 # runner is deleted afterwards, so the jobs need no `db reset` and no `supabase stop`.
+env:
+  # The app does not use these services. `supabase start -x` alone still downloads their images to prepare schemas.
+  SUPABASE_REALTIME_ENABLED: "false"
+  SUPABASE_STORAGE_ENABLED: "false"
+
 jobs:
   checks:
     runs-on: ubuntu-24.04
