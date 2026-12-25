@@ -1,3 +1,31 @@
+---
+import dashboard from "@/assets/landing/dashboard.webp";
+import dashboardSmall from "@/assets/landing/dashboard-800.webp";
+import history from "@/assets/landing/history.webp";
+import historySmall from "@/assets/landing/history-800.webp";
+import workoutBuilder from "@/assets/landing/workout-builder.webp";
+import workoutBuilderSmall from "@/assets/landing/workout-builder-800.webp";
+
+// The WebP files are ready-made in two widths. Astro's <Image /> would call the Cloudflare IMAGES binding at runtime.
+const screenshot = (full: ImageMetadata, small: ImageMetadata) => ({
+  src: full.src,
+  srcset: `${small.src} ${small.width}w, ${full.src} ${full.width}w`,
+  width: full.width,
+  height: full.height,
+});
+
+const screenshots = {
+  dashboard: screenshot(dashboard, dashboardSmall),
+  history: screenshot(history, historySmall),
+  workoutBuilder: screenshot(workoutBuilder, workoutBuilderSmall),
+};
+
+// These values follow the grid below. Update them together with the column widths.
+const heroSizes =
+  "(min-width: 1440px) 550px, (min-width: 1024px) calc(42.5vw - 61px), (min-width: 808px) 760px, calc(100vw - 48px)";
+const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw - 32px), calc(100vw - 48px)";
+---
+
 <div class="min-h-screen overflow-hidden bg-[#080d1c] text-white">
   <!-- Background decoration -->
   <div class="pointer-events-none fixed inset-0">
@@ -50,19 +78,19 @@
         <div
           class="relative translate-x-12 rotate-[4deg] overflow-hidden rounded-2xl border border-white/10 bg-[#111728] shadow-2xl shadow-black/50"
         >
-          <img src="/landing/history.png" alt="Workout history" class="w-full" />
+          <img {...screenshots.history} sizes={heroSizes} alt="Workout history" class="w-full" />
         </div>
 
         <div
           class="absolute top-12 -left-8 w-[92%] rotate-[-5deg] overflow-hidden rounded-2xl border border-white/10 bg-[#111728] shadow-2xl shadow-black/70"
         >
-          <img src="/landing/workout-builder.png" alt="Workout builder" class="w-full" />
+          <img {...screenshots.workoutBuilder} sizes={heroSizes} alt="Workout builder" class="w-full" />
         </div>
 
         <div
           class="absolute top-24 left-6 w-[94%] rotate-[0.5deg] overflow-hidden rounded-2xl border border-purple-400/20 bg-[#111728] shadow-2xl shadow-black/70"
         >
-          <img src="/landing/dashboard.png" alt="Perfect Training Planner dashboard" class="w-full" />
+          <img {...screenshots.dashboard} sizes={heroSizes} alt="Perfect Training Planner dashboard" class="w-full" />
         </div>
       </div>
     </section>
@@ -134,7 +162,13 @@
         <div class="absolute inset-10 rounded-full bg-purple-700/15 blur-[100px]"></div>
 
         <div class="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
-          <img src="/landing/workout-builder.png" alt="Workout builder interface" class="w-full" />
+          <img
+            {...screenshots.workoutBuilder}
+            sizes={sectionSizes}
+            loading="lazy"
+            alt="Workout builder interface"
+            class="w-full"
+          />
         </div>
       </div>
     </section>
@@ -146,7 +180,13 @@
           <div class="absolute inset-10 rounded-full bg-violet-600/15 blur-[100px]"></div>
 
           <div class="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
-            <img src="/landing/dashboard.png" alt="Generated workout dashboard" class="w-full" />
+            <img
+              {...screenshots.dashboard}
+              sizes={sectionSizes}
+              loading="lazy"
+              alt="Generated workout dashboard"
+              class="w-full"
+            />
           </div>
         </div>
 
@@ -188,7 +228,7 @@
         <div class="absolute inset-10 rounded-full bg-purple-700/15 blur-[100px]"></div>
 
         <div class="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
-          <img src="/landing/history.png" alt="Workout history" class="w-full" />
+          <img {...screenshots.history} sizes={sectionSizes} loading="lazy" alt="Workout history" class="w-full" />
         </div>
       </div>
     </section>
