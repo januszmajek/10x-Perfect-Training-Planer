@@ -293,7 +293,7 @@ export default function WorkoutBuilder({
       });
       if (response.ok) {
         saved = true;
-        openDashboard();
+        void openDashboard();
         return;
       }
       let parsed: AiWorkoutGenerationResponse | null = null;
@@ -476,7 +476,7 @@ export default function WorkoutBuilder({
         }}
         onSave={startSave}
         onCancel={() => {
-          if (!operationsPending) openDashboard();
+          if (!operationsPending) void openDashboard();
         }}
       />
       {requestId && !generationError && <p className="text-xs text-red-100/70">Support request ID: {requestId}</p>}

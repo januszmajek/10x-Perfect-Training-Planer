@@ -121,7 +121,7 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
   function returnToDashboard(status?: "workout-changed" | "workout-updated") {
     leavingRef.current = true;
     if (status) setClientToastStatus(status);
-    openDashboard();
+    void openDashboard();
   }
 
   async function handleStaleSave() {

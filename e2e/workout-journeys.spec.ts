@@ -179,6 +179,9 @@ test("saves once on a double tap, opens the dashboard without a reload, and Back
   await page.goBack();
   await expect(page).toHaveURL(/\/workouts\/new/u);
   await expect(page.getByText("Your draft is empty")).toBeVisible();
+  // The toast belongs to the dashboard, so it does not come back on the page behind it.
+  await waitForHydration(page);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 });
 
 test("deletes once on a double tap and shows the empty dashboard without a reload", async ({
@@ -220,4 +223,49 @@ test("loads the full dashboard page when the first request for it fails after a 
 
   await expectDashboardToast(page, "Your manual workout was saved successfully.");
   await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText("Barbell Bench Press");
+});
+
+test("loads the full dashboard page when it does not answer in time, and never saves twice", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  const saves = countRequests(page, "POST");
+  // The first request never gets an answer.
+  await page.route("**/dashboard", () => undefined, { times: 1 });
+  await page.clock.install();
+  const saved = page.waitForResponse("**/api/workouts/manual");
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await saved;
+  await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  await page.clock.fastForward(10_000);
+
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText("Barbell Bench Press");
+  expect(saves).toHaveLength(1);
+});
+
+test("stays on the page that the user opens while the dashboard does not answer", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.route("**/dashboard", () => undefined, { times: 1 });
+  await page.clock.install();
+  const saved = page.waitForResponse("**/api/workouts/manual");
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await saved;
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Workout History" })).toBeVisible();
+  await markDocument(page);
+  await page.clock.fastForward(20_000);
+
+  await expect(page).toHaveURL("/history");
+  await expectSameDocument(page);
 });

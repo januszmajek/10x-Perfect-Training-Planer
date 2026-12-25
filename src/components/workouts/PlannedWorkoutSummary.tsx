@@ -213,11 +213,11 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       switch (classifyCompletionReconciliation(reconciliation, plan.id, plan.revision)) {
         case "completed":
           setClientToastStatus("workout-completed");
-          openDashboard();
+          void openDashboard();
           return;
         case "changed":
           setClientToastStatus("workout-changed");
-          openDashboard();
+          void openDashboard();
           return;
         case "unchanged":
           resetCompletion(
@@ -251,7 +251,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         }),
       });
       if (response.status === 204) {
-        openDashboard();
+        void openDashboard();
         return;
       }
 
@@ -262,7 +262,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       }
       if (failure.code === "stale_plan") {
         setClientToastStatus("workout-changed");
-        openDashboard();
+        void openDashboard();
         return;
       }
       resetCompletion(COMPLETION_ERROR_MESSAGES[failure.code], failure.requestId);
@@ -290,7 +290,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       });
       if (response.status === 204) {
         leaving = true;
-        openDashboard();
+        void openDashboard();
         return;
       }
       const failure = await readApiFailure(response);
@@ -298,7 +298,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       if (failure.code === "stale_plan") {
         setClientToastStatus("workout-changed");
         leaving = true;
-        openDashboard();
+        void openDashboard();
         return;
       }
       setError(DELETE_ERROR_MESSAGES[failure.code]);
