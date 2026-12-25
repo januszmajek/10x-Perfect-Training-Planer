@@ -60,11 +60,11 @@ pnpm --version
 git clone https://github.com/januszmajek/10x-Perfect-Training-Planer.git
 cd 10x-Perfect-Training-Planer
 pnpm install --frozen-lockfile
-pnpm exec supabase start
+pnpm db:start
 pnpm exec supabase db reset --local
 ```
 
-The first `supabase start` downloads local service images. The committed migrations and seed data set up the exercise
+The first `pnpm db:start` downloads local service images. The committed migrations and seed data set up the exercise
 catalogue and application schema; do not run `supabase init`.
 
 Create ignored `.env` and `.dev.vars` files with the same local values. Get the local URL and publishable/anon key
@@ -93,11 +93,19 @@ Start the app:
 pnpm dev
 ```
 
-Open the local URL printed by Astro. Supabase Studio is available at <http://localhost:54323>. Stop the local stack
-when you are finished:
+Open the local URL printed by Astro. Stop the local stack when you are finished. Your data stays, but without this step
+Docker starts the stack again after every reboot:
 
 ```bash
-pnpm exec supabase stop
+pnpm db:stop
+```
+
+`pnpm db:start` starts only the services that the app and the tests use. To use Supabase Studio at
+<http://localhost:54323>, start the full stack instead:
+
+```bash
+pnpm db:stop
+pnpm exec supabase start
 ```
 
 ### Daily workflow
