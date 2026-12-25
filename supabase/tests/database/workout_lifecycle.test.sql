@@ -43,8 +43,8 @@ select ok(
 select has_index(
   'public',
   'workouts',
-  'workouts_user_status_completed_at_idx',
-  array['user_id', 'status', 'completed_at']::name[],
+  'workouts_user_completed_at_id_idx',
+  array['user_id', 'completed_at', 'id']::name[],
   'owned history lookup uses the expected columns'
 );
 select has_index(
@@ -605,6 +605,44 @@ select is(
   1::bigint,
   'cross-user item update and delete attempts leave the other prescription unchanged'
 );
+
+-- The history query must read one page in index order, also under RLS.
+create function pg_temp.history_plan() returns text language plpgsql as $$
+declare
+  v_line text;
+  v_plan text := '';
+begin
+  for v_line in execute $query$
+    explain (costs off)
+    select id, completed_at
+    from public.workouts
+    where user_id = '00000000-0000-0000-0000-000000000003'
+      and status = 'completed'
+    order by completed_at desc, id desc
+    limit 26
+  $query$ loop
+    v_plan := v_plan || v_line || E'\n';
+  end loop;
+  return v_plan;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', true);
+set local role authenticated;
+set local enable_seqscan = off;
+set local enable_bitmapscan = off;
+
+select matches(
+  pg_temp.history_plan(),
+  'workouts_user_completed_at_id_idx',
+  'history under RLS reads the history index'
+);
+select doesnt_match(
+  pg_temp.history_plan(),
+  'Sort',
+  'the history index supplies the page order under RLS, so Postgres stops after one page'
+);
+reset role;
 
 select * from finish();
 rollback;
