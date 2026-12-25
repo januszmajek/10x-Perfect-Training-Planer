@@ -13,7 +13,9 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4321",
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // "retain-on-failure" records every test and then deletes the traces of the tests that pass. CI records the retry of
+    // a failed test instead. For a local failure, run the test again with `--trace on`.
+    trace: process.env.CI ? "on-first-retry" : "off",
   },
   projects: [
     {
