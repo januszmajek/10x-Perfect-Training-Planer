@@ -4,6 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "astro:transitions/client": "astro/virtual-modules/transitions-router.js",
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
