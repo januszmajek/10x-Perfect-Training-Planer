@@ -107,6 +107,10 @@ value is a user OpenRouter API key. Each user enters their own BYOK credential a
 Supabase and must never be copied to a Worker secret, `.env.production`, `.dev.vars`, command-line argument, log, or
 deployment output.
 
+`OPENROUTER_REASONING_EFFORT` is optional and is not set by default. Set it with
+`pnpm exec wrangler secret put OPENROUTER_REASONING_EFFORT` only after you compare proposals with and without it (see
+"Reasoning effort" in `README.md`). To undo it, run `pnpm exec wrangler secret delete OPENROUTER_REASONING_EFFORT`.
+
 `AI_CONFIRMATION_SIGNING_SECRET` is independent high-entropy signing material for the short-lived owner-bound reduced
 generation confirmation. Enter it only through Wrangler's hidden prompt. Do not reuse the credential-encryption root
 or a provider key. Rotation invalidates outstanding confirmations, which users can replace by starting generation
@@ -190,8 +194,8 @@ S-08 execution record on 2026-09-13:
 - Confirmed the disposable user's OpenRouter key was removed: the account returned `status=removed` and displayed
   the provider as **Not configured**.
 
-6.7 was accepted as complete on 2026-09-13. The unavailable-provider scenario remains covered by the passing
-contract suite; it was not induced by changing the shared production Worker configuration.
+  6.7 was accepted as complete on 2026-09-13. The unavailable-provider scenario remains covered by the passing
+  contract suite; it was not induced by changing the shared production Worker configuration.
 
 ## 7. Rollback And Troubleshooting
 

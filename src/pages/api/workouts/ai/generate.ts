@@ -1,11 +1,15 @@
-import { AI_CONFIRMATION_SIGNING_SECRET, OPENROUTER_MODEL } from "astro:env/server";
+import { AI_CONFIRMATION_SIGNING_SECRET, OPENROUTER_MODEL, OPENROUTER_REASONING_EFFORT } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { decryptOwnedAiProviderKey } from "@/lib/ai-provider-keys";
-import { aiGenerationFailureResponse, aiGenerationSuccessResponse } from "@/lib/ai-workout-api";
+import {
+  aiGenerationFailureResponse,
+  aiGenerationSuccessResponse,
+  logIgnoredReasoningEffort,
+} from "@/lib/ai-workout-api";
 import { parseAiWorkoutGenerationCommand } from "@/lib/ai-workout-client";
 import { generateColdStartAiWorkout } from "@/lib/ai-workouts";
 import { buildColdStartWorkoutPrompt, buildHistoryAwareWorkoutPrompt } from "@/lib/ai-workout-prompt";
-import { requestOpenRouterWorkout } from "@/lib/openrouter-client";
+import { parseOpenRouterReasoningEffort, requestOpenRouterWorkout } from "@/lib/openrouter-client";
 import { failureResponse, parseJsonBody, requireAuthenticatedLocals, requireSameOrigin } from "@/lib/workout-api";
 import { loadColdStartEligibility, loadWorkoutCatalogue } from "@/lib/planned-workouts";
 import { parseAiWorkoutProposalJson } from "@/lib/ai-workout-contract";
@@ -34,6 +38,9 @@ export const POST: APIRoute = async (context) => {
     return failureResponse(requestId, operation, "validation_failed", "validation", "INVALID_SCHEMA");
   }
 
+  const reasoning = parseOpenRouterReasoningEffort(OPENROUTER_REASONING_EFFORT);
+  if (!reasoning.ok) logIgnoredReasoningEffort(requestId, operation, "REASONING_EFFORT_INVALID");
+
   const result = await generateColdStartAiWorkout(
     supabase,
     user.id,
@@ -43,7 +50,14 @@ export const POST: APIRoute = async (context) => {
       loadColdStartEligibility,
       loadWorkoutCatalogue,
       buildColdStartWorkoutPrompt,
-      requestOpenRouterWorkout,
+      requestOpenRouterWorkout: (request) =>
+        requestOpenRouterWorkout({
+          ...request,
+          reasoningEffort: reasoning.effort,
+          onReasoningEffortRejected: () => {
+            logIgnoredReasoningEffort(requestId, operation, "REASONING_EFFORT_REJECTED");
+          },
+        }),
       parseAiWorkoutProposalJson,
       loadHistoryAwareAiProfile,
       recommendHistoryAwareWorkout,

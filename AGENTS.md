@@ -98,7 +98,7 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 
 - Node.js 22.14.0 (see `.nvmrc`).
 - For Node, copy `.env.example` to `.env`. For Cloudflare local dev, put secrets in `.dev.vars`. Both files are gitignored.
-- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `AI_CONFIRMATION_SIGNING_SECRET`.
+- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING_EFFORT` (optional), `AI_CONFIRMATION_SIGNING_SECRET`.
 - Deploy with `pnpm exec wrangler deploy`. This needs a Cloudflare account and Wrangler authentication.
 
 ## Commits And PRs

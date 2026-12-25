@@ -5,9 +5,12 @@ import { buildColdStartWorkoutPrompt } from "./ai-workout-prompt.ts";
 import {
   MAX_OPENROUTER_RESPONSE_BYTES,
   OPENROUTER_CHAT_COMPLETIONS_URL,
+  OPENROUTER_REASONING_EFFORTS,
+  parseOpenRouterReasoningEffort,
   requestOpenRouterWorkout,
   validateOpenRouterKey,
   type OpenRouterFetch,
+  type OpenRouterRequest,
 } from "./openrouter-client.ts";
 import type { CatalogueExercise } from "./manual-workout-builder.ts";
 
@@ -21,7 +24,7 @@ const catalogue: CatalogueExercise[] = [
   },
 ];
 
-function request(fetchImpl: OpenRouterFetch, timeoutMs?: number) {
+function request(fetchImpl: OpenRouterFetch, timeoutMs?: number, reasoning: Partial<OpenRouterRequest> = {}) {
   const prompt = buildColdStartWorkoutPrompt(catalogue);
   assert.equal(prompt.ok, true);
   return requestOpenRouterWorkout(
@@ -31,6 +34,7 @@ function request(fetchImpl: OpenRouterFetch, timeoutMs?: number) {
       prompt: prompt.data,
       allowedExerciseIds: catalogue.map(({ id }) => id),
       requestedExerciseCount: { min: 3, max: 4 },
+      ...reasoning,
     },
     fetchImpl,
     timeoutMs,
@@ -146,4 +150,147 @@ void test("rejects oversized, malformed, and structurally invalid provider compl
     ok: false,
     code: "invalid_completion",
   });
+});
+
+function bodyText(init?: RequestInit): string {
+  if (typeof init?.body !== "string") throw new Error("expected JSON request body");
+  return init.body;
+}
+
+function providerError(status: number, message: string): Response {
+  return new Response(JSON.stringify({ error: { code: status, message } }), { status });
+}
+
+const NO_ENDPOINTS = "No endpoints found that can handle the requested parameters.";
+const REASONING_MANDATORY = "Reasoning is mandatory for this endpoint and cannot be disabled.";
+
+/** Sends one workout request with an effort and returns the bodies, the notices and the result. */
+async function requestWithEffort(
+  responses: (() => Response)[],
+  reasoningEffort: OpenRouterRequest["reasoningEffort"] = "low",
+) {
+  const bodies: string[] = [];
+  let notices = 0;
+  const result = await request(
+    (_input, init) => {
+      bodies.push(bodyText(init));
+      const next = responses[bodies.length - 1];
+      return Promise.resolve(next());
+    },
+    undefined,
+    { reasoningEffort, onReasoningEffortRejected: () => notices++ },
+  );
+  return { bodies, notices, result };
+}
+
+/** The exact body before the setting existed. Do not build it from the client code. */
+function bodyWithoutSetting(): string {
+  const prompt = buildColdStartWorkoutPrompt(catalogue);
+  if (!prompt.ok) throw new Error("expected a prompt");
+  const schema = buildAiWorkoutResponseSchema(["00000000-0000-0000-0000-000000000001"], { min: 3, max: 4 });
+  return (
+    `{"model":"test/model","stream":false,"messages":[{"role":"system","content":${JSON.stringify(prompt.data.system)}},` +
+    `{"role":"user","content":${JSON.stringify(prompt.data.user)}}],"response_format":{"type":"json_schema",` +
+    `"json_schema":{"name":"ai_workout_proposal","strict":true,"schema":${JSON.stringify(schema)}}},` +
+    `"provider":{"require_parameters":true}}`
+  );
+}
+
+void test("keeps the request byte-identical without a reasoning effort", async () => {
+  for (const reasoning of [{}, { reasoningEffort: parseOpenRouterReasoningEffort("not-a-level").effort }]) {
+    let body = "";
+    await request(
+      (_input, init) => {
+        body = bodyText(init);
+        return Promise.resolve(completion());
+      },
+      undefined,
+      reasoning,
+    );
+    assert.equal(body, bodyWithoutSetting());
+  }
+});
+
+void test("adds only the reasoning field and asks for no reasoning text when an effort is set", async () => {
+  for (const effort of OPENROUTER_REASONING_EFFORTS) {
+    const { bodies, notices } = await requestWithEffort([completion], effort);
+    assert.deepEqual(bodies, [
+      `${bodyWithoutSetting().slice(0, -1)},"reasoning":{"effort":"${effort}","exclude":true}}`,
+    ]);
+    assert.equal(notices, 0);
+  }
+});
+
+void test("parses the reasoning effort setting", () => {
+  for (const unset of [undefined, "", "  "]) {
+    assert.deepEqual(parseOpenRouterReasoningEffort(unset), { ok: true, effort: undefined });
+  }
+  assert.deepEqual(parseOpenRouterReasoningEffort(" Low\n"), { ok: true, effort: "low" });
+  for (const invalid of ["off", "lowest", "0", "persistent"]) {
+    assert.deepEqual(parseOpenRouterReasoningEffort(invalid), { ok: false, effort: undefined });
+  }
+});
+
+void test("retries once without the setting when OpenRouter rejects it before generation", async () => {
+  for (const [status, message] of [
+    [404, NO_ENDPOINTS],
+    [400, REASONING_MANDATORY],
+  ] as const) {
+    const { bodies, notices, result } = await requestWithEffort([() => providerError(status, message), completion]);
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[1], bodyWithoutSetting());
+    assert.equal(notices, 1);
+    assert.deepEqual(result, { ok: true, data: { content: '{"exercises":[]}' } });
+  }
+});
+
+void test("does not retry more than once or after any other failure", async () => {
+  const twice = await requestWithEffort([
+    () => providerError(404, NO_ENDPOINTS),
+    () => providerError(404, NO_ENDPOINTS),
+  ]);
+  assert.equal(twice.bodies.length, 2);
+  assert.deepEqual(twice.result, { ok: false, code: "provider_unavailable" });
+
+  for (const [response, code] of [
+    [() => providerError(404, "No allowed providers are available for the selected model."), "provider_unavailable"],
+    [() => providerError(400, "Invalid request"), "provider_unavailable"],
+    [() => providerError(400, NO_ENDPOINTS), "provider_unavailable"],
+    [() => providerError(503, NO_ENDPOINTS), "provider_unavailable"],
+    [() => providerError(429, NO_ENDPOINTS), "rate_limited"],
+    [() => new Response("not-json", { status: 404 }), "provider_unavailable"],
+    [() => new Response("null", { status: 404 }), "provider_unavailable"],
+    [() => new Response("not-json"), "malformed_response"],
+  ] as const) {
+    const { bodies, notices, result } = await requestWithEffort([response]);
+    assert.equal(bodies.length, 1);
+    assert.equal(notices, 0);
+    assert.deepEqual(result, { ok: false, code });
+  }
+
+  const withoutSetting: string[] = [];
+  await request((_input, init) => {
+    withoutSetting.push(bodyText(init));
+    return Promise.resolve(providerError(404, NO_ENDPOINTS));
+  });
+  assert.equal(withoutSetting.length, 1);
+});
+
+void test("both attempts share one timeout", async () => {
+  let calls = 0;
+  const result = await request(
+    (_input, init) => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(providerError(404, NO_ENDPOINTS));
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+      });
+    },
+    20,
+    { reasoningEffort: "low" },
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(result, { ok: false, code: "timeout" });
 });
