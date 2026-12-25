@@ -52,6 +52,7 @@ export default defineConfig({
       SUPABASE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
       AI_KEY_ENCRYPTION_KEY_V1: envField.string({ context: "server", access: "secret", optional: true }),
       OPENROUTER_MODEL: envField.string({ context: "server", access: "secret", optional: true }),
+      OPENROUTER_REASONING_EFFORT: envField.string({ context: "server", access: "secret", optional: true }),
       AI_CONFIRMATION_SIGNING_SECRET: envField.string({ context: "server", access: "secret", optional: true }),
     },
   },

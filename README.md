@@ -87,6 +87,21 @@ real values in documentation.
 Each end user supplies their own OpenRouter key in **Account** after signing in. That user key is encrypted before
 storage and must never be placed in `.env`, `.dev.vars`, or a Cloudflare Worker secret.
 
+#### Reasoning effort
+
+`OPENROUTER_REASONING_EFFORT` is an optional server setting. It limits how much the model reasons before it answers, and
+hidden reasoning can be most of the wait for a proposal. Allowed values are `none`, `minimal`, `low`, `medium`, `high`,
+`xhigh`, and `max`.
+
+- Not set: the request does not change, and the model uses its own default.
+- Unknown value: the app ignores it and logs `REASONING_EFFORT_INVALID` on each generation. The log never has the value.
+- The model does not support the setting, or always reasons and the value is `none`: OpenRouter rejects the request
+  before it generates anything. The app sends it once more without the setting and logs `REASONING_EFFORT_REJECTED`.
+  Remove or change the setting then, because each proposal makes one extra request.
+
+Check the `reasoning` object of your model in the [OpenRouter model list](https://openrouter.ai/api/v1/models) first. If
+`default_enabled` is `false`, the model does not reason by default, and any value except `none` can make it slower.
+
 Start the app:
 
 ```bash

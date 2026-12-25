@@ -52,6 +52,16 @@ function logAiGenerationFailure(
   console.error(diagnostic);
 }
 
+/** Tells the owner that OPENROUTER_REASONING_EFFORT had no effect. The configured value itself is never logged. */
+export function logIgnoredReasoningEffort(
+  requestId: string,
+  operation: WorkoutApiOperation,
+  technicalCode: "REASONING_EFFORT_INVALID" | "REASONING_EFFORT_REJECTED",
+): void {
+  // eslint-disable-next-line no-console
+  console.warn(JSON.stringify({ requestId, operation, layer: "service", technicalCode }));
+}
+
 export function aiGenerationFailureResponse(
   requestId: string,
   operation: WorkoutApiOperation,
