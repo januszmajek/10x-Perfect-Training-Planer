@@ -55,6 +55,9 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Linux can give these ports to any outgoing connection. Then Supabase fails with "address already in use".
+      - name: Reserve Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start local database
         run: pnpm exec supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
       - name: Lint public database schema
@@ -87,6 +90,9 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # Linux can give these ports to any outgoing connection. Then Supabase fails with "address already in use".
+      - name: Reserve Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start local Supabase and install Playwright Chromium
         run: |
           pnpm exec playwright install --with-deps --only-shell chromium &
