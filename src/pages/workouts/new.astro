@@ -4,19 +4,18 @@ import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
 import { getMaskedAiProviderKey } from "@/lib/ai-provider-keys";
 import { loadAiExercisePreferences } from "@/lib/history-aware-ai-profile";
 import { loadWorkoutBuilderData } from "@/lib/manual-workouts";
+import { loadForVerifiedUser } from "@/lib/request-session";
 import { parseWorkoutCatalogueNavigation, toWorkoutCatalogueNavigationUrl } from "@/lib/workout-catalogue-navigation";
 
-const { user, supabase } = Astro.locals;
-
-if (!user || !supabase) {
-  return Astro.redirect("/auth/signin");
-}
-
-const [builderResult, credentialResult, preferencesResult] = await Promise.all([
-  loadWorkoutBuilderData(supabase, user.id),
-  getMaskedAiProviderKey(supabase, user.id),
-  loadAiExercisePreferences(supabase, user.id),
-]);
+const loaded = await loadForVerifiedUser(Astro.locals, (supabase, userId) =>
+  Promise.all([
+    loadWorkoutBuilderData(supabase, userId),
+    getMaskedAiProviderKey(supabase, userId),
+    loadAiExercisePreferences(supabase, userId),
+  ]),
+);
+if (!loaded) return Astro.redirect("/auth/signin");
+const [builderResult, credentialResult, preferencesResult] = loaded.data;
 
 const initialCatalogueNavigation = builderResult.ok
   ? parseWorkoutCatalogueNavigation(Astro.url.searchParams, builderResult.data.catalogue)
