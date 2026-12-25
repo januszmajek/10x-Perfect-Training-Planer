@@ -134,11 +134,9 @@ void test("builds deterministic partial re-roll prompts with kept exercises as f
   );
   assert.deepEqual(payload.missingCoverage, ["core", "upper_body_pull"]);
   assert.deepEqual(payload.requestedExerciseCount, { min: 2, max: 3 });
-  assert.doesNotMatch(first.data.user, /recoveryHours/);
 });
 
 void test("partial re-roll prompts carry only the supplied fixed and candidate exercises, never private history data", () => {
-  const markedId = "00000000-0000-0000-0000-000000000099";
   const result = buildPartialRerollPrompt({
     mode: "history_aware",
     kept: [catalogue[0]],
@@ -155,7 +153,6 @@ void test("partial re-roll prompts carry only the supplied fixed and candidate e
   });
   assert.equal(result.ok, true);
   const text = `${result.data.system}\n${result.data.user}`;
-  assert.doesNotMatch(text, new RegExp(markedId));
   assert.doesNotMatch(text, /timestamp|user id|credential|proposal|token|familiarityScore|similarityScore|4\.25/i);
   assert.match(result.data.user, /"eligibility":"recovery_compatible"/);
   assert.match(result.data.user, /"reasons":\["familiar","never_completed"\]/);

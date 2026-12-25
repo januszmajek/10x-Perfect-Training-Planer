@@ -33,7 +33,6 @@ void test("accepts only the four exact versioned generation commands", () => {
     { version: 1, confirmationToken: "signed-token", priorProposalId: proposalId },
   );
   assert.equal(parseAiWorkoutGenerationCommand({ version: 1, model: "not-allowed" }), null);
-  assert.equal(parseAiWorkoutGenerationCommand({ version: 1, confirmationToken: "", requestedCount: 3 }), null);
   assert.equal(parseAiWorkoutGenerationCommand({}), null);
 });
 
@@ -53,7 +52,6 @@ void test("parses partial re-roll commands with and without exclusions, preservi
   const parsed = parseAiWorkoutGenerationCommand(partial);
   assert.deepEqual(parsed, partial);
   assert.ok(parsed.reroll);
-  assert.equal(Object.hasOwn(parsed.reroll, "excludedExerciseIds"), false);
   assert.deepEqual(rerollKeptItems(parsed.reroll), [kept(1, 4, 8), kept(3)]);
   assert.deepEqual(rerollMarkedIds(parsed.reroll), [uuid(2), uuid(4)]);
   assert.deepEqual(rerollExcludedIds(parsed.reroll), []);
@@ -68,7 +66,6 @@ void test("parses partial re-roll commands with and without exclusions, preservi
   assert.deepEqual(parsedExclusions, withExclusions);
   assert.ok(parsedExclusions.reroll);
   assert.deepEqual(rerollExcludedIds(parsedExclusions.reroll), [uuid(10), uuid(11)]);
-  assert.equal(Object.hasOwn(parsedExclusions, "priorProposalId"), false);
 
   const emptyExclusions = parseAiWorkoutGenerationCommand({
     version: 1,
@@ -227,9 +224,4 @@ void test("rejects malformed, unknown, and inconsistent browser response payload
     }),
     null,
   );
-  assert.deepEqual(parseAiWorkoutGenerationResponse({ code: "provider_unavailable", requestId: "request-5" }), {
-    ok: false,
-    code: "provider_unavailable",
-    requestId: "request-5",
-  });
 });

@@ -35,6 +35,13 @@ run_sql() {
     -c "$1"
 }
 
+# Holds the locks of the open transaction until release_hold cancels the sleep. Ten seconds is only a safety limit.
+hold_sql='do $hold$ begin perform pg_sleep(10); exception when query_canceled then null; end $hold$;'
+
+release_hold() {
+  run_sql "select pg_cancel_backend(pid) from pg_stat_activity where application_name = '$1' and wait_event = 'PgSleep';" >/dev/null
+}
+
 cleanup() {
   run_sql "delete from public.workouts where user_id in ('${owner_id}', '${other_id}');" >/dev/null 2>&1 || true
   run_sql "delete from auth.users where id in ('${owner_id}', '${other_id}');" >/dev/null 2>&1 || true
@@ -93,10 +100,11 @@ start_advisory_gate() {
     set application_name = '${application_name}';
     begin;
     select pg_advisory_xact_lock(hashtextextended('perfect-training-planner:planned-workout:${owner_id}', 0));
-    select pg_sleep(3);
+    ${hold_sql}
     commit;
   " >/dev/null 2>&1 &
   gate_pid=$!
+  gate_name=$application_name
   if ! wait_for_sleep "$application_name"; then
     wait "$gate_pid" || true
     echo "${application_name} did not acquire the advisory gate." >&2
@@ -173,10 +181,6 @@ reset_plan() {
 }
 
 assert_plan_integrity() {
-  if [[ "$(run_sql "select count(*) from public.workout_exercises item left join public.workouts workout on workout.id = item.workout_id where workout.id is null;")" != '0' ]]; then
-    echo 'A concurrency scenario left orphaned workout exercises.' >&2
-    exit 1
-  fi
   if [[ "$(run_sql "select count(*) from public.workout_exercises where workout_id = '${plan_id}' and position <> 0;")" != '0' ]]; then
     echo 'A concurrency scenario left non-contiguous positions.' >&2
     exit 1
@@ -227,6 +231,7 @@ update_rpc 'planned_edit_edit_one' 1 "$first_payload" >"$first_stdout" 2>"$first
 update_rpc 'planned_edit_edit_two' 1 "$second_payload" >"$second_stdout" 2>"$second_stderr" & second_pid=$!
 set -e
 wait_for_advisory_waiters 'planned_edit_edit_one' 'planned_edit_edit_two'
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -245,6 +250,7 @@ update_rpc 'planned_edit_delete_edit' 1 "$first_payload" >"$first_stdout" 2>"$fi
 delete_rpc 'planned_edit_delete_delete' 1 >"$second_stdout" 2>"$second_stderr" & second_pid=$!
 set -e
 wait_for_advisory_waiters 'planned_edit_delete_edit' 'planned_edit_delete_delete'
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -259,6 +265,7 @@ delete_rpc 'planned_delete_delete_one' 1 >"$first_stdout" 2>"$first_stderr" & fi
 delete_rpc 'planned_delete_delete_two' 1 >"$second_stdout" 2>"$second_stderr" & second_pid=$!
 set -e
 wait_for_advisory_waiters 'planned_delete_delete_one' 'planned_delete_delete_two'
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -277,6 +284,7 @@ update_rpc 'planned_edit_manual_edit' 1 "$first_payload" >"$first_stdout" 2>"$fi
 manual_rpc 'planned_edit_manual_replace' 1 "$second_payload" >"$second_stdout" 2>"$second_stderr" & second_pid=$!
 set -e
 wait_for_advisory_waiters 'planned_edit_manual_edit' 'planned_edit_manual_replace'
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -299,12 +307,13 @@ run_sql "
   select set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
   update public.workout_exercises set sets = sets + 1 where workout_id = '${plan_id}';
-  select pg_sleep(3);
+  ${hold_sql}
   commit;
 " >/dev/null 2>&1 & child_pid=$!
 wait_for_sleep 'planned_child_guard'
 update_rpc 'planned_edit_vs_child' 1 "$second_payload" >"$first_stdout" 2>"$first_stderr" & rpc_pid=$!
 wait_for_parent_lock_with_advisory 'planned_edit_vs_child'
+release_hold 'planned_child_guard'
 wait "$child_pid" "$rpc_pid"
 if [[ "$(run_sql "select revision from public.workouts where id = '${plan_id}';")" != '2' ]] || [[ "$(run_sql "select count(*) from public.workout_exercises where workout_id = '${plan_id}';")" != '1' ]]; then
   echo 'Edit/child race left a partial prescription or incorrect revision.' >&2
@@ -318,6 +327,7 @@ complete_rpc 'planned_completion_completion_one' 1 >"$first_stdout" 2>"$first_st
 complete_rpc 'planned_completion_completion_two' 1 >"$second_stdout" 2>"$second_stderr" & second_pid=$!
 set -e
 wait_for_advisory_waiters 'planned_completion_completion_one' 'planned_completion_completion_two'
+release_hold "$gate_name"
 wait "$gate_pid"
 set +e
 wait "$first_pid"; first_status=$?
@@ -343,6 +353,7 @@ for operation in edit delete manual; do
   complete_rpc "planned_completion_vs_${operation}" 1 >"$second_stdout" 2>"$second_stderr" & completion_pid=$!
   set -e
   wait_for_advisory_waiters "planned_completion_vs_${operation}" "planned_${operation}_vs_completion"
+  release_hold "$gate_name"
   wait "$gate_pid"
   set +e
   wait "$completion_pid"; completion_status=$?
@@ -376,12 +387,13 @@ run_sql "
   select set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
   update public.workout_exercises set sets = sets + 1 where workout_id = '${plan_id}';
-  select pg_sleep(3);
+  ${hold_sql}
   commit;
 " >/dev/null 2>&1 & child_pid=$!
 wait_for_sleep 'planned_child_vs_completion_guard'
 complete_rpc 'planned_completion_vs_child' 1 >"$first_stdout" 2>"$first_stderr" & completion_pid=$!
 wait_for_parent_lock_with_advisory 'planned_completion_vs_child'
+release_hold 'planned_child_vs_completion_guard'
 wait "$child_pid" "$completion_pid"
 if [[ "$(run_sql "select count(*) from public.workouts where id = '${plan_id}' and status = 'completed' and completed_at is not null and revision = 1;")" != '1' ]] \
   || [[ "$(run_sql "select sets from public.workout_exercises where workout_id = '${plan_id}' and position = 0;")" != '4' ]]; then

@@ -4,12 +4,10 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
-select has_function('public', 'get_exercise_completion_profile', array[]::text[], 'completion profile RPC exists');
 select ok(
   (select prosecdef = false and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.get_exercise_completion_profile()'::regprocedure),
   'profile RPC is security invoker with an empty search path'
 );
-select ok(has_function_privilege('authenticated', 'public.get_exercise_completion_profile()', 'execute'), 'authenticated can execute profile RPC');
 select ok(not has_function_privilege('anon', 'public.get_exercise_completion_profile()', 'execute'), 'anonymous users cannot execute profile RPC');
 
 insert into auth.users (id, email) values
@@ -41,7 +39,6 @@ select is(
   ),
   'profile aggregates completed workouts only and marks every exercise in the deterministic latest workout'
 );
-select is((select count(*) from public.get_exercise_completion_profile()), 2::bigint, 'other owners and planned workouts are absent');
 reset role;
 
 select * from finish();

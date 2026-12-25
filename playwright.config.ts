@@ -7,7 +7,8 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "blob" : "list",
+  // The line reporter names tests that pass only on a retry. The blob report alone hides them.
+  reporter: process.env.CI ? [["blob"], ["line"]] : "list",
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: "http://127.0.0.1:4321",

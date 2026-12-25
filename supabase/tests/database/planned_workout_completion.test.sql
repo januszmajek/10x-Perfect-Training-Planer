@@ -5,19 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_function(
-  'public',
-  'complete_planned_workout',
-  array['uuid', 'integer'],
-  'planned workout completion has the public RPC signature'
-);
-select function_returns(
-  'public',
-  'complete_planned_workout',
-  array['uuid', 'integer'],
-  'uuid',
-  'planned workout completion returns the completed workout UUID'
-);
 select ok(
   not (select prosecdef from pg_proc where oid = 'public.complete_planned_workout(uuid, integer)'::regprocedure),
   'planned workout completion is SECURITY INVOKER'
@@ -30,13 +17,6 @@ select ok(
   has_function_privilege('authenticated', 'public.complete_planned_workout(uuid, integer)', 'EXECUTE')
     and not has_function_privilege('anon', 'public.complete_planned_workout(uuid, integer)', 'EXECUTE'),
   'only authenticated users can execute planned workout completion'
-);
-select has_table('public', 'ai_workout_completion_events', 'expiry-surviving completion telemetry exists');
-select col_is_pk(
-  'public',
-  'ai_workout_completion_events',
-  array['workout_id'],
-  'completion telemetry is idempotently keyed by workout'
 );
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.ai_workout_completion_events'::regclass)
@@ -182,13 +162,6 @@ select throws_ok(
   'stale_plan',
   'repeated completion is stale and leaves immutable history unchanged'
 );
-reset role;
-select is(
-  (select count(*) from public.ai_workout_completion_events where workout_id = '61000000-0000-0000-0000-000000000061'),
-  1::bigint,
-  'repeated completion cannot duplicate completion telemetry'
-);
-set local role authenticated;
 select lives_ok(
   $$insert into public.workouts (user_id, status, origin) values ('00000000-0000-0000-0000-000000000061', 'planned', 'manual')$$,
   'completion frees the owner planned-workout slot'

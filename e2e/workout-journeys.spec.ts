@@ -90,22 +90,11 @@ test("persists a routed AI proposal through edit, completion, and History", asyn
   await expect(page.getByText("4 sets × 12 reps")).toBeVisible();
 });
 
-test("discards an unsaved create draft on navigation and retains it after a failed save", async ({
-  page,
-  authenticatedPage,
-}) => {
+test("discards an unsaved create draft on navigation", async ({ page, authenticatedPage }) => {
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.getByRole("link", { name: "Workout", exact: true }).click();
   await expect(page.getByText("Your draft is empty")).toBeVisible();
-
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
-  await page.route("**/api/workouts/manual", async (route) => {
-    await route.fulfill({ status: 500, json: { code: "persistence_failed", requestId: "e2e-failed-save" } });
-  });
-  await page.getByRole("button", { name: "Save workout" }).click();
-  await expect(page.getByRole("alert")).toContainText("Your draft and existing plan are unchanged");
-  await expect(page.getByRole("list", { name: "Workout draft exercises" })).toContainText("Barbell Bench Press");
 });

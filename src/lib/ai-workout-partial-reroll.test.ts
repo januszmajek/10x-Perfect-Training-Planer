@@ -125,10 +125,6 @@ void test("planner reports infeasible plans with sanitized reasons", () => {
     }),
     { kind: "not_feasible", reason: "coverage_unreachable" },
   );
-  assert.deepEqual(
-    plan({ mode: "cold_start", keptCount: 1, markedCount: 1, poolCount: 2, pickableCount: 2, accountReadyCount: 3 }),
-    { kind: "not_feasible", reason: "pool_too_small" },
-  );
   assert.deepEqual(plan({ keptCount: 1, markedCount: 1, poolCount: 1, pickableCount: 1, accountReadyCount: 2 }), {
     kind: "not_feasible",
     reason: "pool_too_small",

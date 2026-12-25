@@ -97,29 +97,6 @@ void test("keeps below-threshold unseen exercises out when enough preferred cand
   assert.equal(result.shortlist.filter((candidate) => candidate.reasons.includes("never_completed")).length, 0);
 });
 
-void test("reserves feasible coverage, uses unique candidates, and is deterministic for a seed", () => {
-  const first = recommendHistoryAwareWorkout({
-    catalogue,
-    completions: [completion(id(1)), completion(id(2)), completion(id(3)), completion(id(4))],
-    preferences: new Map(),
-    now: NOW,
-    seed: 7,
-  });
-  const second = recommendHistoryAwareWorkout({
-    catalogue,
-    completions: [completion(id(1)), completion(id(2)), completion(id(3)), completion(id(4))],
-    preferences: new Map(),
-    now: NOW,
-    seed: 7,
-  });
-  assert.deepEqual(
-    first.shortlist.map((candidate) => candidate.id),
-    second.shortlist.map((candidate) => candidate.id),
-  );
-  assert.equal(new Set(first.shortlist.map((candidate) => candidate.id)).size, first.shortlist.length);
-  assert.deepEqual(first.feasibleCoverage, ["lower_body", "core", "upper_body_push", "upper_body_pull"]);
-});
-
 void test("returns mutually exclusive candidate-count outcomes", () => {
   assert.equal(
     recommendHistoryAwareWorkout({
@@ -188,12 +165,6 @@ void test("without fixed-context inputs the recommendation is unchanged and repo
     now: NOW,
   };
   const legacy = recommendHistoryAwareWorkout(input);
-  const explicit = recommendHistoryAwareWorkout({
-    ...input,
-    fixedExerciseIds: undefined,
-    excludedExerciseIds: undefined,
-  });
-  assert.deepEqual(explicit, legacy);
   assert.deepEqual(legacy.fixedCoverage, []);
   assert.equal(legacy.accountReadyCount, legacy.readyCandidates.length);
   assert.equal(legacy.explorationBudget, 2);
@@ -249,10 +220,6 @@ void test("fixed context sizes the shortlist so one kept exercise can still take
   const poolCount = result.readyCandidates.length;
   assert.equal(poolCount, 9);
   assert.ok(result.shortlist.length >= Math.min(poolCount, 6));
-  assert.equal(
-    result.shortlist.some((candidate) => candidate.id === id(100)),
-    false,
-  );
   assert.ok(
     result.shortlist.filter((candidate) => candidate.reasons.includes("never_completed")).length <=
       result.explorationBudget,

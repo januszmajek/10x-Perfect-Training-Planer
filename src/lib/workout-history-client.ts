@@ -352,11 +352,6 @@ export function matchesWorkoutHistoryFilters(
   );
 }
 
-export function compareWorkoutHistoryPositions(left: WorkoutHistoryCursor, right: WorkoutHistoryCursor): number {
-  if (left.completedAt !== right.completedAt) return right.completedAt.localeCompare(left.completedAt);
-  return right.id.localeCompare(left.id);
-}
-
 export function mergeWorkoutHistoryPage(
   current: WorkoutHistoryPage,
   incoming: WorkoutHistoryPage,

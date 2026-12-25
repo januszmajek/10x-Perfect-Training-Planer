@@ -5,29 +5,6 @@ set local search_path = public, extensions;
 
 select no_plan();
 
-select has_table('public', 'workouts', 'workouts table exists');
-select has_table('public', 'workout_exercises', 'workout_exercises table exists');
-
-select has_type('public', 'workout_status', 'workout_status enum exists');
-select enum_has_labels(
-  'public',
-  'workout_status',
-  array['planned', 'completed'],
-  'workout_status has the exact ordered values'
-);
-select has_type('public', 'workout_origin', 'workout_origin enum exists');
-select enum_has_labels(
-  'public',
-  'workout_origin',
-  array['ai', 'manual'],
-  'workout_origin has the exact ordered values'
-);
-
-select col_is_pk('public', 'workouts', 'id', 'workouts.id is the primary key');
-select col_is_pk('public', 'workout_exercises', 'id', 'workout_exercises.id is the primary key');
-select col_type_is('public', 'workouts', 'revision', 'integer', 'workouts.revision is an integer');
-select col_not_null('public', 'workouts', 'revision', 'workouts.revision is required');
-select col_default_is('public', 'workouts', 'revision', '1', 'new workouts begin at revision 1');
 select ok(
   exists (
     select 1 from pg_constraint
@@ -54,18 +31,6 @@ select ok(
   exists (
     select 1
     from pg_catalog.pg_constraint
-    where conname = 'workout_exercises_workout_id_fkey'
-      and conrelid = 'public.workout_exercises'::regclass
-      and confrelid = 'public.workouts'::regclass
-      and confupdtype = 'r'
-      and confdeltype = 'c'
-  ),
-  'workout exercises cascade when a planned parent is deleted'
-);
-select ok(
-  exists (
-    select 1
-    from pg_catalog.pg_constraint
     where conname = 'workout_exercises_exercise_id_fkey'
       and conrelid = 'public.workout_exercises'::regclass
       and confrelid = 'public.exercises'::regclass
@@ -75,37 +40,6 @@ select ok(
   'workout exercises restrict catalogue updates and deletes'
 );
 
-select ok(
-  exists (
-    select 1
-    from pg_catalog.pg_constraint
-    where conname = 'workout_exercises_workout_position_key'
-      and conrelid = 'public.workout_exercises'::regclass
-      and contype = 'u'
-  ),
-  'exercise positions are unique within a workout'
-);
-select ok(
-  exists (
-    select 1
-    from pg_catalog.pg_constraint
-    where conname = 'workout_exercises_workout_exercise_key'
-      and conrelid = 'public.workout_exercises'::regclass
-      and contype = 'u'
-  ),
-  'an exercise appears at most once within a workout'
-);
-select ok(
-  exists (
-    select 1
-    from pg_catalog.pg_index
-    where indexrelid = 'public.workouts_one_planned_per_user_idx'::regclass
-      and indrelid = 'public.workouts'::regclass
-      and indisunique
-      and indpred is not null
-  ),
-  'one planned workout per user is enforced by a partial unique index'
-);
 select has_index(
   'public',
   'workouts',

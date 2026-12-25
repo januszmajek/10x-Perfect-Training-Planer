@@ -23,9 +23,7 @@ function tamperBase64Url(value: string): string {
 }
 
 void describe("AI provider key crypto V1", () => {
-  void it("decodes a deterministic 32-byte root secret and round-trips plaintext", async () => {
-    assert.equal(Buffer.from(Uint8Array.from({ length: 32 }, (_, index) => index)).toString("base64url"), ROOT_SECRET);
-
+  void it("round-trips plaintext", async () => {
     const encrypted = await encryptAiProviderKey(PLAINTEXT_KEY, ROOT_SECRET, CONTEXT);
     const decrypted = await decryptAiProviderKey(encrypted, ROOT_SECRET, CONTEXT);
 

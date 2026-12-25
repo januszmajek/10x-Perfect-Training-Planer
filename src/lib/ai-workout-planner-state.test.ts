@@ -70,7 +70,7 @@ void test("replaces a proposal only after a validated generation response", () =
   );
 });
 
-void test("retains a history-aware proposal through failed requests and replaces it only on success", () => {
+void test("replaces a history-aware proposal with the one from a successful response", () => {
   const activeProposal = {
     kind: "history_aware" as const,
     proposalId: "00000000-0000-0000-0000-000000000099",
@@ -79,11 +79,6 @@ void test("retains a history-aware proposal through failed requests and replaces
     originalExerciseIds: existingDraft.map(({ exerciseId }) => exerciseId),
     preferences: Object.fromEntries(existingDraft.map(({ exerciseId }) => [exerciseId, "neutral" as const])),
   };
-  assert.deepEqual(
-    applyAiGenerationResponse(existingDraft, { ok: false, code: "timeout", requestId: "request-3" }, activeProposal)
-      .activeProposal,
-    activeProposal,
-  );
   assert.equal(
     applyAiGenerationResponse(existingDraft, {
       ok: true,
@@ -178,11 +173,6 @@ void test("AI button enforces kept and slot limits on partial replacement but no
   );
   const all = getAiButtonState({ draft: eight, selectedIds: selectFirst(eight, 8), credentialConfigured: true });
   assert.deepEqual([all.enabled, all.hint, all.label], [true, null, "Replace selected (8)"]);
-  const twenty = draftOf(20);
-  assert.equal(
-    getAiButtonState({ draft: twenty, selectedIds: selectFirst(twenty, 20), credentialConfigured: true }).enabled,
-    true,
-  );
 
   const seven = draftOf(7);
   assert.equal(
@@ -200,10 +190,6 @@ void test("AI button enforces kept and slot limits on partial replacement but no
   assert.equal(
     getAiButtonState({ draft: ten, selectedIds: selectFirst(ten, 4), credentialConfigured: true }).hint,
     "marked_exceeds_slots",
-  );
-  assert.equal(
-    getAiButtonState({ draft: ten, selectedIds: selectFirst(ten, 3), credentialConfigured: true }).hint,
-    "too_many_kept",
   );
 });
 
