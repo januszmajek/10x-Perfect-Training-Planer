@@ -45,9 +45,7 @@ void test("posts fixed-model non-streaming strict JSON-schema requests and retur
   const calls: { input: RequestInfo | URL; init?: RequestInit }[] = [];
   const result = await request((input, init) => {
     calls.push({ input, init });
-    return Promise.resolve(
-      completion('{"exercises":[{"exerciseId":"00000000-0000-0000-0000-000000000001","sets":3,"reps":10}]}'),
-    );
+    return Promise.resolve(completion('{"exercises":[{"exerciseId":"e1","sets":3,"reps":10}]}'));
   });
 
   assert.deepEqual(result, {
@@ -74,12 +72,11 @@ void test("posts fixed-model non-streaming strict JSON-schema requests and retur
     json_schema: {
       name: "ai_workout_proposal",
       strict: true,
-      schema: buildAiWorkoutResponseSchema(
-        catalogue.map(({ id }) => id),
-        { min: 3, max: 4 },
-      ),
+      schema: buildAiWorkoutResponseSchema(["e1"], { min: 3, max: 4 }),
     },
   });
+  // The model gets and returns short aliases. The caller gets the UUIDs back (see the result above).
+  assert.doesNotMatch(requestBody, /[0-9a-f]{8}-[0-9a-f]{4}-/);
 });
 
 void test("maps provider status and safe transport failures without exposing provider bodies", async () => {
