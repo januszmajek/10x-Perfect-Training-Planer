@@ -8,6 +8,51 @@ async function waitForHydration(page: import("@playwright/test").Page) {
 async function expectDashboardToast(page: import("@playwright/test").Page, message: string) {
   await expect(page.getByText(message, { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page).toHaveURL("/dashboard");
+  // The toast shows once, and no toast of the previous page comes back.
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+}
+
+async function saveManualWorkout(page: import("@playwright/test").Page) {
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await waitForHydration(page);
+}
+
+/** Only a full page load gives the document a new start time. */
+async function markDocument(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    sessionStorage.setItem("documentStart", String(performance.timeOrigin));
+  });
+}
+
+async function expectSameDocument(page: import("@playwright/test").Page) {
+  expect(await page.evaluate(() => sessionStorage.getItem("documentStart") === String(performance.timeOrigin))).toBe(
+    true,
+  );
+}
+
+/** Holds the dashboard page back until the returned function is called. */
+async function holdDashboard(page: import("@playwright/test").Page) {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/dashboard", async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+function countRequests(page: import("@playwright/test").Page, method: string) {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === method && request.url().includes("/api/workouts/")) requests.push(request.url());
+  });
+  return requests;
 }
 
 async function completePlannedWorkout(page: import("@playwright/test").Page) {
@@ -101,4 +146,78 @@ test("discards an unsaved create draft on navigation", async ({ page, authentica
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.getByRole("link", { name: "Workout", exact: true }).click();
   await expect(page.getByText("Your draft is empty")).toBeVisible();
+});
+
+test("saves once on a double tap, opens the dashboard without a reload, and Back shows an empty draft", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  // A search changes the history entry of this page. Back must still work after that.
+  await page.getByRole("searchbox").fill("bench");
+  await expect(page).toHaveURL(/search=bench/u);
+  await markDocument(page);
+  const saves = countRequests(page, "POST");
+  const releaseDashboard = await holdDashboard(page);
+
+  const saved = page.waitForResponse("**/api/workouts/manual");
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await saved;
+  const savingButton = page.getByRole("button", { name: "Saving…" });
+  await expect(savingButton).toBeDisabled();
+  await savingButton.click({ force: true });
+  await expect(savingButton).toBeDisabled();
+  releaseDashboard();
+
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await expectSameDocument(page);
+  expect(saves).toHaveLength(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workouts\/new/u);
+  await expect(page.getByText("Your draft is empty")).toBeVisible();
+});
+
+test("deletes once on a double tap and shows the empty dashboard without a reload", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await saveManualWorkout(page);
+  await markDocument(page);
+  const deletes = countRequests(page, "DELETE");
+  const releaseDashboard = await holdDashboard(page);
+
+  await page.getByRole("button", { name: "Delete workout" }).click();
+  const deleted = page.waitForResponse((response) => response.request().method() === "DELETE");
+  await page.getByRole("button", { name: "Delete permanently" }).click();
+  await deleted;
+  const deletingButton = page.getByRole("button", { name: "Deleting…" });
+  await expect(deletingButton).toBeDisabled();
+  await deletingButton.click({ force: true });
+  await expect(deletingButton).toBeDisabled();
+  releaseDashboard();
+
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+  await expectDashboardToast(page, "Your planned workout was deleted.");
+  await expectSameDocument(page);
+  expect(deletes).toHaveLength(1);
+});
+
+test("loads the full dashboard page when the first request for it fails after a save", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.route("**/dashboard", (route) => route.abort("connectionreset"), { times: 1 });
+  await page.getByRole("button", { name: "Save workout" }).click();
+
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText("Barbell Bench Press");
 });

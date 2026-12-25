@@ -36,6 +36,7 @@ import {
   type CatalogueExercise,
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
+import { openDashboard } from "@/lib/open-dashboard";
 import { PLANNED_WORKOUT_API_PATH, parseCurrentPlanResponse } from "@/lib/planned-workout-client";
 import { resolvePlannedWorkoutConflict } from "@/lib/planned-workout-conflict";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
@@ -263,6 +264,7 @@ export default function WorkoutBuilder({
 
   async function submitSave(replaceExisting: boolean, expectedPlan: CurrentPlannedWorkout | null) {
     if (!draftValid || operationsPending || (replaceExisting && !expectedPlan)) return;
+    let saved = false;
     setPending("save");
     setSaveError(null);
     setRequestId(null);
@@ -290,7 +292,8 @@ export default function WorkoutBuilder({
         body: JSON.stringify(request),
       });
       if (response.ok) {
-        window.location.assign("/dashboard");
+        saved = true;
+        openDashboard();
         return;
       }
       let parsed: AiWorkoutGenerationResponse | null = null;
@@ -313,7 +316,8 @@ export default function WorkoutBuilder({
       setReplacementDialogOpen(false);
       setSaveError("The network request did not complete. Your draft and existing plan are unchanged; try again.");
     } finally {
-      setPending(null);
+      // Stay locked until the dashboard replaces this page, so a second tap cannot save again.
+      if (!saved) setPending(null);
     }
   }
 
@@ -472,7 +476,7 @@ export default function WorkoutBuilder({
         }}
         onSave={startSave}
         onCancel={() => {
-          if (!operationsPending) window.location.assign("/dashboard");
+          if (!operationsPending) openDashboard();
         }}
       />
       {requestId && !generationError && <p className="text-xs text-red-100/70">Support request ID: {requestId}</p>}
