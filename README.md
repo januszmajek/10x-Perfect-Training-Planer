@@ -113,6 +113,7 @@ pnpm exec supabase start
 ```bash
 pnpm dev                         # run the app
 pnpm lint                        # lint the repository
+pnpm lint:fast                   # lint only changed files while you edit
 pnpm build                       # build the Cloudflare Worker
 pnpm test:node                   # domain and API-contract tests
 pnpm test:ui                     # React UI tests

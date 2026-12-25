@@ -18,6 +18,7 @@ Perfect Training Planner is an Astro 6 SSR app with React 19 islands, TypeScript
 - `pnpm build` runs the production SSR build (`@astrojs/cloudflare`).
 - `pnpm preview` previews the production build locally.
 - `pnpm lint` runs type-aware ESLint. `pnpm lint:fix` auto-fixes lint issues.
+- `pnpm lint:fast` checks only the files that changed since its last run. Use it while you edit. It can miss a type error that your change causes in a file you did not change, so still run `pnpm lint` before handoff.
 - `pnpm format` runs Prettier (with prettier-plugin-astro and prettier-plugin-tailwindcss).
 - `pnpm db:start` starts the four local Supabase services that the app and all tests use (requires Docker). `pnpm db:stop` stops them and keeps the data. Docker restarts them after every reboot, so stop them when you finish, but only if you started them.
 - `pnpm exec supabase start` starts the full stack. Use it only when you need Studio or Mailpit.
