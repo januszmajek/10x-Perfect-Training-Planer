@@ -123,6 +123,45 @@ test("shows completed workout summaries and toggles each complete saved prescrip
   expect(screen.getByRole("list", { name: "AI workout prescription" })).toBe(aiPrescription);
 });
 
+test("does not render the other entries again when one entry or the filters open", async () => {
+  const user = userEvent.setup();
+  let otherEntryReads = 0;
+  const [manualEntry, aiEntry] = historyPage.entries;
+  const watchedEntry = {
+    ...aiEntry,
+    // Each render of an entry reads its exercises.
+    get exercises() {
+      otherEntryReads += 1;
+      return aiEntry.exercises;
+    },
+  };
+  render(
+    <WorkoutHistory
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={{ entries: [manualEntry, watchedEntry], nextCursor: null }}
+      muscleOptions={[]}
+    />,
+  );
+  const completedWorkouts = screen.getByRole("list", { name: "Completed workouts" });
+  const showManual = within(workoutCard(completedWorkouts, "Manual workout")).getByRole("button");
+  const showAi = within(workoutCard(completedWorkouts, "AI workout")).getByRole("button");
+  expect(otherEntryReads).toBeGreaterThan(0);
+  otherEntryReads = 0;
+
+  await user.click(showManual);
+  expect(showManual.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(showManual);
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.keyboard("{Escape}");
+  await user.click(showManual);
+  expect(showManual.getAttribute("aria-expanded")).toBe("false");
+  expect(otherEntryReads).toBe(0);
+
+  await user.click(showAi);
+  expect(showAi.getAttribute("aria-expanded")).toBe("true");
+  expect(otherEntryReads).toBeGreaterThan(0);
+});
+
 test("removes stale workouts as soon as a single-day filter is selected", () => {
   render(
     <WorkoutHistory initialFilters={{ muscles: [], equipment: [] }} initialPage={historyPage} muscleOptions={[]} />,
