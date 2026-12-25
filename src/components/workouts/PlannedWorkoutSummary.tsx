@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -46,6 +46,13 @@ const DELETE_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
 };
 
 const COMPLETION_TOAST_ID = "workout-completion";
+// Sonner removes a closed toast by its ID after the exit animation, so the next toast needs a different ID.
+const COMMITTING_TOAST_ID = "workout-completion-committing";
+
+function dismissCompletionToasts() {
+  toast.dismiss(COMPLETION_TOAST_ID);
+  toast.dismiss(COMMITTING_TOAST_ID);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,13 +103,13 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
 
   function restoreCard() {
     clearCompletionTimer();
-    toast.dismiss(COMPLETION_TOAST_ID);
+    dismissCompletionToasts();
     window.requestAnimationFrame(() => markDoneRef.current?.focus());
   }
 
   function resetCompletion(errorMessage?: string, nextRequestId?: string | null) {
     clearCompletionTimer();
-    toast.dismiss(COMPLETION_TOAST_ID);
+    dismissCompletionToasts();
     completionStateRef.current = IDLE_COMPLETION_STATE;
     setCompletionState(IDLE_COMPLETION_STATE);
     if (errorMessage) {
@@ -155,7 +162,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     if (transition.effect.type === "submit") {
       clearCompletionTimer();
       toast("Marking workout done…", {
-        id: COMPLETION_TOAST_ID,
+        id: event.type === "undo-declined" ? COMMITTING_TOAST_ID : COMPLETION_TOAST_ID,
         closeButton: true,
         duration: Infinity,
         icon: <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />,
@@ -171,6 +178,13 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     if (!confirmingDelete && dialog.open) dialog.close();
   }, [confirmingDelete]);
 
+  // Only a press of the close button is a clear wish to finish now. Sonner's onDismiss also reports swipes.
+  const finishOnClose = useEffectEvent(({ target }: MouseEvent) => {
+    if (target instanceof Element && target.closest(".completion-action-toast [data-close-button]")) {
+      dispatchCompletion({ type: "undo-declined" });
+    }
+  });
+
   useEffect(() => {
     if (completionState.kind !== "grace-period") return;
 
@@ -185,15 +199,21 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     };
     animationFrame = window.requestAnimationFrame(focusUndoAction);
 
+    const handleClick = (event: MouseEvent) => {
+      finishOnClose(event);
+    };
+    document.addEventListener("click", handleClick, true);
+
     return () => {
       window.cancelAnimationFrame(animationFrame);
+      document.removeEventListener("click", handleClick, true);
     };
   }, [completionState.kind]);
 
   useEffect(() => {
     return () => {
       clearCompletionTimer();
-      toast.dismiss(COMPLETION_TOAST_ID);
+      dismissCompletionToasts();
     };
   }, []);
 
