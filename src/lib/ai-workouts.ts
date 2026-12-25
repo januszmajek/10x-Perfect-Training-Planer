@@ -10,7 +10,7 @@ import {
   buildPartialRerollPrompt,
 } from "./ai-workout-prompt.ts";
 import { requestOpenRouterWorkout, type OpenRouterFailureCode } from "./openrouter-client.ts";
-import { validateDraftItems, type CatalogueExercise } from "./manual-workout-builder.ts";
+import type { CatalogueExercise } from "./manual-workout-builder.ts";
 import {
   loadColdStartEligibility,
   loadWorkoutCatalogue,
@@ -119,25 +119,7 @@ export async function saveAiPlannedWorkout(
 ): Promise<AiGenerationResult<{ workoutId: string }>> {
   if (!userId) return failure("unauthenticated", "service", "AUTH_MISSING");
 
-  const {
-    data: { user },
-    error: authError,
-  } = await client.auth.getUser();
-  if (authError || user?.id !== userId) {
-    return failure("unauthenticated", "service", authError ? "AUTH_LOOKUP_FAILED" : "AUTH_MISMATCH");
-  }
-
-  const requestedIds = request.exercises.map(({ exerciseId }) => exerciseId);
-  const { data: knownExercises, error: catalogueError } = await client
-    .from("exercises")
-    .select("id")
-    .in("id", requestedIds)
-    .limit(20);
-  if (catalogueError) return failure("persistence_failed", "database", catalogueError.code);
-  if (!validateDraftItems(request.exercises, new Set(knownExercises.map(({ id }) => id)))) {
-    return failure("validation_failed", "service", "CATALOGUE_MISMATCH");
-  }
-
+  // The RPC rejects unknown exercises itself (AW003).
   const exercises: Json = request.exercises.map(({ exerciseId, sets, reps }) => ({
     exercise_id: exerciseId,
     sets,

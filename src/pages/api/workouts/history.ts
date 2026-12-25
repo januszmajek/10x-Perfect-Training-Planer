@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { parseWorkoutHistorySearchParams } from "@/lib/workout-history-client";
 import { failureResponse, requireAuthenticatedLocals, successJson } from "@/lib/workout-api";
-import { loadCompletedWorkoutHistory, loadHistoryMuscleOptions } from "@/lib/workout-history";
+import { loadHistoryWithMuscleOptions } from "@/lib/workout-history";
 
 export const GET: APIRoute = async (context) => {
   const requestId = crypto.randomUUID();
@@ -14,7 +14,12 @@ export const GET: APIRoute = async (context) => {
     return failureResponse(requestId, operation, "unauthenticated", "request", "AUTH_LOCALS_MISSING");
   }
 
-  const optionsResult = await loadHistoryMuscleOptions(supabase, user.id);
+  const { options: optionsResult, history } = await loadHistoryWithMuscleOptions(
+    supabase,
+    user.id,
+    context.url.searchParams,
+    true,
+  );
   if (!optionsResult.ok) {
     return failureResponse(
       requestId,
@@ -29,11 +34,11 @@ export const GET: APIRoute = async (context) => {
     context.url.searchParams,
     new Set(optionsResult.data.map((option) => option.code)),
   );
-  if (!parsed.valid) {
+  if (!parsed.valid || !history) {
     return failureResponse(requestId, operation, "validation_failed", "validation", "INVALID_HISTORY_QUERY");
   }
 
-  const historyResult = await loadCompletedWorkoutHistory(supabase, user.id, parsed.filters, parsed.cursor);
+  const historyResult = await history;
   if (!historyResult.ok) {
     return failureResponse(
       requestId,

@@ -1,10 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { validateDraftItems, type ManualWorkoutRequest } from "./manual-workout-builder.ts";
+import type { ManualWorkoutRequest } from "./manual-workout-builder.ts";
 import {
   loadCurrentPlannedWorkout,
   loadRecentCompletedRecoveryWorkouts,
   loadWorkoutCatalogue,
-  verifyOwnedSession,
   workoutFailure,
   type CurrentPlannedWorkout,
   type WorkoutErrorCode,
@@ -14,6 +13,9 @@ import { projectRecoveryAwareCatalogue, type RecoveryAwareCatalogueExercise } fr
 import type { Database, Json } from "@/types/database.types";
 
 type WorkoutClient = SupabaseClient<Database>;
+
+/** The longest recovery window in the seeded catalogue (legs and back). */
+const EXPECTED_MAXIMUM_RECOVERY_HOURS = 72;
 
 export type ManualWorkoutErrorCode = WorkoutErrorCode;
 export type ManualWorkoutResult<T> = WorkoutResult<T>;
@@ -30,7 +32,14 @@ export async function loadWorkoutBuilderData(
 ): Promise<ManualWorkoutResult<WorkoutBuilderData>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
 
-  const catalogueResult = await loadWorkoutCatalogue(client);
+  const now = Date.now();
+  const loadRecoveryHistory = (hours: number) =>
+    loadRecentCompletedRecoveryWorkouts(client, userId, new Date(now - hours * 60 * 60 * 1000).toISOString());
+  const [catalogueResult, currentPlanResult, expectedRecoveryResult] = await Promise.all([
+    loadWorkoutCatalogue(client),
+    loadCurrentPlannedWorkout(client, userId),
+    loadRecoveryHistory(EXPECTED_MAXIMUM_RECOVERY_HOURS),
+  ]);
 
   if (!catalogueResult.ok) return catalogueResult;
   const maximumRecoveryHours = Math.max(
@@ -39,11 +48,11 @@ export async function loadWorkoutBuilderData(
   if (!Number.isSafeInteger(maximumRecoveryHours) || maximumRecoveryHours < 1) {
     return workoutFailure("persistence_failed", "service", "INVALID_RECOVERY_POLICY");
   }
-  const completedSince = new Date(Date.now() - maximumRecoveryHours * 60 * 60 * 1000).toISOString();
-  const [currentPlanResult, recoveryHistoryResult] = await Promise.all([
-    loadCurrentPlannedWorkout(client, userId),
-    loadRecentCompletedRecoveryWorkouts(client, userId, completedSince),
-  ]);
+  // Extra history is harmless, because the projection applies each muscle's own window. Missing history is not.
+  const recoveryHistoryResult =
+    maximumRecoveryHours > EXPECTED_MAXIMUM_RECOVERY_HOURS
+      ? await loadRecoveryHistory(maximumRecoveryHours)
+      : expectedRecoveryResult;
 
   if (!currentPlanResult.ok) return currentPlanResult;
   if (!recoveryHistoryResult.ok) return recoveryHistoryResult;
@@ -63,21 +72,8 @@ export async function saveManualPlannedWorkout(
   request: ManualWorkoutRequest,
 ): Promise<ManualWorkoutResult<{ workoutId: string }>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
-  const requestedIds = request.exercises.map(({ exerciseId }) => exerciseId);
-  const { data: knownExercises, error: catalogueError } = await client
-    .from("exercises")
-    .select("id")
-    .in("id", requestedIds)
-    .limit(20);
-
-  if (catalogueError) return workoutFailure("persistence_failed", "database", catalogueError.code);
-  if (!validateDraftItems(request.exercises, new Set(knownExercises.map(({ id }) => id)))) {
-    return workoutFailure("validation_failed", "service", "CATALOGUE_MISMATCH");
-  }
-
+  // The RPC rejects unknown exercises itself (MW003).
   const exercises: Json = request.exercises.map(({ exerciseId, sets, reps }) => ({
     exercise_id: exerciseId,
     sets,

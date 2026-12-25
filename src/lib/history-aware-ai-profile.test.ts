@@ -7,7 +7,6 @@ const EXERCISE_ID = "00000000-0000-0000-0000-000000000101";
 
 function client(rpcData: Record<string, unknown>, rpcError: { code: string } | null = null) {
   return {
-    auth: { getUser: () => Promise.resolve({ data: { user: { id: USER_ID } }, error: null }) },
     rpc: (name: string) => Promise.resolve({ data: rpcData[name], error: rpcError }),
   };
 }

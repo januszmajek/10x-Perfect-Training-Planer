@@ -604,12 +604,7 @@ function saveClient(rpcResult: { data: string | null; error: { code: string } | 
   return {
     calls,
     client: {
-      auth: { getUser: () => Promise.resolve({ data: { user: { id: USER_ID } }, error: null }) },
-      from: () => ({
-        select: () => ({
-          in: () => ({ limit: () => Promise.resolve({ data: catalogue.map(({ id }) => ({ id })), error: null }) }),
-        }),
-      }),
+      // Only the RPC exists here, so a save that adds an Auth or catalogue call fails.
       rpc: (name: string, args: unknown) => {
         calls.push([name, args]);
         return Promise.resolve(rpcResult);
@@ -675,14 +670,14 @@ void test("maps AI save confirmation, stale, validation, and authentication outc
   }
 });
 
-void test("rejects an edited draft with unknown catalogue membership before the AI RPC", async () => {
-  const { client, calls } = saveClient({ data: IDS[4], error: null });
+void test("reports the RPC rejection of an unknown exercise as a validation failure after one call", async () => {
+  const { client, calls } = saveClient({ data: null, error: { code: "AW003" } });
   const request = saveRequest();
   request.exercises[0] = { ...request.exercises[0], exerciseId: "00000000-0000-0000-0000-999999999999" };
   const result = await saveAiPlannedWorkout(client as never, USER_ID, request);
   assert.equal(result.ok, false);
   assert.equal(result.code, "validation_failed");
-  assert.deepEqual(calls, []);
+  assert.equal(calls.length, 1);
 });
 
 void test("logs expected availability decisions as information instead of application errors", (context) => {
