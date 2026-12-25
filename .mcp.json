@@ -1,10 +1,9 @@
 {
   "mcpServers": {
     "playwright": {
-      "command": "pnpm",
+      "command": "node",
       "args": [
-        "exec",
-        "playwright",
+        "node_modules/@playwright/test/cli.js",
         "mcp",
         "--browser",
         "chromium",
