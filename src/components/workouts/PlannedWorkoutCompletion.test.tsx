@@ -114,14 +114,38 @@ test("closing the toast with its button sends the request at once, and only once
 test.each([
   ["to the right", 60, 0],
   ["up", 0, -60],
-])("swiping the toast away %s sends the request at once, and only once", (_direction, x, y) => {
+])("swiping the toast away %s keeps the five seconds, and the request goes once", (_direction, x, y) => {
   renderDashboard();
   markDone();
   drag(undoToast(), x, y);
-  expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.pointerUp(undoToast(), { pointerId: 1 });
+  wait(1_000);
+  expect(document.querySelector(".completion-action-toast")).toBeNull();
+  wait(2_899);
+  expect(fetchMock).not.toHaveBeenCalled();
+  wait(1);
   expectOneCompletionRequest();
   wait(20_000);
+  expectOneCompletionRequest();
+});
+
+test("leaving the page after a swipe sends nothing", () => {
+  const card = renderDashboard();
+  markDone();
+  drag(undoToast(), 60, 0);
+  fireEvent.pointerUp(undoToast(), { pointerId: 1 });
+  card.unmount();
+  wait(20_000);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("Escape does not shorten the Undo time", () => {
+  renderDashboard();
+  markDone();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Undo" }), { key: "Escape", code: "Escape" });
+  wait(4_899);
+  expect(fetchMock).not.toHaveBeenCalled();
+  wait(1);
   expectOneCompletionRequest();
 });
 
