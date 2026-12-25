@@ -12,9 +12,12 @@ async function expectDashboardToast(page: import("@playwright/test").Page, messa
 
 async function completePlannedWorkout(page: import("@playwright/test").Page) {
   await waitForHydration(page);
+  await page.clock.install();
   await page.getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByText("Workout will be marked done in five seconds.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  // Skip the real wait for the end of the Undo period.
+  await page.clock.fastForward(5_000);
   await expectDashboardToast(page, "Your workout was marked done and moved to completed history.");
 }
 
@@ -25,6 +28,7 @@ async function expectHistoryPrescription(
 ) {
   await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(page).toHaveURL("/history");
+  await waitForHydration(page);
   const card = page
     .getByRole("listitem")
     .filter({ hasText: `${origin} workout` })
