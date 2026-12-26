@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
-import type { WorkoutHistoryPage } from "@/lib/workout-history-client";
+import { encodeWorkoutHistoryCursor, type WorkoutHistoryPage } from "@/lib/workout-history-client";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const historyPage: WorkoutHistoryPage = {
   entries: [
@@ -162,4 +166,108 @@ test("focuses the date input when its picker cannot be opened programmatically",
   fireEvent.click(screen.getByRole("button", { name: "Open start date picker" }));
 
   expect(focus).toHaveBeenCalledTimes(1);
+});
+
+const nextCursor = encodeWorkoutHistoryCursor({
+  completedAt: "2026-09-08T10:30:00.000Z",
+  id: "00000000-0000-0000-0000-000000000102",
+});
+
+// Puts the end of the list a chosen distance below the viewport and reports it like a real observer.
+function stubListEnd(initialDistance: number) {
+  let distance = initialDistance;
+  const reports = new Set<() => void>();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      private readonly report: () => void;
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void, options: { rootMargin: string }) {
+        const margin = parseFloat(options.rootMargin.split(" ")[2]);
+        this.report = () => {
+          if (reports.has(this.report)) callback([{ isIntersecting: distance <= margin }]);
+        };
+      }
+      observe() {
+        reports.add(this.report);
+        queueMicrotask(this.report);
+      }
+      disconnect() {
+        reports.delete(this.report);
+      }
+    },
+  );
+  return {
+    moveTo(nextDistance: number) {
+      distance = nextDistance;
+      [...reports].forEach((report) => {
+        report();
+      });
+    },
+  };
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+test("loads the next page well before the end, once, and only after the user scrolls", async () => {
+  stubListEnd(1500);
+  const nextEntries = historyPage.entries.map((entry, index) => ({
+    ...entry,
+    id: `00000000-0000-0000-0000-00000000030${index}`,
+  }));
+  const fetchPage = vi.fn(() => Promise.resolve(Response.json({ entries: nextEntries, nextCursor })));
+  vi.stubGlobal("fetch", fetchPage);
+  render(
+    <WorkoutHistory
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={{ ...historyPage, nextCursor }}
+      muscleOptions={[]}
+    />,
+  );
+
+  await settle();
+  expect(fetchPage).not.toHaveBeenCalled();
+
+  fireEvent.scroll(window);
+  fireEvent.scroll(window);
+  await settle();
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("4 workouts shown")).toBeTruthy();
+
+  await settle();
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+});
+
+test("waits until the end is near before it retries a failed page", async () => {
+  const end = stubListEnd(1500);
+  let respond: (response: Response) => void = () => undefined;
+  const fetchPage = vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)));
+  vi.stubGlobal("fetch", fetchPage);
+  render(
+    <WorkoutHistory
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={{ ...historyPage, nextCursor }}
+      muscleOptions={[]}
+    />,
+  );
+
+  await settle();
+  fireEvent.scroll(window);
+  await settle();
+  respond(Response.json({}, { status: 400 }));
+  await settle();
+  expect(screen.getByRole("alert")).toBeTruthy();
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+
+  fireEvent.scroll(window);
+  await settle();
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+
+  end.moveTo(300);
+  await settle();
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
 });
