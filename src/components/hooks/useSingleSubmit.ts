@@ -34,8 +34,7 @@ export function useSingleSubmit() {
   useEffect(() => {
     // The ClientRouter sends the form with fetch. When that fails, it opens the form action with GET, which is a 404
     // page for these API routes. Stay on the form instead, so that the user can try again.
-    function keepFormAfterLostConnection(event: Event) {
-      const navigation = event as TransitionBeforePreparationEvent;
+    function keepFormAfterLostConnection(navigation: TransitionBeforePreparationEvent) {
       if (!navigation.formData || !formRef.current?.contains(navigation.sourceElement ?? null)) return;
       const load = navigation.loader;
       navigation.loader = async () => {

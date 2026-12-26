@@ -13,6 +13,18 @@ const { title = "Perfect Training Planner" } = Astro.props;
 </Layout>
 
 <script>
+  function reloadForRestoredHistory() {
+    window.location.reload();
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) reloadForRestoredHistory();
+  });
+
+  window.addEventListener("popstate", reloadForRestoredHistory);
+</script>
+
+<script>
   // The dashboard is the next page. Load its scripts while the user types, not after the sign-in answer.
   async function loadDashboardScripts() {
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
@@ -36,14 +48,4 @@ const { title = "Perfect Training Planner" } = Astro.props;
   }
 
   document.addEventListener("input", () => void loadDashboardScripts(), { once: true });
-
-  function reloadForRestoredHistory() {
-    window.location.reload();
-  }
-
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) reloadForRestoredHistory();
-  });
-
-  window.addEventListener("popstate", reloadForRestoredHistory);
 </script>
