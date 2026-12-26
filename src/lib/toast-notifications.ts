@@ -116,3 +116,7 @@ export function setClientToastStatus(status: ToastStatus): void {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${TOAST_COOKIE_NAME}=${encodeURIComponent(status)}; Path=/; Max-Age=${TOAST_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
 }
+
+export function clearClientToastStatus(): void {
+  document.cookie = `${TOAST_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+}

@@ -1,6 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
 import { CheckCircle2, LoaderCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  forgetPendingCompletion,
+  readPendingCompletion,
+  watchPendingCompletion,
+  writePendingCompletion,
+} from "@/lib/pending-completion";
 import {
   COMPLETION_GRACE_PERIOD_MS,
   IDLE_COMPLETION_STATE,
@@ -49,6 +56,9 @@ const COMPLETION_TOAST_ID = "workout-completion";
 // Sonner removes a closed toast by its ID after the exit animation, so the next toast needs a different ID.
 const COMMITTING_TOAST_ID = "workout-completion-committing";
 
+/** The longest time that a link waits for the answer, so that the next page can show the new state. */
+const LEAVE_WAIT_LIMIT_MS = 3_000;
+
 function dismissCompletionToasts() {
   toast.dismiss(COMPLETION_TOAST_ID);
   toast.dismiss(COMMITTING_TOAST_ID);
@@ -91,6 +101,10 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   const [requestId, setRequestId] = useState<string | null>(null);
   const completionStateRef = useRef<CompletionState>(IDLE_COMPLETION_STATE);
   const timerRef = useRef<number | null>(null);
+  const submissionRef = useRef<Promise<void> | null>(null);
+  /** The user opened another page. That page reports the result, and nothing may bring the user back. */
+  const leavingRef = useRef(false);
+  const leftWithoutAnswerRef = useRef(false);
   const markDoneRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const mutationsLocked = completionState.kind !== "idle" || deleting;
@@ -110,6 +124,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   function resetCompletion(errorMessage?: string, nextRequestId?: string | null) {
     clearCompletionTimer();
     dismissCompletionToasts();
+    forgetPendingCompletion();
     completionStateRef.current = IDLE_COMPLETION_STATE;
     setCompletionState(IDLE_COMPLETION_STATE);
     if (errorMessage) {
@@ -147,6 +162,13 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
             className: "completion-action-toast",
             closeButton: true,
             duration: COMPLETION_GRACE_PERIOD_MS,
+            // The buttons are in the "cancel" and "action" places of Sonner. Neither one calls onDismiss.
+            cancel: {
+              label: "Finish now",
+              onClick: () => {
+                dispatchCompletion({ type: "undo-declined" });
+              },
+            },
             action: {
               label: "Undo",
               onClick: (clickEvent) => {
@@ -161,13 +183,14 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     if (transition.effect.type === "restore") restoreCard();
     if (transition.effect.type === "submit") {
       clearCompletionTimer();
+      if (event.type === "undo-declined") toast.dismiss(COMPLETION_TOAST_ID);
       toast("Marking workout done…", {
         id: event.type === "undo-declined" ? COMMITTING_TOAST_ID : COMPLETION_TOAST_ID,
         closeButton: true,
         duration: Infinity,
         icon: <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />,
       });
-      void submitCompletion();
+      submissionRef.current = submitCompletion();
     }
   }
 
@@ -210,6 +233,69 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     };
   }, [completionState.kind]);
 
+  const finishOnLeave = useEffectEvent((event: Event) => {
+    if (event.type === "visibilitychange") {
+      // On a phone, this can be the last event before the system stops the page.
+      if (document.visibilityState === "hidden") dispatchCompletion({ type: "undo-declined" });
+      return;
+    }
+
+    leavingRef.current = true;
+    dispatchCompletion({ type: "undo-declined" });
+    if (event.type === "pagehide") return;
+
+    // A link, the Back button or the sign-out form. The router keeps this page until its loader has the next one.
+    const navigation = event as TransitionBeforePreparationEvent;
+    const loadPage = navigation.loader;
+    navigation.loader = async () => {
+      let timer = 0;
+      const timeLimit = new Promise<void>((resolve) => {
+        timer = window.setTimeout(() => {
+          leftWithoutAnswerRef.current = true;
+          resolve();
+        }, LEAVE_WAIT_LIMIT_MS);
+      });
+      await Promise.race([submissionRef.current, timeLimit]);
+      window.clearTimeout(timer);
+      await loadPage();
+    };
+  });
+
+  const completionActive = completionState.kind !== "idle";
+  useEffect(() => {
+    if (!completionActive) return;
+
+    const handleLeave = (event: Event) => {
+      finishOnLeave(event);
+    };
+    document.addEventListener("visibilitychange", handleLeave);
+    document.addEventListener("astro:before-preparation", handleLeave);
+    window.addEventListener("pagehide", handleLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", handleLeave);
+      document.removeEventListener("astro:before-preparation", handleLeave);
+      window.removeEventListener("pagehide", handleLeave);
+    };
+  }, [completionActive]);
+
+  // This page can load before a completion that was sent on the way here has ended. Do not offer the old plan then.
+  useEffect(() => {
+    const pending = readPendingCompletion();
+    if (pending?.workoutId !== plan.id || pending.revision !== plan.revision) return;
+
+    let active = true;
+    completionStateRef.current = { kind: "committing" };
+    setCompletionState(completionStateRef.current);
+    void watchPendingCompletion()?.then(({ kind }) => {
+      if (!active || kind === "completed" || kind === "changed") return;
+      completionStateRef.current = IDLE_COMPLETION_STATE;
+      setCompletionState(IDLE_COMPLETION_STATE);
+    });
+    return () => {
+      active = false;
+    };
+  }, [plan.id, plan.revision]);
+
   useEffect(() => {
     return () => {
       clearCompletionTimer();
@@ -217,7 +303,21 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     };
   }, []);
 
+  function isLeaving() {
+    return leavingRef.current;
+  }
+
+  /** Keeps the answer for the page that the user opened. */
+  async function rememberAnswer(response: Response) {
+    const pending = readPendingCompletion();
+    const code = response.status === 204 ? null : (await readApiFailure(response))?.code;
+    if (!pending || code === undefined) return;
+    const answer = code === null ? "completed" : code === "stale_plan" ? "changed" : "failed";
+    writePendingCompletion({ ...pending, answer, late: leftWithoutAnswerRef.current });
+  }
+
   async function reconcileCompletion() {
+    if (isLeaving()) return;
     try {
       const response = await fetch(`${PLANNED_WORKOUT_API_PATH}?expectedWorkoutId=${encodeURIComponent(plan.id)}`, {
         headers: { Accept: "application/json" },
@@ -228,6 +328,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       const value: unknown = await response.json();
       const reconciliation = parseCompletionReconciliationResponse(value);
       if (!reconciliation) throw new Error("RECONCILIATION_INVALID");
+      if (isLeaving()) return;
 
       switch (classifyCompletionReconciliation(reconciliation, plan.id, plan.revision)) {
         case "completed":
@@ -251,6 +352,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
           );
       }
     } catch {
+      if (isLeaving()) return;
       resetCompletion("Completion could not be confirmed. Reload the dashboard before trying again.");
     }
   }
@@ -258,9 +360,12 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   async function submitCompletion() {
     setError(null);
     setRequestId(null);
+    writePendingCompletion({ workoutId: plan.id, revision: plan.revision, sentAt: Date.now() });
     try {
       const response = await fetch(PLANNED_WORKOUT_API_PATH, {
         method: "PATCH",
+        // The request must survive when the user leaves the page.
+        keepalive: true,
         credentials: "same-origin",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -269,6 +374,10 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
           expectedRevision: plan.revision,
         }),
       });
+      if (isLeaving()) {
+        await rememberAnswer(response);
+        return;
+      }
       if (response.status === 204) {
         window.location.assign("/dashboard");
         return;
@@ -330,7 +439,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     <>
       <p aria-atomic="true" aria-live="polite" className="sr-only">
         {completionState.kind === "grace-period"
-          ? "Workout will be marked done in five seconds. Undo is available."
+          ? "Workout will be marked done in five seconds, or when you leave this page. Undo and Finish now are available."
           : completionState.kind === "committing"
             ? "Marking workout done."
             : ""}
