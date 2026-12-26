@@ -146,3 +146,55 @@ test.describe("without JavaScript", () => {
     await expect(page).toHaveURL("/dashboard");
   });
 });
+
+test.describe("early load of the dashboard scripts", () => {
+  function recordDashboardScripts(page: Page) {
+    const scripts: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (/(?:MobileNavigation|StatusToast|PlannedWorkoutSummary)\b/u.test(pathname)) scripts.push(pathname);
+    });
+    return scripts;
+  }
+
+  test("starts with the first typed character and loads no private data", async ({ page }) => {
+    const scripts = recordDashboardScripts(page);
+    await openForm(page, "/auth/signin");
+    expect(scripts).toHaveLength(0);
+
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(`${request.method()} ${request.resourceType()}`));
+    await page.getByLabel("Email").pressSequentially("a");
+    await expect.poll(() => new Set(scripts).size).toBe(3);
+    await page.waitForLoadState("networkidle");
+    expect(new Set(requests)).toEqual(new Set(["GET script"]));
+  });
+
+  test("does not start when the browser saves data", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", { value: { saveData: true } });
+    });
+    const scripts = recordDashboardScripts(page);
+    await openForm(page, "/auth/signin");
+    await page.getByLabel("Email").pressSequentially("user@example.test");
+    await page.waitForLoadState("networkidle");
+    expect(scripts).toHaveLength(0);
+  });
+
+  test("a failed early load does not break the dashboard", async ({ page, authenticatedPage }) => {
+    await signOut(page);
+    await page.setViewportSize({ width: 360, height: 720 });
+    await openForm(page, "/auth/signin");
+    let failing = true;
+    await page.route(/MobileNavigation/u, (route) => (failing ? route.abort("connectionreset") : route.continue()));
+    const failed = page.waitForEvent("requestfailed");
+    await fillForm(page, authenticatedPage.email);
+    await failed;
+    await page.waitForLoadState("networkidle");
+    failing = false;
+
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  });
+});
