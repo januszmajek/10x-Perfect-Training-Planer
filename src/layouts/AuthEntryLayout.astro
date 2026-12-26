@@ -13,6 +13,30 @@ const { title = "Perfect Training Planner" } = Astro.props;
 </Layout>
 
 <script>
+  // The dashboard is the next page. Load its scripts while the user types, not after the sign-in answer.
+  async function loadDashboardScripts() {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (connection?.saveData) return;
+    try {
+      await Promise.all([
+        import("@/components/MobileNavigation"),
+        import("@/components/StatusToast"),
+        import("@/components/workouts/PlannedWorkoutSummary"),
+      ]);
+    } catch {
+      // Chromium does not request a failed module again in the same document, so open the dashboard in a new one.
+      document.addEventListener(
+        "submit",
+        ({ target }) => {
+          if (target instanceof HTMLFormElement) target.dataset.astroReload = "";
+        },
+        { capture: true },
+      );
+    }
+  }
+
+  document.addEventListener("input", () => void loadDashboardScripts(), { once: true });
+
   function reloadForRestoredHistory() {
     window.location.reload();
   }

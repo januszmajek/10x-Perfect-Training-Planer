@@ -4,8 +4,12 @@ import { FormField } from "@/components/auth/FormField";
 import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
+import { useSingleSubmit } from "@/components/hooks/useSingleSubmit";
 
 const MIN_PASSWORD_LENGTH = 6;
+
+const CONNECTION_LOST_MESSAGE =
+  "The connection was lost. Check your network and try again. If your account already exists, sign in.";
 
 interface Props {
   serverError?: string | null;
@@ -18,6 +22,8 @@ export default function SignUpForm({ serverError }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string; confirmPassword?: string }>({});
+
+  const { formRef, startSubmit, pending, connectionLost } = useSingleSubmit();
 
   function validate() {
     const next: typeof errors = {};
@@ -49,7 +55,7 @@ export default function SignUpForm({ serverError }: Props) {
   }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    if (!validate()) {
+    if (!validate() || !startSubmit()) {
       e.preventDefault();
     }
   }
@@ -63,7 +69,14 @@ export default function SignUpForm({ serverError }: Props) {
     ) : undefined;
 
   return (
-    <form method="POST" action="/api/auth/signup" className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <form
+      ref={formRef}
+      method="POST"
+      action="/api/auth/signup"
+      className="space-y-4"
+      onSubmit={handleSubmit}
+      noValidate
+    >
       <FormField
         id="email"
         type="email"
@@ -124,9 +137,9 @@ export default function SignUpForm({ serverError }: Props) {
         }
       />
 
-      <ServerError message={serverError} />
+      <ServerError message={connectionLost ? CONNECTION_LOST_MESSAGE : serverError} />
 
-      <SubmitButton pendingText="Creating account..." icon={<UserPlus className="size-4" />}>
+      <SubmitButton pending={pending} pendingText="Creating account..." icon={<UserPlus className="size-4" />}>
         Create account
       </SubmitButton>
     </form>
