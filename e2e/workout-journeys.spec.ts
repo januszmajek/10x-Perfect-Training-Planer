@@ -124,6 +124,64 @@ test("closing the Undo message completes the workout at once and only once", asy
   expect(completions).toBe(1);
 });
 
+async function planWorkoutAndMarkDone(page: import("@playwright/test").Page) {
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await waitForHydration(page);
+
+  const completions: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") completions.push(request.url());
+  });
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  expect(completions).toHaveLength(0);
+  return completions;
+}
+
+const COMPLETED_MESSAGE = "Your workout was marked done and moved to completed history.";
+
+test("Finish now completes the workout without the wait, and only once", async ({ page, authenticatedPage }) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  const completions = await planWorkoutAndMarkDone(page);
+  await page.getByRole("button", { name: "Finish now" }).click();
+  await expectDashboardToast(page, COMPLETED_MESSAGE);
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+  expect(completions).toHaveLength(1);
+});
+
+test("a link during the Undo time completes the workout and stays on the page of the user", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  const completions = await planWorkoutAndMarkDone(page);
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page).toHaveURL("/history");
+  await expect(page.getByText(COMPLETED_MESSAGE, { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Manual workout" })).toHaveCount(1);
+  // The dashboard does not repeat the message.
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+  await waitForHydration(page);
+  await expect(page.getByText(COMPLETED_MESSAGE, { exact: true })).toHaveCount(0);
+  expect(completions).toHaveLength(1);
+});
+
+test("a reload during the Undo time completes the workout and shows the result", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await planWorkoutAndMarkDone(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+  await expectDashboardToast(page, COMPLETED_MESSAGE);
+});
+
 test("discards an unsaved create draft on navigation", async ({ page, authenticatedPage }) => {
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
