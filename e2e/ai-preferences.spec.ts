@@ -25,14 +25,16 @@ test("fast preference taps show at once, are all saved, and survive an immediate
     if (response.url().endsWith("/api/workouts/ai/preferences") && response.ok()) saved++;
   });
   await openBuilder(page);
-  const immediate = await page.evaluate(async () => {
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Like "]')].slice(1, 11);
+  const immediate = await page.evaluate(async (laterExercise) => {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Like "]')]
+      .filter((button) => button.getAttribute("aria-label") !== laterExercise)
+      .slice(0, 10);
     for (const button of buttons) {
       button.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     return buttons.filter((button) => button.getAttribute("aria-pressed") === "true").length;
-  });
+  }, LIKE);
   expect(immediate).toBe(10);
   await expect.poll(() => saved).toBe(10);
 
