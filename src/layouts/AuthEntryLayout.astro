@@ -13,13 +13,7 @@ const { title = "Perfect Training Planner" } = Astro.props;
 </Layout>
 
 <script>
-  function reloadForRestoredHistory() {
-    window.location.reload();
-  }
-
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) reloadForRestoredHistory();
+    if (event.persisted) window.location.reload();
   });
-
-  window.addEventListener("popstate", reloadForRestoredHistory);
 </script>

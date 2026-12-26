@@ -6,13 +6,25 @@ import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 import cloudflare from "@astrojs/cloudflare";
 
+/** @type {import("astro").AstroIntegration} */
+const pageCache = {
+  name: "page-cache",
+  hooks: {
+    "astro:config:setup": ({ addMiddleware }) => {
+      addMiddleware({ order: "pre", entrypoint: new URL("./src/lib/page-cache.ts", import.meta.url) });
+    },
+  },
+};
+
 // https://astro.build/config
 export default defineConfig({
   output: "server",
+  // The built-in prefetch only helps pages that the browser may cache. src/lib/link-prefetch.ts replaces it.
+  prefetch: false,
   devToolbar: {
     enabled: false,
   },
-  integrations: [react(), sitemap()],
+  integrations: [react(), sitemap(), pageCache],
   vite: {
     plugins: [tailwindcss()],
     resolve: {

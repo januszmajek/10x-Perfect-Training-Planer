@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, SlidersHorizontal } from "lucide-react";
 import {
   HISTORY_EQUIPMENT_OPTIONS,
@@ -7,7 +7,6 @@ import {
   localDateRangeToHistoryFilters,
   mergeWorkoutHistoryPage,
   parseWorkoutHistoryResponse,
-  parseWorkoutHistorySearchParams,
   toWorkoutHistoryApiUrl,
   toWorkoutHistoryPageUrl,
   type CompletedWorkoutHistoryEntry,
@@ -179,7 +178,6 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const startDateRef = useRef<HTMLInputElement>(null);
   const endDateRef = useRef<HTMLInputElement>(null);
-  const knownMuscles = useMemo(() => new Set(muscleOptions.map((option) => option.code)), [muscleOptions]);
 
   const cancelActiveWork = useCallback(() => {
     generationRef.current += 1;
@@ -213,7 +211,15 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
       setAppendFailure(null);
       setExpandedIds(new Set());
       setCommittedFilters(filters);
-      if (shouldWriteUrl) window.history.pushState(null, "", toWorkoutHistoryPageUrl(filters));
+      if (shouldWriteUrl) {
+        // The ClientRouter restores this entry on Back and Forward. It ignores entries without its state.
+        const state = window.history.state as { index?: number } | null;
+        window.history.pushState(
+          { index: (state?.index ?? 0) + 1, scrollX: 0, scrollY: 0 },
+          "",
+          toWorkoutHistoryPageUrl(filters),
+        );
+      }
 
       try {
         const response = await fetch(toWorkoutHistoryApiUrl(filters), {
@@ -274,23 +280,11 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
 
   useEffect(() => {
     mountedRef.current = true;
-    const handlePopState = () => {
-      const parsed = parseWorkoutHistorySearchParams(new URLSearchParams(window.location.search), knownMuscles, false);
-      if (!parsed.valid || parsed.cursor) return;
-      const nextRange = utcRangeFromFilters(parsed.filters);
-      setDateRange(nextRange);
-      setSelectedPreset(nextRange ? "custom" : "all");
-      setSelectedMuscles(parsed.filters.muscles);
-      setSelectedEquipment(parsed.filters.equipment ?? []);
-      void startReplacement(parsed.filters, false);
-    };
-    window.addEventListener("popstate", handlePopState);
     return () => {
       mountedRef.current = false;
       cancelActiveWork();
-      window.removeEventListener("popstate", handlePopState);
     };
-  }, [cancelActiveWork, knownMuscles, startReplacement]);
+  }, [cancelActiveWork]);
 
   useEffect(() => {
     if (!filtersOpen) return;

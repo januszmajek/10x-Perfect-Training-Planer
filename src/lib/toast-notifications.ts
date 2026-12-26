@@ -106,8 +106,14 @@ export function setToastStatus(cookies: CookieStore, status: ToastStatus, secure
   });
 }
 
+export function hasToastStatus(cookies: Pick<APIContext["cookies"], "has">): boolean {
+  return cookies.has(TOAST_COOKIE_NAME);
+}
+
 export function consumeToastStatus(cookies: CookieStore): ToastStatus | null {
   const value = cookies.get(TOAST_COOKIE_NAME)?.value;
+  // A late delete could remove a message that another request set after this request started.
+  if (value === undefined) return null;
   cookies.delete(TOAST_COOKIE_NAME, { path: "/" });
   return isToastStatus(value) ? value : null;
 }
