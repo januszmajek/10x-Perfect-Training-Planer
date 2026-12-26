@@ -1,31 +1,30 @@
-/** Marks a request that only prepares a page. The server must not consume one-time data for it. */
-export const PREFETCH_HEADER = "X-Link-Prefetch";
+import { PREFETCH_HEADER } from "./page-cache";
 
-const HOVER_DELAY_MS = 80;
-const MAX_AGE_MS = 10_000;
-// After this time a click stops waiting for its prefetch and loads the page itself.
+const HOVER_DELAY_MS = 150;
+const MAX_AGE_MS = 3_000;
+// Hovers that nobody clicks still cost a full page load. A press on a link always prefetches.
+const MAX_HOVERS_PER_PAGE = 2;
+// After this time a click stops waiting for its prefetch and loads the page normally.
 const MAX_WAIT_MS = 5_000;
-const REVISION_COOKIE = "ptp-revision";
 
 interface PrefetchedPage {
-  startedAt: number;
   cookies: string;
+  receivedAt: number | null;
   controller: AbortController;
-  response: Promise<Response | null>;
+  html: Promise<string | null>;
+}
+
+function withoutHash(url: URL): string {
+  return `${url.origin}${url.pathname}${url.search}`;
 }
 
 /** Returns the memory key of a page link, or null when the link must not be prefetched. */
 function prefetchKey(anchor: HTMLAnchorElement): string | null {
   const url = new URL(anchor.href, location.href);
   if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return null;
-  if (url.pathname === location.pathname && url.search === location.search) return null;
+  if (withoutHash(url) === withoutHash(new URL(location.href))) return null;
   if ((anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return null;
-  if (anchor.dataset.astroReload !== undefined) return null;
-  return withoutHash(url);
-}
-
-function withoutHash(url: URL): string {
-  return `${url.origin}${url.pathname}${url.search}`;
+  return anchor.dataset.astroReload === undefined ? withoutHash(url) : null;
 }
 
 function isSlowConnection(): boolean {
@@ -38,87 +37,66 @@ function linkOf(event: Event): HTMLAnchorElement | null {
   return event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
 }
 
+/** The normal loader waits for new stylesheets, so it must handle a page that has any. */
+function hasNewStylesheet(page: Document): boolean {
+  return [...page.querySelectorAll('link[rel="stylesheet"]')].some(
+    (link) => !document.querySelector(`link[rel="stylesheet"][href="${CSS.escape(link.getAttribute("href") ?? "")}"]`),
+  );
+}
+
 /**
- * Loads a page into memory when the user points at its link, and gives that response to the ClientRouter on click.
+ * Loads a page into memory when the user points at its link, and gives it to the ClientRouter on click through the
+ * documented `astro:before-preparation` event. In any other case the ClientRouter loads the page normally.
  *
- * A prefetched page is used once, for at most 10 seconds, and only when no data could have changed since it started:
- * - Every navigation (sign-in and sign-out included) and every write request in this tab clears the memory.
- * - Any cookie change makes it invalid. This covers the session, toast messages, and writes in other tabs, which
- *   change the revision cookie.
+ * A page is used once, for at most 3 seconds, and only if no cookie changed. Sign-in, sign-out, toast messages and
+ * writes, also in other tabs, all change a cookie (see `page-cache.ts`).
  */
 export function startLinkPrefetch(): void {
   const pages = new Map<string, PrefetchedPage>();
-  const nativeFetch = window.fetch.bind(window);
-  let pendingWrites = 0;
   let hoverTimer = 0;
-  let handover: Response | null = null;
+  let hovers = 0;
 
-  function clear() {
-    window.clearTimeout(hoverTimer);
-    for (const { controller } of pages.values()) controller.abort();
-    pages.clear();
+  function isUsable(page: PrefetchedPage) {
+    const age = page.receivedAt === null ? 0 : Date.now() - page.receivedAt;
+    return age < MAX_AGE_MS && page.cookies === document.cookie;
   }
 
-  function markDataChanged() {
-    clear();
-    document.cookie = `${REVISION_COOKIE}=${Math.random()}; Path=/; Max-Age=60; SameSite=Lax`;
-  }
-
-  function isFresh(page: PrefetchedPage) {
-    return Date.now() - page.startedAt < MAX_AGE_MS && page.cookies === document.cookie;
-  }
-
-  function prefetch(anchor: HTMLAnchorElement) {
+  /** Returns true when it sends a request. */
+  function prefetch(anchor: HTMLAnchorElement): boolean {
     const key = prefetchKey(anchor);
-    if (!key || pendingWrites > 0 || !navigator.onLine || isSlowConnection()) return;
+    if (!key || !navigator.onLine || isSlowConnection()) return false;
     const existing = pages.get(key);
-    if (existing && isFresh(existing)) return;
+    if (existing && isUsable(existing)) return false;
     existing?.controller.abort();
 
     const controller = new AbortController();
-    pages.set(key, {
-      startedAt: Date.now(),
+    const page: PrefetchedPage = {
       cookies: document.cookie,
+      receivedAt: null,
       controller,
-      response: nativeFetch(key, { headers: { [PREFETCH_HEADER]: "1" }, signal: controller.signal })
+      html: fetch(key, { headers: { [PREFETCH_HEADER]: "1" }, cache: "no-store", signal: controller.signal })
         .then(async (response) => {
           // A redirect can come from a lost session or changed data, so the click must ask again.
-          if (response.status !== 200 || response.redirected) return null;
-          // Read the full page now. A connection that drops halfway must not break the click.
-          await response.clone().arrayBuffer();
-          return response;
+          const html = response.status === 200 && !response.redirected ? await response.text() : null;
+          page.receivedAt = Date.now();
+          return html;
         })
-        .catch(() => null),
-    });
+        .catch(() => {
+          page.receivedAt = 0;
+          return null;
+        }),
+    };
+    pages.set(key, page);
+    return true;
   }
-
-  window.fetch = async (input, init) => {
-    if (handover) {
-      const response = handover;
-      handover = null;
-      return response;
-    }
-    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if (method === "GET" || method === "HEAD") return nativeFetch(input, init);
-
-    pendingWrites += 1;
-    markDataChanged();
-    try {
-      return await nativeFetch(input, init);
-    } finally {
-      pendingWrites -= 1;
-      markDataChanged();
-    }
-  };
 
   function prefetchSoon(event: Event) {
     window.clearTimeout(hoverTimer);
     const anchor = linkOf(event);
-    if (anchor) {
-      hoverTimer = window.setTimeout(() => {
-        prefetch(anchor);
-      }, HOVER_DELAY_MS);
-    }
+    if (!anchor || hovers >= MAX_HOVERS_PER_PAGE) return;
+    hoverTimer = window.setTimeout(() => {
+      if (prefetch(anchor)) hovers += 1;
+    }, HOVER_DELAY_MS);
   }
 
   document.addEventListener("mouseover", prefetchSoon, { passive: true });
@@ -139,27 +117,28 @@ export function startLinkPrefetch(): void {
   document.addEventListener("astro:before-preparation", (event) => {
     const key = withoutHash(event.to);
     const page = event.sourceElement instanceof HTMLAnchorElement && !event.formData ? pages.get(key) : undefined;
-    const usable = page !== undefined && isFresh(page);
-    if (usable) pages.delete(key);
-    clear();
-    if (!usable) return;
+    window.clearTimeout(hoverTimer);
+    hovers = 0;
+    pages.delete(key);
+    for (const { controller } of pages.values()) controller.abort();
+    pages.clear();
+    if (!page || !isUsable(page)) return;
 
-    const { controller, cookies } = page;
-    event.signal.addEventListener("abort", () => {
-      controller.abort();
-    });
-    const load = event.loader;
+    const stop = () => {
+      page.controller.abort();
+    };
+    event.signal.addEventListener("abort", stop);
+    const loadNormally = event.loader;
     event.loader = async () => {
-      const timeout = window.setTimeout(() => {
-        controller.abort();
-      }, MAX_WAIT_MS);
-      const response = await page.response;
+      const timeout = window.setTimeout(stop, MAX_WAIT_MS);
+      const html = await page.html;
       window.clearTimeout(timeout);
-      // Astro's loader calls fetch before it first waits, so only that call can take this response.
-      handover = cookies === document.cookie ? response : null;
-      const loaded = load();
-      handover = null;
-      await loaded;
+      const newDocument = html === null ? null : new DOMParser().parseFromString(html, "text/html");
+      if (!newDocument || page.cookies !== document.cookie || hasNewStylesheet(newDocument)) {
+        await loadNormally();
+        return;
+      }
+      event.newDocument = newDocument;
     };
   });
 }

@@ -1,7 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
-import { PREFETCH_HEADER } from "@/lib/link-prefetch";
 import { createClient } from "@/lib/supabase";
-import { hasToastStatus } from "@/lib/toast-notifications";
 
 const PROTECTED_ROUTES = ["/dashboard", "/history", "/account", "/api/account", "/workouts", "/api/workouts"];
 const AUTH_ENTRY_ROUTES = new Set(["/auth/signin", "/auth/signup"]);
@@ -15,11 +13,6 @@ function isWorkoutApiPath(pathname: string): boolean {
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  // The page would consume the toast message. Send no page, so that the click loads it and shows the message.
-  if (context.request.headers.has(PREFETCH_HEADER) && hasToastStatus(context.cookies)) {
-    return new Response(null, { status: 204 });
-  }
-
   const supabase = createClient(context.request.headers, context.cookies);
   context.locals.supabase = supabase;
 
@@ -42,8 +35,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect("/dashboard");
   }
 
-  const response = await next();
-  // Without this, Back can show private pages from the browser cache after sign-out.
-  if (context.locals.user) response.headers.set("Cache-Control", "private, no-store");
-  return response;
+  return next();
 });

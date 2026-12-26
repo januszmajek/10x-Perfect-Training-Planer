@@ -33,6 +33,8 @@ async function prefetchByHover(page: Page, name: string, pathname: string) {
   return prefetched;
 }
 
+// This test also protects the handover to the ClientRouter. If an Astro upgrade changes `astro:before-preparation`,
+// the click still works, but it loads the page a second time.
 test("loads a page once for a hover and a click", async ({ page, authenticatedPage }) => {
   expect(authenticatedPage.email).toContain("@example.test");
   await waitForHydration(page);
@@ -71,7 +73,7 @@ test("does not use a page whose prefetch was running during a write", async ({ p
     async (route) => {
       const response = await route.fetch();
       await released;
-      // The write can abort this request first.
+      // The click can abort this request first.
       await route.fulfill({ response }).catch(() => undefined);
     },
     { times: 1 },
@@ -117,6 +119,20 @@ test("keeps the toast message for the click when a prefetch comes first", async 
   await sidebarLink(page, "Dashboard").click();
 
   await expect(page.getByText("Your planned workout changed elsewhere.", { exact: true })).toBeVisible();
+});
+
+test("limits prefetches for hovers without a click", async ({ page, authenticatedPage }) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await waitForHydration(page);
+  await prefetchByHover(page, "Workout", "/workouts/new");
+  await prefetchByHover(page, "History", "/history");
+  const requests = recordPageRequests(page, "/account");
+
+  await sidebarLink(page, "Account").hover();
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(0);
+  await openByLink(page, "Account", "Account Settings");
+  expect(requests).toHaveLength(1);
 });
 
 test("opens the page when its prefetch fails", async ({ page, authenticatedPage }) => {
@@ -183,6 +199,28 @@ test("loads the page once for the first Back after sign-in", async ({ page, auth
   await page.goBack();
   await expect(page).toHaveURL("/dashboard");
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+});
+
+test("reuses an unchanged page on Back between full page loads, but not after a write", async ({
+  page,
+  authenticatedPage,
+}) => {
+  const manualWorkouts = page.getByRole("listitem").filter({ hasText: "Manual workout" });
+  const transferSize = () =>
+    page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).transferSize);
+  await page.goto("/history");
+  await page.goto("/account");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Workout History" })).toBeVisible();
+  expect(await transferSize()).toBe(0);
+
+  await page.goForward();
+  await waitForHydration(page);
+  const [exercise] = loadWorkoutFixture();
+  seedCompletedHistoryFixture(authenticatedPage.email, exercise);
+  await page.evaluate(() => fetch("/api/workouts/manual", { method: "POST", body: "{}" }));
+  await page.goBack();
+  await expect(manualWorkouts).toHaveCount(1);
 });
 
 for (const navigation of ["links", "full page loads"] as const) {
