@@ -1,3 +1,4 @@
+import { aliasExerciseIds } from "./ai-exercise-aliases.ts";
 import { buildAiWorkoutResponseSchema } from "./ai-workout-contract.ts";
 import type { AiWorkoutPrompt } from "./ai-workout-prompt.ts";
 
@@ -149,7 +150,8 @@ export async function requestOpenRouterWorkout(
   }, timeoutMs);
 
   try {
-    const responseSchema = buildAiWorkoutResponseSchema(request.allowedExerciseIds, request.requestedExerciseCount);
+    const aliases = aliasExerciseIds(request.prompt.user, request.allowedExerciseIds);
+    const responseSchema = buildAiWorkoutResponseSchema(aliases.allowedExerciseIds, request.requestedExerciseCount);
     const send = (reasoningEffort?: OpenRouterReasoningEffort) =>
       fetchImpl(OPENROUTER_CHAT_COMPLETIONS_URL, {
         method: "POST",
@@ -159,7 +161,7 @@ export async function requestOpenRouterWorkout(
           stream: false,
           messages: [
             { role: "system", content: request.prompt.system },
-            { role: "user", content: request.prompt.user },
+            { role: "user", content: aliases.user },
           ],
           response_format: {
             type: "json_schema",
@@ -189,7 +191,7 @@ export async function requestOpenRouterWorkout(
       return { ok: false, code: "malformed_response" };
     }
     if (!isCompletion(parsed)) return { ok: false, code: "invalid_completion" };
-    return { ok: true, data: { content: parsed.choices[0].message.content } };
+    return { ok: true, data: { content: aliases.restore(parsed.choices[0].message.content) } };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       return { ok: false, code: "timeout" };

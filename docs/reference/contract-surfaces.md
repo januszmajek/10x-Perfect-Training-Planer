@@ -175,6 +175,12 @@ p_expected_workout_id uuid, p_expected_revision integer)` is the distinct, non-o
   merged workout must meet the normal 5–7 size (or a confirmed reduced size, below) and every feasible coverage
   target (cold start: all four). When no merged workout can satisfy that, the route returns
   `replacement_not_feasible` (HTTP 409) before decrypting the key or calling the provider.
+- The provider request uses short aliases (`e1`, `e2`, ...) for exercise UUIDs in the prompt and in the response enum.
+  The enum is always `e1` to `eN` in this order, so the response schema depends only on the exercise counts. AI providers
+  compile a new schema before the model starts, and reuse it when they get the same schema again. Exercises that the
+  model must not return get `fixed1`, `fixed2`, ... instead.
+  The aliases exist only inside one `requestOpenRouterWorkout` call, which puts the UUIDs back before validation. An
+  unknown alias stays unchanged and fails validation like an unknown UUID.
 - An all-marked request is a full re-roll: cold start builds the prompt, provider enum and validator catalogue from
   the catalogue minus the on-screen exercises when that remainder still has all four coverage categories and at least
   five exercises (otherwise the full catalogue); history-aware lowers the rank of on-screen exercises by a fixed
