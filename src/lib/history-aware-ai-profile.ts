@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isCanonicalUuid } from "./manual-workout-builder.ts";
-import { verifyOwnedSession, workoutFailure, type WorkoutFailure, type WorkoutResult } from "./planned-workouts.ts";
+import { workoutFailure, type WorkoutFailure, type WorkoutResult } from "./planned-workouts.ts";
 import type { Database } from "@/types/database.types";
 
 type ProfileClient = SupabaseClient<Database>;
@@ -34,8 +34,6 @@ export async function loadExerciseCompletionProfile(
   userId: string | null,
 ): Promise<WorkoutResult<ExerciseCompletionProfileEntry[]>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
   const { data, error } = await client.rpc("get_exercise_completion_profile");
   if (error) return workoutFailure("persistence_failed", "database", error.code);
@@ -71,10 +69,9 @@ export async function loadAiExercisePreferences(
   userId: string | null,
 ): Promise<WorkoutResult<Map<string, AiExercisePreference>>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
-  const authFailure = await verifyOwnedSession(client, userId);
-  if (authFailure) return authFailure;
 
-  const { data, error } = await client.rpc("get_ai_exercise_preferences");
+  // A GET request, because the workout builder page starts this read before the session check ends.
+  const { data, error } = await client.rpc("get_ai_exercise_preferences", undefined, { get: true });
   if (error) return workoutFailure("persistence_failed", "database", error.code);
 
   const preferences = new Map<string, AiExercisePreference>();
@@ -96,9 +93,11 @@ export async function loadHistoryAwareAiProfile(
   client: ProfileClient,
   userId: string | null,
 ): Promise<WorkoutResult<HistoryAwareAiProfile>> {
-  const completions = await loadExerciseCompletionProfile(client, userId);
+  const [completions, preferences] = await Promise.all([
+    loadExerciseCompletionProfile(client, userId),
+    loadAiExercisePreferences(client, userId),
+  ]);
   if (!completions.ok) return completions;
-  const preferences = await loadAiExercisePreferences(client, userId);
   if (!preferences.ok) return preferences;
   return { ok: true, data: { completions: completions.data, preferences: preferences.data } };
 }

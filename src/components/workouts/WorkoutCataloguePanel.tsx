@@ -122,7 +122,6 @@ export default function WorkoutCataloguePanel({
                       feedback
                         ? {
                             preference: feedback.preferences[exercise.id] ?? "neutral",
-                            pending: feedback.pendingExerciseId === exercise.id,
                             onPreferenceChange: (preference) => {
                               feedback.onPreferenceChange(exercise.id, preference);
                             },

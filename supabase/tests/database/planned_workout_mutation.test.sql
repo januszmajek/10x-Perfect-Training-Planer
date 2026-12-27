@@ -69,6 +69,12 @@ select throws_ok(
   'malformed edit payloads are rejected before mutation'
 );
 select throws_ok(
+  $$select public.update_planned_workout('41000000-0000-0000-0000-000000000041', 9, '[{"exercise_id":"49000000-0000-0000-0000-000000000049","sets":3,"reps":10}]'::jsonb)$$,
+  'PW002'::character(5),
+  'validation_failed',
+  'unknown exercises are rejected before the revision check'
+);
+select throws_ok(
   $$select public.delete_planned_workout('41000000-0000-0000-0000-000000000041', 0)$$,
   'PW002'::character(5),
   'validation_failed',

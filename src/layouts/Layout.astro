@@ -10,6 +10,10 @@ interface Props {
 }
 
 const { title = "10x Astro Starter" } = Astro.props;
+
+// A static page is made at build time, where the Supabase secrets can be missing. Without this check, a build without
+// secrets would show the warning to every visitor.
+const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
 ---
 
 <!doctype html>
@@ -25,7 +29,7 @@ const { title = "10x Astro Starter" } = Astro.props;
   </head>
   <body>
     {
-      missingConfigs.map((cfg) => (
+      visibleMissingConfigs.map((cfg) => (
         <Banner variant="error">
           <strong>Uwaga:</strong> {cfg.message}
           {cfg.docsUrl && (
@@ -58,3 +62,16 @@ const { title = "10x Astro Starter" } = Astro.props;
     scrollbar-gutter: stable;
   }
 </style>
+
+<script>
+  import { startLinkPrefetch } from "@/lib/link-prefetch";
+
+  startLinkPrefetch();
+
+  // On Back and Forward, the ClientRouter does not change the URL when the server redirects the request.
+  document.addEventListener("astro:before-swap", (event) => {
+    if (event.navigationType === "traverse" && event.to.href !== window.location.href) {
+      window.history.replaceState(window.history.state, "", event.to.href);
+    }
+  });
+</script>

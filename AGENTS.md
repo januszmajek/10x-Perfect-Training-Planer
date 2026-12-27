@@ -34,7 +34,7 @@ Before handoff, run `pnpm lint` and `pnpm build`. Skip both when you changed onl
 
 Test commands:
 
-- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
+- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts` and `scripts/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
 - `pnpm test:ui` runs the Vitest React UI tests.
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache.
 
@@ -68,7 +68,9 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 ### Auth flow
 
 - `src/lib/supabase.ts` creates a Supabase SSR client with `@supabase/ssr` and cookie-based sessions. It reads `SUPABASE_URL` and `SUPABASE_KEY` from `astro:env/server`. Both are server-only secrets declared in `astro.config.mjs` `env.schema`.
-- `src/middleware.ts` runs on every request. It resolves the current user, attaches it to `context.locals.user`, and redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- `src/middleware.ts` runs on every request. On protected routes and the sign-in and sign-up pages, it resolves the current user with one Auth server call and attaches it to `context.locals.user`. It redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- `src/lib/page-reads.ts` lists the data of each signed-in page. The middleware starts these reads while the Auth server checks the session, and cancels them if the check fails. Only add idempotent GET reads there, and keep at most 6 calls at the same time, including the Auth call.
+- Services in `src/lib` do not call the Auth server again. Pass them the verified user. RLS limits every query to the owner.
 - API endpoints: `src/pages/api/auth/{signin,signup,signout}.ts`.
 - Auth pages: `src/pages/auth/{signin,signup}.astro`.
 - Protected page example: `src/pages/dashboard.astro`.
@@ -98,7 +100,7 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 
 - Node.js 22.14.0 (see `.nvmrc`).
 - For Node, copy `.env.example` to `.env`. For Cloudflare local dev, put secrets in `.dev.vars`. Both files are gitignored.
-- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `AI_CONFIRMATION_SIGNING_SECRET`.
+- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING_EFFORT` (optional), `AI_CONFIRMATION_SIGNING_SECRET`.
 - Deploy with `pnpm exec wrangler deploy`. This needs a Cloudflare account and Wrangler authentication.
 
 ## Commits And PRs
