@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { aliasExerciseIds } from "./ai-exercise-aliases.ts";
+import { buildAiWorkoutResponseSchema } from "./ai-workout-contract.ts";
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 
@@ -8,8 +9,27 @@ void test("gives each UUID one alias in the prompt and in the allowed list", () 
   const user = `Fixed: ${JSON.stringify({ fixed: [{ id: id(1) }], candidates: [{ id: id(2) }, { id: id(3) }, { id: id(2) }] })}`;
   const aliases = aliasExerciseIds(user, [id(3), id(2), id(4)]);
 
-  assert.equal(aliases.user, 'Fixed: {"fixed":[{"id":"e1"}],"candidates":[{"id":"e2"},{"id":"e3"},{"id":"e2"}]}');
-  assert.deepEqual(aliases.allowedExerciseIds, ["e3", "e2", "e4"]);
+  assert.equal(aliases.user, 'Fixed: {"fixed":[{"id":"fixed1"}],"candidates":[{"id":"e1"},{"id":"e2"},{"id":"e1"}]}');
+  assert.deepEqual(aliases.allowedExerciseIds, ["e1", "e2", "e3"]);
+
+  // The model must not return a fixed exercise, so its alias stays unknown.
+  const picks = '{"exercises":[{"exerciseId":"e2"},{"exerciseId":"e3"},{"exerciseId":"fixed1"}]}';
+  assert.deepEqual(JSON.parse(aliases.restore(picks)), {
+    exercises: [{ exerciseId: id(3) }, { exerciseId: id(4) }, { exerciseId: "fixed1" }],
+  });
+});
+
+void test("sends the same response schema for every set of exercises with the same size", () => {
+  const schemaFor = (fixed: number[], candidates: number[], allowed: number[]) => {
+    const user = JSON.stringify({ fixed: fixed.map(id), candidates: candidates.map(id) });
+    const { allowedExerciseIds } = aliasExerciseIds(user, allowed.map(id));
+    return JSON.stringify(buildAiWorkoutResponseSchema(allowedExerciseIds, { min: 5, max: 7 }));
+  };
+  const schema = schemaFor([], [1, 2, 3], [3, 1, 2]);
+
+  assert.equal(schemaFor([], [7, 8, 9], [9, 8, 7]), schema);
+  assert.equal(schemaFor([1, 2], [4, 5, 6], [5, 6, 4]), schema);
+  assert.notEqual(schemaFor([], [1, 2], [1, 2]), schema);
 });
 
 void test("restores every alias exactly, also when one alias is the start of another", () => {
