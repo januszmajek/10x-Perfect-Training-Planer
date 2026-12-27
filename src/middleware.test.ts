@@ -79,6 +79,9 @@ function rowsFor(url: URL): unknown[] {
 }
 
 const fakeSupabase: typeof fetch = async (input, init) => {
+  // The real fetch sends nothing after an abort. The Supabase client tries a dropped read again a second later, so
+  // that try can come during a later test.
+  init?.signal?.throwIfAborted();
   const url = new URL(input instanceof Request ? input.url : input);
   const token = tokenName(new Headers(init?.headers));
   const call = { method: init?.method ?? "GET", signal: init?.signal ?? null };
@@ -99,7 +102,6 @@ const fakeSupabase: typeof fetch = async (input, init) => {
     return Response.json({ id, email: "verified@example.test" });
   }
   calls.push({ name: `read:${token}`, ...call });
-  init?.signal?.throwIfAborted();
   if (readMode === "never") await new Promise(() => undefined);
   if (readMode === "dropped") throw new TypeError("secret detail");
   if (readMode === "error_500") return Response.json({ message: "secret detail" }, { status: 500 });
