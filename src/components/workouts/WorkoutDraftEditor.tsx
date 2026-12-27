@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
 import WorkoutCataloguePanel from "@/components/workouts/WorkoutCataloguePanel";
 import WorkoutDraftPanel, { type RerollSelectionControls } from "@/components/workouts/WorkoutDraftPanel";
@@ -28,7 +28,7 @@ interface Props<T extends CatalogueExercise> {
   error?: string | null;
   originalProposalExerciseIds?: readonly string[];
   feedback?: AiWorkoutFeedbackControls;
-  preferenceError?: string | null;
+  preferenceError?: ReactNode;
   rerollSelection?: RerollSelectionControls;
   initialCatalogueNavigation: WorkoutCatalogueNavigationState;
   onChange: (draft: ManualWorkoutDraftItem[]) => void;

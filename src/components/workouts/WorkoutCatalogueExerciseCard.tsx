@@ -11,7 +11,6 @@ interface Props {
   actionLabel: "Add" | "Added" | "Replace" | "Current";
   feedback?: {
     preference: AiWorkoutPreferenceState;
-    pending: boolean;
     onPreferenceChange: (preference: Exclude<AiWorkoutPreferenceState, "neutral">) => void;
   };
   onSelect: () => void;
@@ -100,7 +99,7 @@ export default function WorkoutCatalogueExerciseCard({
                 aria-label={`Like ${exercise.name}`}
                 aria-pressed={feedback.preference === "liked"}
                 title="Like for future AI proposals"
-                disabled={pending || feedback.pending}
+                disabled={pending}
                 onClick={() => {
                   feedback.onPreferenceChange("liked");
                 }}
@@ -117,7 +116,7 @@ export default function WorkoutCatalogueExerciseCard({
                 aria-label={`Don't recommend ${exercise.name}`}
                 aria-pressed={feedback.preference === "dont_suggest"}
                 title="Don't recommend in future AI proposals"
-                disabled={pending || feedback.pending}
+                disabled={pending}
                 onClick={() => {
                   feedback.onPreferenceChange("dont_suggest");
                 }}
