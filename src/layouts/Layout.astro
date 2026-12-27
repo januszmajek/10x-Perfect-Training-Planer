@@ -58,3 +58,16 @@ const { title = "10x Astro Starter" } = Astro.props;
     scrollbar-gutter: stable;
   }
 </style>
+
+<script>
+  import { startLinkPrefetch } from "@/lib/link-prefetch";
+
+  startLinkPrefetch();
+
+  // On Back and Forward, the ClientRouter does not change the URL when the server redirects the request.
+  document.addEventListener("astro:before-swap", (event) => {
+    if (event.navigationType === "traverse" && event.to.href !== window.location.href) {
+      window.history.replaceState(window.history.state, "", event.to.href);
+    }
+  });
+</script>

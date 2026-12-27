@@ -111,7 +111,10 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
       catalogueNavigation,
       catalogue,
     );
-    if (`${window.location.pathname}${window.location.search}` !== url) window.history.replaceState(null, "", url);
+    if (`${window.location.pathname}${window.location.search}` !== url) {
+      // The ClientRouter ignores Back and Forward to an entry without its state.
+      window.history.replaceState(window.history.state, "", url);
+    }
   }, [catalogue, catalogueNavigation]);
 
   function selectExercise(exerciseId: string) {
