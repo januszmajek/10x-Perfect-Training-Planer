@@ -184,10 +184,12 @@ async function requestWithEffort(
 function bodyWithoutSetting(): string {
   const prompt = buildColdStartWorkoutPrompt(catalogue);
   if (!prompt.ok) throw new Error("expected a prompt");
-  const schema = buildAiWorkoutResponseSchema(["00000000-0000-0000-0000-000000000001"], { min: 3, max: 4 });
+  const schema = buildAiWorkoutResponseSchema(["e1"], { min: 3, max: 4 });
+  // The request carries a short alias in place of the exercise ID.
+  const user = prompt.data.user.replaceAll("00000000-0000-0000-0000-000000000001", "e1");
   return (
     `{"model":"test/model","stream":false,"messages":[{"role":"system","content":${JSON.stringify(prompt.data.system)}},` +
-    `{"role":"user","content":${JSON.stringify(prompt.data.user)}}],"response_format":{"type":"json_schema",` +
+    `{"role":"user","content":${JSON.stringify(user)}}],"response_format":{"type":"json_schema",` +
     `"json_schema":{"name":"ai_workout_proposal","strict":true,"schema":${JSON.stringify(schema)}}},` +
     `"provider":{"require_parameters":true}}`
   );

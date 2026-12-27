@@ -6,6 +6,8 @@ import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary";
 import { readPendingCompletion, writePendingCompletion } from "@/lib/pending-completion";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
 
+vi.mock("@/lib/open-dashboard", () => ({ openDashboard: vi.fn() }));
+
 const plan: CurrentPlannedWorkout = {
   id: "00000000-0000-4000-8000-000000000101",
   revision: 3,
