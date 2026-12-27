@@ -148,11 +148,13 @@ test.describe("without JavaScript", () => {
 });
 
 test.describe("early load of the dashboard scripts", () => {
+  const DASHBOARD_COMPONENT = /(?:MobileNavigation|StatusToast|PlannedWorkoutSummary)\b/u;
+
   function recordDashboardScripts(page: Page) {
     const scripts: string[] = [];
     page.on("request", (request) => {
       const { pathname } = new URL(request.url());
-      if (/(?:MobileNavigation|StatusToast|PlannedWorkoutSummary)\b/u.test(pathname)) scripts.push(pathname);
+      if (DASHBOARD_COMPONENT.test(pathname)) scripts.push(pathname);
     });
     return scripts;
   }
@@ -183,10 +185,14 @@ test.describe("early load of the dashboard scripts", () => {
 
   test("a failed early load does not break the dashboard", async ({ page, authenticatedPage }) => {
     await signOut(page);
-    await page.setViewportSize({ width: 360, height: 720 });
     await openForm(page, "/auth/signin");
     let failing = true;
-    await page.route(/MobileNavigation/u, (route) => (failing ? route.abort("connectionreset") : route.continue()));
+    // Astro requests a failed component again with a new URL, but not a failed dependency of that component.
+    await page.route("**/*", (route) => {
+      const request = route.request();
+      const isDependency = request.resourceType() === "script" && !DASHBOARD_COMPONENT.test(request.url());
+      return failing && isDependency ? route.abort("connectionreset") : route.continue();
+    });
     const failed = page.waitForEvent("requestfailed");
     await fillForm(page, authenticatedPage.email);
     await failed;

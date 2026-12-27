@@ -36,7 +36,7 @@ const { title = "Perfect Training Planner" } = Astro.props;
         import("@/components/workouts/PlannedWorkoutSummary"),
       ]);
     } catch {
-      // Chromium does not request a failed module again in the same document, so open the dashboard in a new one.
+      // Chromium does not request a failed dependency again in the same document, so open the dashboard in a new one.
       document.addEventListener(
         "submit",
         ({ target }) => {
