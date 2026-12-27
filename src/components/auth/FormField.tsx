@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,17 @@ export function FormField({
   icon,
   endContent,
 }: FormFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // The user or a password manager can fill the field before React starts. React gets no change event for that text.
+  const adoptEarlyInput = useEffectEvent(() => {
+    const early = inputRef.current?.value;
+    if (early && early !== value) onChange(early);
+  });
+  useEffect(() => {
+    adoptEarlyInput();
+  }, []);
+
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm text-blue-100/80">
@@ -40,6 +51,7 @@ export function FormField({
       <div className="relative">
         <span className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/40">{icon}</span>
         <input
+          ref={inputRef}
           id={id}
           name={name ?? id}
           type={type}
