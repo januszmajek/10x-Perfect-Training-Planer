@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useAiWorkoutPreferences } from "@/components/hooks/useAiWorkoutPreferences";
 import { useRerollSelection } from "@/components/hooks/useRerollSelection";
 import PlanReplacementDialog from "@/components/workouts/PlanReplacementDialog";
 import ReducedWorkoutConfirmationDialog from "@/components/workouts/ReducedWorkoutConfirmationDialog";
@@ -16,10 +17,8 @@ import {
 import {
   AI_WORKOUT_FEEDBACK_VERSION,
   acknowledgeAiWorkoutFeedbackEvent,
-  saveAiWorkoutPreference,
   type AiExercisePreference,
   type AiWorkoutFeedbackControls,
-  type AiWorkoutPreferenceState,
 } from "@/lib/ai-workout-feedback-client";
 import {
   isFullReroll,
@@ -36,6 +35,7 @@ import {
   type CatalogueExercise,
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
+import { openDashboard } from "@/lib/open-dashboard";
 import { PLANNED_WORKOUT_API_PATH, parseCurrentPlanResponse } from "@/lib/planned-workout-client";
 import { resolvePlannedWorkoutConflict } from "@/lib/planned-workout-conflict";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
@@ -139,11 +139,7 @@ export default function WorkoutBuilder({
   const [replacementDialogOpen, setReplacementDialogOpen] = useState(false);
   const [reducedConfirmation, setReducedConfirmation] = useState<ReducedConfirmationState | null>(null);
   const [activeProposal, setActiveProposal] = useState<ActiveProposal | null>(null);
-  const [cataloguePreferences, setCataloguePreferences] = useState<Record<string, AiWorkoutPreferenceState>>(
-    initialPreferences ?? {},
-  );
-  const [preferencePendingExerciseId, setPreferencePendingExerciseId] = useState<string | null>(null);
-  const [preferenceError, setPreferenceError] = useState<string | null>(null);
+  const aiPreferences = useAiWorkoutPreferences(initialPreferences);
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const draftValid = validateDraftItems(draft, knownExerciseIds);
   const operationsPending = pending !== null;
@@ -157,6 +153,11 @@ export default function WorkoutBuilder({
     initialPreferences === null
       ? "Your recommendation preferences could not be loaded. Reload the page to try again."
       : null;
+  // The key replaces the text inside the live region, so a second failure is announced too.
+  const preferenceSaveError =
+    aiPreferences.failedExerciseIds.size > 0 ? (
+      <p key={aiPreferences.failureCount}>Your preference could not be saved. This draft is unchanged; try again.</p>
+    ) : null;
 
   useEffect(() => {
     if (!activeProposalId) return;
@@ -174,6 +175,12 @@ export default function WorkoutBuilder({
     setSaveError(null);
     setRequestId(null);
     try {
+      // The server reads preferences from the database, so a "Don't suggest" tap must be stored before it plans.
+      // After a failed save the draft editor shows the error; generating would ignore the user's choice.
+      if (!(await aiPreferences.queue.whenSettled())) {
+        if (command.confirmationToken) setReducedConfirmation(null);
+        return;
+      }
       const response = await fetch("/api/workouts/ai/generate", {
         method: "POST",
         credentials: "same-origin",
@@ -213,7 +220,7 @@ export default function WorkoutBuilder({
           transition.draft.map(({ exerciseId }) => exerciseId),
         );
         setActiveProposal(transition.activeProposal);
-        setPreferenceError(null);
+        aiPreferences.queue.dismissFailures();
         setReducedConfirmation(null);
         setRequestId(null);
       }
@@ -263,6 +270,7 @@ export default function WorkoutBuilder({
 
   async function submitSave(replaceExisting: boolean, expectedPlan: CurrentPlannedWorkout | null) {
     if (!draftValid || operationsPending || (replaceExisting && !expectedPlan)) return;
+    let saved = false;
     setPending("save");
     setSaveError(null);
     setRequestId(null);
@@ -290,7 +298,8 @@ export default function WorkoutBuilder({
         body: JSON.stringify(request),
       });
       if (response.ok) {
-        window.location.assign("/dashboard");
+        saved = true;
+        void openDashboard();
         return;
       }
       let parsed: AiWorkoutGenerationResponse | null = null;
@@ -313,7 +322,8 @@ export default function WorkoutBuilder({
       setReplacementDialogOpen(false);
       setSaveError("The network request did not complete. Your draft and existing plan are unchanged; try again.");
     } finally {
-      setPending(null);
+      // Stay locked until the dashboard replaces this page, so a second tap cannot save again.
+      if (!saved) setPending(null);
     }
   }
 
@@ -327,40 +337,10 @@ export default function WorkoutBuilder({
     void submitSave(false, null);
   }
 
-  function handlePreferenceChange(
-    exerciseId: string,
-    selectedPreference: Exclude<AiWorkoutPreferenceState, "neutral">,
-  ) {
-    if (initialPreferences === null || preferencePendingExerciseId) return;
-    const currentPreference = cataloguePreferences[exerciseId] ?? "neutral";
-    const preference: AiExercisePreference = currentPreference === selectedPreference ? null : selectedPreference;
-    setPreferencePendingExerciseId(exerciseId);
-    setPreferenceError(null);
-    void saveAiWorkoutPreference({ version: AI_WORKOUT_FEEDBACK_VERSION, exerciseId, preference }).then(
-      (savedPreference) => {
-        setPreferencePendingExerciseId(null);
-        if (savedPreference === undefined) {
-          setPreferenceError("Your preference could not be saved. This draft is unchanged; try again.");
-          return;
-        }
-        setCataloguePreferences((preferences) => {
-          if (savedPreference === null) {
-            return Object.fromEntries(Object.entries(preferences).filter(([id]) => id !== exerciseId));
-          }
-          return { ...preferences, [exerciseId]: savedPreference };
-        });
-      },
-    );
-  }
-
   const feedback: AiWorkoutFeedbackControls | undefined =
     initialPreferences === null
       ? undefined
-      : {
-          preferences: cataloguePreferences,
-          pendingExerciseId: preferencePendingExerciseId,
-          onPreferenceChange: handlePreferenceChange,
-        };
+      : { preferences: aiPreferences.preferences, onPreferenceChange: aiPreferences.queue.toggle };
 
   return (
     <div className="space-y-6">
@@ -454,7 +434,7 @@ export default function WorkoutBuilder({
         error={saveError}
         originalProposalExerciseIds={activeProposal?.originalExerciseIds}
         feedback={feedback}
-        preferenceError={preferenceLoadError ?? preferenceError}
+        preferenceError={preferenceLoadError ?? preferenceSaveError}
         rerollSelection={selectionEnabled ? { selectedIds: reroll.selected, onToggle: reroll.toggle } : undefined}
         initialCatalogueNavigation={initialCatalogueNavigation}
         onChange={(nextDraft) => {
@@ -472,7 +452,7 @@ export default function WorkoutBuilder({
         }}
         onSave={startSave}
         onCancel={() => {
-          if (!operationsPending) window.location.assign("/dashboard");
+          if (!operationsPending) void openDashboard();
         }}
       />
       {requestId && !generationError && <p className="text-xs text-red-100/70">Support request ID: {requestId}</p>}

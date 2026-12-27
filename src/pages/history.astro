@@ -1,8 +1,8 @@
 ---
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory.tsx";
+import { loadPageData } from "@/lib/page-reads";
 import { parseWorkoutHistorySearchParams, toWorkoutHistoryPageUrl } from "@/lib/workout-history-client";
-import { loadCompletedWorkoutHistory, loadHistoryMuscleOptions } from "@/lib/workout-history";
 
 const { user, supabase } = Astro.locals;
 
@@ -10,8 +10,14 @@ if (!user || !supabase) {
   return Astro.redirect("/auth/signin");
 }
 
-const optionsResult = await loadHistoryMuscleOptions(supabase, user.id);
-let historyResult: Awaited<ReturnType<typeof loadCompletedWorkoutHistory>> | null = null;
+const { options: optionsResult, history } = await loadPageData(
+  "/history",
+  Astro.locals.pageRead,
+  supabase,
+  user.id,
+  Astro.url,
+);
+let historyResult: Awaited<typeof history> = null;
 let initialFilters = null;
 
 if (optionsResult.ok) {
@@ -30,7 +36,7 @@ if (optionsResult.ok) {
   }
 
   initialFilters = parsed.filters;
-  historyResult = await loadCompletedWorkoutHistory(supabase, user.id, parsed.filters);
+  historyResult = await history;
 }
 ---
 

@@ -7,6 +7,7 @@ import {
   type CatalogueExercise,
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
+import { openDashboard } from "@/lib/open-dashboard";
 import { PLANNED_WORKOUT_API_PATH, parseCurrentPlanResponse } from "@/lib/planned-workout-client";
 import { resolvePlannedWorkoutConflict } from "@/lib/planned-workout-conflict";
 import { PLANNED_WORKOUT_MUTATION_VERSION } from "@/lib/planned-workout-mutation";
@@ -71,7 +72,7 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
   const [requestId, setRequestId] = useState<string | null>(null);
   const conflictDialogRef = useRef<HTMLDialogElement>(null);
   const discardDialogRef = useRef<HTMLDialogElement>(null);
-  const skipBeforeUnloadPromptRef = useRef(false);
+  const leavingRef = useRef(false);
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exerciseNamesById = useMemo(() => new Map(catalogue.map(({ id, name }) => [id, name])), [catalogue]);
   const dirty = !areDraftsEqual(draft, baseline);
@@ -81,7 +82,7 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
     if (!dirty) return;
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (skipBeforeUnloadPromptRef.current) return;
+      if (leavingRef.current) return;
       event.preventDefault();
     };
 
@@ -118,9 +119,9 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
   }
 
   function returnToDashboard(status?: "workout-changed" | "workout-updated") {
-    skipBeforeUnloadPromptRef.current = true;
+    leavingRef.current = true;
     if (status) setClientToastStatus(status);
-    window.location.assign("/dashboard");
+    void openDashboard();
   }
 
   async function handleStaleSave() {
@@ -177,7 +178,8 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
     } catch {
       setError("The network request did not complete. Your draft is unchanged; try again.");
     } finally {
-      setPending(false);
+      // Stay locked until the dashboard replaces this page, so a second tap cannot save again.
+      if (!leavingRef.current) setPending(false);
     }
   }
 

@@ -4,7 +4,8 @@ const isListing = process.argv.includes("--list");
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: false,
+  // Each test creates its own account, so the tests in one file can also run at the same time.
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   // The line reporter names tests that pass only on a retry. The blob report alone hides them.

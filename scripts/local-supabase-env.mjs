@@ -13,7 +13,7 @@ function fail(message) {
 }
 
 /** @param {string} command */
-function readLocalSupabaseStatus(command) {
+export function readLocalSupabaseStatus(command) {
   const result = spawnSync("pnpm", ["exec", "supabase", "status", "-o", "env"], {
     cwd: process.cwd(),
     encoding: "utf8",
