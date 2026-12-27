@@ -10,13 +10,13 @@ import {
   type WorkoutHistoryCursor,
   type WorkoutHistoryFilters,
   type WorkoutHistoryPage,
-} from "@/lib/workout-history-client";
+} from "./workout-history-client.ts";
 import {
   buildHistoryMembershipSelect,
   buildWorkoutHistoryCursorPredicate,
   historyMembershipFilters,
 } from "./workout-history-query.ts";
-import { verifyOwnedSession, workoutFailure, type WorkoutFailure, type WorkoutResult } from "@/lib/planned-workouts";
+import { verifyOwnedSession, workoutFailure, type WorkoutFailure, type WorkoutResult } from "./planned-workouts.ts";
 import type { Database } from "@/types/database.types";
 
 type WorkoutClient = SupabaseClient<Database>;
@@ -120,6 +120,36 @@ export async function loadHistoryMuscleOptions(
   };
 }
 
+/**
+ * Finds one page of workouts that match the muscle and equipment filters. The table query is slow for this on a long
+ * history. Returns null when the caller must use the table query.
+ */
+async function findFilteredMembership(
+  client: WorkoutClient,
+  filters: WorkoutHistoryFilters,
+  cursor: WorkoutHistoryCursor | null,
+) {
+  const equipment = filters.equipment ?? [];
+  if (filters.muscles.length === 0 && equipment.length === 0) return null;
+
+  const result = await client.rpc(
+    "find_completed_workouts",
+    {
+      p_muscles: filters.muscles,
+      p_equipment: equipment,
+      p_limit: WORKOUT_HISTORY_PAGE_SIZE + 1,
+      p_completed_from: filters.completedFrom,
+      p_completed_before: filters.completedBefore,
+      p_cursor_completed_at: cursor?.completedAt,
+      p_cursor_id: cursor?.id,
+    },
+    // The client repeats only GET requests after a network error.
+    { get: true },
+  );
+  // The database does not have the function yet.
+  return result.error?.code === "PGRST202" ? null : result;
+}
+
 export async function loadCompletedWorkoutHistory(
   client: WorkoutClient,
   userId: string,
@@ -149,7 +179,9 @@ export async function loadCompletedWorkoutHistory(
     query = query.or(buildWorkoutHistoryCursorPredicate(cursor));
   }
 
-  const { data: rawMembership, error: membershipError } = await query;
+  // The table query is sent only when it is awaited.
+  const { data: rawMembership, error: membershipError } =
+    (await findFilteredMembership(client, filters, cursor)) ?? (await query);
   if (membershipError) return workoutFailure("persistence_failed", "database", membershipError.code);
   const membership = (rawMembership as unknown[]).map(asHistoryMembership);
   if (membership.some((item) => item === null)) return historyFailure("INVALID_MEMBERSHIP_ROW");

@@ -437,6 +437,21 @@ export type Database = {
         Args: { p_expected_revision: number; p_expected_workout_id: string };
         Returns: string;
       };
+      find_completed_workouts: {
+        Args: {
+          p_completed_before?: string;
+          p_completed_from?: string;
+          p_cursor_completed_at?: string;
+          p_cursor_id?: string;
+          p_equipment: Database["public"]["Enums"]["equipment_type"][];
+          p_limit: number;
+          p_muscles: string[];
+        };
+        Returns: {
+          completed_at: string;
+          id: string;
+        }[];
+      };
       get_ai_exercise_preferences: {
         Args: never;
         Returns: {
