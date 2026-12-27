@@ -8,6 +8,7 @@ import {
   type CompletionEvent,
   type CompletionState,
 } from "@/lib/planned-workout-completion";
+import { openDashboard } from "@/lib/open-dashboard";
 import {
   classifyCompletionReconciliation,
   parseCompletionReconciliationResponse,
@@ -212,11 +213,11 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       switch (classifyCompletionReconciliation(reconciliation, plan.id, plan.revision)) {
         case "completed":
           setClientToastStatus("workout-completed");
-          window.location.assign("/dashboard");
+          void openDashboard();
           return;
         case "changed":
           setClientToastStatus("workout-changed");
-          window.location.assign("/dashboard");
+          void openDashboard();
           return;
         case "unchanged":
           resetCompletion(
@@ -250,7 +251,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         }),
       });
       if (response.status === 204) {
-        window.location.assign("/dashboard");
+        void openDashboard();
         return;
       }
 
@@ -261,7 +262,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       }
       if (failure.code === "stale_plan") {
         setClientToastStatus("workout-changed");
-        window.location.assign("/dashboard");
+        void openDashboard();
         return;
       }
       resetCompletion(COMPLETION_ERROR_MESSAGES[failure.code], failure.requestId);
@@ -272,6 +273,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
 
   async function handleDelete() {
     if (mutationsLocked) return;
+    let leaving = false;
     setDeleting(true);
     setError(null);
     setRequestId(null);
@@ -287,14 +289,16 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         }),
       });
       if (response.status === 204) {
-        window.location.assign("/dashboard");
+        leaving = true;
+        void openDashboard();
         return;
       }
       const failure = await readApiFailure(response);
       if (!failure) throw new Error("UNEXPECTED_RESPONSE");
       if (failure.code === "stale_plan") {
         setClientToastStatus("workout-changed");
-        window.location.assign("/dashboard");
+        leaving = true;
+        void openDashboard();
         return;
       }
       setError(DELETE_ERROR_MESSAGES[failure.code]);
@@ -302,7 +306,8 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     } catch {
       setError("The network request did not complete. Your planned workout is unchanged; try again.");
     } finally {
-      setDeleting(false);
+      // Stay locked until the new dashboard replaces this one, so a second tap cannot delete again.
+      if (!leaving) setDeleting(false);
     }
   }
 
