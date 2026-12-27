@@ -65,3 +65,21 @@ void test("an undo delivered at expiry commits instead, and reset returns to idl
     effect: { type: "none" },
   });
 });
+
+void test("giving up Undo submits once, and only during the grace period", () => {
+  const declined = reduceCompletionState({ kind: "grace-period", deadline: 5_100 }, { type: "undo-declined" });
+
+  assert.deepEqual(declined, { state: { kind: "committing" }, effect: { type: "submit" } });
+  assert.deepEqual(reduceCompletionState(declined.state, { type: "undo-declined" }), {
+    state: { kind: "committing" },
+    effect: { type: "none" },
+  });
+  assert.deepEqual(reduceCompletionState(declined.state, { type: "deadline-reached", deadline: 5_100, now: 5_100 }), {
+    state: { kind: "committing" },
+    effect: { type: "none" },
+  });
+  assert.deepEqual(reduceCompletionState(IDLE_COMPLETION_STATE, { type: "undo-declined" }), {
+    state: IDLE_COMPLETION_STATE,
+    effect: { type: "none" },
+  });
+});
