@@ -155,19 +155,24 @@ export async function removeAiProviderKey(
   return { ok: true, data: undefined };
 }
 
+/** Reads the encrypted key only. The request starts immediately. */
+export async function loadStoredAiProviderKey(supabase: CredentialClient, userId: string) {
+  return await supabase
+    .from("ai_provider_keys")
+    .select("provider,ciphertext,iv,encryption_key_version")
+    .eq("user_id", userId)
+    .maybeSingle();
+}
+
 export async function decryptOwnedAiProviderKey(
-  supabase: CredentialClient,
   userId: string | null,
+  storedKey: ReturnType<typeof loadStoredAiProviderKey>,
 ): Promise<AiProviderKeyResult<string>> {
   if (!userId) {
     return { ok: false, reason: "unauthenticated" };
   }
 
-  const { data, error } = await supabase
-    .from("ai_provider_keys")
-    .select("provider,ciphertext,iv,encryption_key_version")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { data, error } = await storedKey;
 
   if (error) {
     return { ok: false, reason: "persistence_failure" };
