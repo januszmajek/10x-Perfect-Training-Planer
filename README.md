@@ -99,7 +99,16 @@ hidden reasoning can be most of the wait for a proposal. Allowed values are `non
   before it generates anything. The app sends it once more without the setting and logs `REASONING_EFFORT_REJECTED`.
   Remove or change the setting then, because each proposal makes one extra request.
 
-Check the `reasoning` object of your model in the [OpenRouter model list](https://openrouter.ai/api/v1/models) first. If
+For `z-ai/glm-5.3-flash`, use exactly `low`. This model always reasons, and without the setting it uses `max`, its slowest
+level (checked on 2026-12-27). Do not use `none`: OpenRouter rejects it, and the second request uses `max` again. Do not
+use `minimal`, `medium` or `xhigh`: this model does not have them, and OpenRouter then picks the nearest level.
+
+To compare the default with `low`, run `pnpm compare:ai-effort` in a terminal. It asks for your OpenRouter key without
+showing it, then sends 20 real requests that your account pays for. It uses invented training histories and no database,
+and it saves nothing. It reports time, failures, reasoning tokens and cost, and lets you rate the workouts without
+knowing which is which.
+
+For another model, check its `reasoning` object in the [OpenRouter model list](https://openrouter.ai/api/v1/models) first. If
 `default_enabled` is `false`, the model does not reason by default, and any value except `none` can make it slower.
 
 Start the app:
