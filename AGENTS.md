@@ -34,7 +34,7 @@ Before handoff, run `pnpm lint` and `pnpm build`. Skip both when you changed onl
 
 Test commands:
 
-- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
+- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts` and `scripts/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
 - `pnpm test:ui` runs the Vitest React UI tests.
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache.
 
@@ -100,7 +100,7 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 
 - Node.js 22.14.0 (see `.nvmrc`).
 - For Node, copy `.env.example` to `.env`. For Cloudflare local dev, put secrets in `.dev.vars`. Both files are gitignored.
-- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `AI_CONFIRMATION_SIGNING_SECRET`.
+- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING_EFFORT` (optional), `AI_CONFIRMATION_SIGNING_SECRET`.
 - Deploy with `pnpm exec wrangler deploy`. This needs a Cloudflare account and Wrangler authentication.
 
 ## Commits And PRs

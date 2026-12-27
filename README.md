@@ -87,6 +87,35 @@ real values in documentation.
 Each end user supplies their own OpenRouter key in **Account** after signing in. That user key is encrypted before
 storage and must never be placed in `.env`, `.dev.vars`, or a Cloudflare Worker secret.
 
+#### Reasoning effort
+
+`OPENROUTER_REASONING_EFFORT` is an optional server setting. It limits how much the model reasons before it answers, and
+hidden reasoning can be a part of the wait for a proposal. Allowed values are `none`, `minimal`, `low`, `medium`,
+`high`, `xhigh`, and `max`.
+
+- Not set: the request does not change, and the model uses its own default.
+- Unknown value: the app ignores it and logs `REASONING_EFFORT_INVALID` on each generation. The log never has the value.
+- The model does not support the setting, or always reasons and the value is `none`: OpenRouter rejects the request
+  before it generates anything. The app sends it once more without the setting and logs `REASONING_EFFORT_REJECTED`.
+  Remove or change the setting then, because each proposal makes one extra request.
+
+For `z-ai/glm-5.3-flash`, use exactly `low`. This model always reasons, and without the setting it uses `max`, its
+highest level (checked on 2026-12-27). The gain in time is not known until you compare. Do not use `none`: OpenRouter
+rejects it, and the second request uses `max` again. Do not use `minimal`, `medium` or `xhigh`: this model does not have
+them, and OpenRouter then picks the nearest level.
+
+To compare the default with `low`, run `pnpm compare:ai-effort` in a terminal. It asks for your OpenRouter key without
+showing it, then sends 20 real requests that your account pays for. It uses invented training histories and no database,
+and it saves nothing. It reports time, failures, reasoning tokens and cost, and lets you rate the workouts without
+knowing which is which.
+
+The app logs the time of failed proposals only. For all proposals of the last 7 days, open the Cloudflare dashboard,
+then **Workers & Pages**, the Worker, and **Observability**. Find the `POST /api/workouts/ai/generate` requests and read
+`$workers.wallTimeMs`.
+
+For another model, check its `reasoning` object in the [OpenRouter model list](https://openrouter.ai/api/v1/models) first. If
+`default_enabled` is `false`, the model does not reason by default, and any value except `none` can make it slower.
+
 Start the app:
 
 ```bash

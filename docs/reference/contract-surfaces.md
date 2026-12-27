@@ -158,8 +158,10 @@ p_expected_workout_id uuid, p_expected_revision integer)` is the distinct, non-o
   `confirmationToken` and a `reroll` draft description (**additive contract change**, ai-partial-reroll). It
   authenticates and rechecks cold-start eligibility on every request, returns only a validated browser-safe proposal,
   and uses a fixed server-configured `OPENROUTER_MODEL`; no browser request can select a provider, model or
-  credential. On a re-roll the browser may supply kept prescriptions, which the server bounds-checks and echoes in the
-  merged proposal but never sends to the provider, and kept, marked and excluded ids are catalogue-validated.
+  credential. The optional server setting `OPENROUTER_REASONING_EFFORT` adds only the `reasoning` field to that request;
+  a rejected setting is retried once without it. On a re-roll the browser may supply kept prescriptions, which the
+  server bounds-checks and echoes in the merged proposal but never sends to the provider, and kept, marked and excluded
+  ids are catalogue-validated.
 - The optional `reroll` field is `{ exercises, excludedExerciseIds? }`, parsed by an exact-key whitelist (any other
   key → `validation_failed`). `exercises` is the ordered draft, 1–20 items with canonical unique UUIDs: a kept item is
   exactly `{exerciseId, sets, reps}` (bounded integers), a marked item is exactly `{exerciseId, replace: true}`; at
