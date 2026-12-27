@@ -1,6 +1,10 @@
 ---
 import Welcome from "@/components/Welcome.astro";
 import Layout from "@/layouts/Layout.astro";
+
+// This page is the same for every visitor, so Cloudflare serves it as a static file without a Worker run.
+// Do not read cookies, the session or the URL here.
+export const prerender = true;
 ---
 
 <Layout>

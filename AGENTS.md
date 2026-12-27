@@ -18,8 +18,11 @@ Perfect Training Planner is an Astro 6 SSR app with React 19 islands, TypeScript
 - `pnpm build` runs the production SSR build (`@astrojs/cloudflare`).
 - `pnpm preview` previews the production build locally.
 - `pnpm lint` runs type-aware ESLint. `pnpm lint:fix` auto-fixes lint issues.
+- `pnpm lint:fast` checks only the files that changed since its last run. Use it while you edit. It can miss a type error that your change causes in a file you did not change, so still run `pnpm lint` before handoff. `pnpm lint:fast --fix` also corrects the formatting and other simple errors.
 - `pnpm format` runs Prettier (with prettier-plugin-astro and prettier-plugin-tailwindcss).
-- `pnpm exec supabase start` starts local Supabase (requires Docker).
+- `pnpm db:start` starts the four local Supabase services that the app and all tests use (requires Docker). `pnpm db:stop` stops them and keeps the data. Docker restarts them after every reboot, so stop them when you finish, but only if you started them.
+- `pnpm db:reset` deletes all local data, then applies all migrations and the seed. It does not restart the containers. After a change to `supabase/config.toml` or a Supabase CLI update, use `pnpm exec supabase db reset --local` instead.
+- `pnpm exec supabase start` starts the full stack. Use it only when you need Studio or Mailpit.
 - `pnpm exec wrangler deploy` deploys the Worker after build gates pass.
 - `pnpm dlx shadcn@latest add [name]` adds a shadcn/ui component.
 
@@ -27,15 +30,15 @@ Pre-commit hooks: husky and lint-staged run `eslint --fix` on `*.{ts,tsx,astro}`
 
 ## Testing And CI
 
-Before handoff, run `pnpm lint` and `pnpm build`.
+Before handoff, run `pnpm lint` and `pnpm build`. Skip both when you changed only Markdown files, because neither command checks them.
 
 Test commands:
 
-- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
+- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts` and `scripts/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
 - `pnpm test:ui` runs the Vitest React UI tests.
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache. If a test fails, record a trace with `pnpm test:e2e <spec file> --trace on`.
 
-CI runs on pushes and pull requests to `master`. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
+CI runs on pushes and pull requests to `master`, except when only Markdown files change. The workflow is `.github/workflows/ci.yml`. It runs lint and build, plus the database, Node, UI, and browser checks. The build step needs the `SUPABASE_URL` and `SUPABASE_KEY` repository secrets.
 
 ### Browser checks by agents
 
@@ -48,6 +51,14 @@ After a change to the UI, check it in the browser before handoff. The `playwrigh
 
 All agents in a session share one browser, so run only one browser check at a time. These checks do not replace the `e2e/` tests.
 
+### Commands in the Codex sandbox
+
+The default Codex sandbox blocks local ports, Docker, and the list of network interfaces.
+
+- These commands work in the sandbox: `pnpm lint`, `pnpm test:node`, and `pnpm test:ui`.
+- These commands always fail in the sandbox: `pnpm build`, `pnpm dev`, `pnpm dev:agent`, `pnpm astro check`, `pnpm astro sync`, `pnpm test:e2e`, and all `supabase` commands. Request permission on the first try. Do not run them in the sandbox first.
+- Do not put commands from both groups in one command. If the build fails, you must then repeat the lint.
+
 ## Architecture
 
 ### Rendering mode
@@ -57,7 +68,9 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 ### Auth flow
 
 - `src/lib/supabase.ts` creates a Supabase SSR client with `@supabase/ssr` and cookie-based sessions. It reads `SUPABASE_URL` and `SUPABASE_KEY` from `astro:env/server`. Both are server-only secrets declared in `astro.config.mjs` `env.schema`.
-- `src/middleware.ts` runs on every request. It resolves the current user, attaches it to `context.locals.user`, and redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- `src/middleware.ts` runs on every request. On protected routes and the sign-in and sign-up pages, it resolves the current user with one Auth server call and attaches it to `context.locals.user`. It redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- `src/lib/page-reads.ts` lists the data of each signed-in page. The middleware starts these reads while the Auth server checks the session, and cancels them if the check fails. Only add idempotent GET reads there, and keep at most 6 calls at the same time, including the Auth call.
+- Services in `src/lib` do not call the Auth server again. Pass them the verified user. RLS limits every query to the owner.
 - API endpoints: `src/pages/api/auth/{signin,signup,signout}.ts`.
 - Auth pages: `src/pages/auth/{signin,signup}.astro`.
 - Protected page example: `src/pages/dashboard.astro`.
@@ -87,7 +100,7 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 
 - Node.js 22.14.0 (see `.nvmrc`).
 - For Node, copy `.env.example` to `.env`. For Cloudflare local dev, put secrets in `.dev.vars`. Both files are gitignored.
-- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `AI_CONFIRMATION_SIGNING_SECRET`.
+- Server secrets declared in `astro.config.mjs`: `SUPABASE_URL`, `SUPABASE_KEY`, `AI_KEY_ENCRYPTION_KEY_V1`, `OPENROUTER_MODEL`, `OPENROUTER_REASONING_EFFORT` (optional), `AI_CONFIRMATION_SIGNING_SECRET`.
 - Deploy with `pnpm exec wrangler deploy`. This needs a Cloudflare account and Wrangler authentication.
 
 ## Commits And PRs

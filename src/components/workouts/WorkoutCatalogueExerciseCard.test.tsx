@@ -28,7 +28,7 @@ test("disables pending selection, exposes recovery duration, and limits feedback
       actionLabel="Add"
       disabled={false}
       exercise={catalogueExercises[0]}
-      feedback={{ onPreferenceChange, pending: false, preference: "neutral" }}
+      feedback={{ onPreferenceChange, preference: "neutral" }}
       onSelect={vi.fn()}
       pending={false}
       recovery={null}

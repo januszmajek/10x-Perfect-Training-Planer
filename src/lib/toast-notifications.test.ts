@@ -48,3 +48,17 @@ void test("a flash status is configured for one-time, short-lived delivery", () 
   assert.deepEqual(deleteOptions, { path: "/" });
   assert.equal(consumeToastStatus(cookies), null);
 });
+
+void test("reading without a flash status does not delete one that arrives later", () => {
+  let deleted = false;
+  const cookies = {
+    get: () => undefined,
+    set: () => undefined,
+    delete: () => {
+      deleted = true;
+    },
+  } as unknown as Parameters<typeof consumeToastStatus>[0];
+
+  assert.equal(consumeToastStatus(cookies), null);
+  assert.equal(deleted, false);
+});

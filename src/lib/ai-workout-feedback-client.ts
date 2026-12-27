@@ -2,6 +2,9 @@ import { isCanonicalUuid } from "./manual-workout-builder.ts";
 
 export const AI_WORKOUT_FEEDBACK_VERSION = 1 as const;
 
+/** A save without an answer must not hold back later choices or an AI proposal for ever. */
+export const PREFERENCE_SAVE_TIMEOUT_MS = 15_000;
+
 export type AiExercisePreference = "liked" | "dont_suggest" | null;
 export type AiWorkoutPreferenceState = Exclude<AiExercisePreference, null> | "neutral";
 export type AiWorkoutPreferenceChange = (
@@ -11,7 +14,6 @@ export type AiWorkoutPreferenceChange = (
 
 export interface AiWorkoutFeedbackControls {
   preferences: Readonly<Record<string, AiWorkoutPreferenceState>>;
-  pendingExerciseId: string | null;
   onPreferenceChange: AiWorkoutPreferenceChange;
 }
 
@@ -107,7 +109,12 @@ export async function saveAiWorkoutPreference(
   requestFetch: FeedbackFetch = fetch,
 ): Promise<AiExercisePreference | undefined> {
   try {
-    const response = await requestFetch("/api/workouts/ai/preferences", jsonPost(request));
+    const response = await requestFetch("/api/workouts/ai/preferences", {
+      ...jsonPost(request),
+      // The browser finishes this small request even when the user leaves the page or closes the tab.
+      keepalive: true,
+      signal: AbortSignal.timeout(PREFERENCE_SAVE_TIMEOUT_MS),
+    });
     if (!response.ok) return undefined;
     const body = (await response.json()) as unknown;
     return isPlainRecord(body) &&

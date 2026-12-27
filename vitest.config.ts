@@ -4,7 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "astro:transitions/client": "astro/virtual-modules/transitions-router.js",
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "astro:middleware": "astro/virtual-modules/middleware.js",
     },
   },
   test: {
@@ -14,7 +16,7 @@ export default defineConfig({
         pretendToBeVisual: true,
       },
     },
-    include: ["src/**/*.test.tsx"],
+    include: ["src/**/*.test.tsx", "src/middleware.test.ts"],
     setupFiles: ["./src/test/ui/setup.ts"],
   },
 });

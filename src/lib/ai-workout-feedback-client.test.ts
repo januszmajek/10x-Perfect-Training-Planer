@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AI_WORKOUT_FEEDBACK_VERSION,
+  PREFERENCE_SAVE_TIMEOUT_MS,
   acknowledgeAiWorkoutFeedbackEvent,
   parseAiWorkoutFeedbackEventRequest,
   parseAiWorkoutPreferenceRequest,
@@ -78,10 +79,28 @@ void test("preference updates accept only an exact safe response and event ackno
     requests.map(({ url }) => url),
     ["/api/workouts/ai/preferences", "/api/workouts/ai/events"],
   );
+  assert.equal(requests[0].init?.keepalive, true);
   assert.equal(
     await saveAiWorkoutPreference({ version: 1, exerciseId, preference: "liked" }, () =>
       Promise.resolve({ ok: true, json: () => Promise.resolve({ preference: "liked", extra: true }) }),
     ),
     undefined,
   );
+});
+
+void test("a preference save without an answer ends after the timeout", async (context) => {
+  const controller = new AbortController();
+  const timeout = context.mock.method(AbortSignal, "timeout", () => controller.signal);
+  const pending = saveAiWorkoutPreference(
+    { version: 1, exerciseId, preference: "dont_suggest" },
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new Error("timeout"));
+        });
+      }),
+  );
+  controller.abort();
+  assert.equal(await pending, undefined);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [PREFERENCE_SAVE_TIMEOUT_MS]);
 });
