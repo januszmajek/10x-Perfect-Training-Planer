@@ -5,6 +5,9 @@ import WorkoutBuilder from "@/components/workouts/WorkoutBuilder";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
 import { EXERCISE_IDS, recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
 
+// Tests run outside Astro, so its client router cannot load here.
+vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
+
 const PREFERENCES_PATH = "/api/workouts/ai/preferences";
 const GENERATE_PATH = "/api/workouts/ai/generate";
 const ERROR_TEXT = "Your preference could not be saved. This draft is unchanged; try again.";
