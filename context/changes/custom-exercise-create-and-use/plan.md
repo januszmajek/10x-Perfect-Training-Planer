@@ -436,10 +436,10 @@ page contains the full catalogue. This is accepted, because the user chose no li
 
 #### Automated
 
-- [ ] 2.1 Node tests pass with the new catalogue and AI cases
-- [ ] 2.2 UI tests pass
-- [ ] 2.3 Lint passes
-- [ ] 2.4 Build passes
+- [x] 2.1 Node tests pass with the new catalogue and AI cases
+- [x] 2.2 UI tests pass
+- [x] 2.3 Lint passes
+- [x] 2.4 Build passes
 
 #### Manual
 

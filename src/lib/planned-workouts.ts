@@ -150,33 +150,61 @@ export async function loadColdStartEligibility(
   return { ok: true, data: data ? "history_aware_not_available" : "eligible" };
 }
 
-export async function loadWorkoutCatalogue(client: WorkoutClient): Promise<WorkoutResult<CatalogueExercise[]>> {
-  const { data, error } = await client
-    .from("exercises")
-    .select(
-      "id,name,equipment,movement_pattern,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))",
-    )
-    .order("name", { ascending: true })
-    .limit(200);
+export const CATALOGUE_EXERCISE_SELECT =
+  "id,name,equipment,movement_pattern,owner_id,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))";
 
-  if (error) return workoutFailure("persistence_failed", "database", error.code);
+/** The API returns at most 1000 rows for one request (supabase/config.toml). */
+const CATALOGUE_PAGE_SIZE = 500;
 
+type CatalogueExerciseRow = Pick<
+  Database["public"]["Tables"]["exercises"]["Row"],
+  "id" | "name" | "equipment" | "movement_pattern" | "owner_id"
+> & {
+  exercise_muscle_groups: {
+    muscle_group_code: string;
+    role: CatalogueExercise["muscles"][number]["role"];
+    muscle_groups: {
+      name: string;
+      category: CatalogueExercise["muscles"][number]["category"];
+      recovery_hours: number;
+    };
+  }[];
+};
+
+/** The owner ID stays on the server. */
+export function mapCatalogueExercise(row: CatalogueExerciseRow): CatalogueExercise {
   return {
-    ok: true,
-    data: data.map((exercise) => ({
-      id: exercise.id,
-      name: exercise.name,
-      equipment: exercise.equipment,
-      movementPattern: exercise.movement_pattern,
-      muscles: exercise.exercise_muscle_groups.map((tag) => ({
-        code: tag.muscle_group_code,
-        name: tag.muscle_groups.name,
-        category: tag.muscle_groups.category,
-        role: tag.role,
-        recoveryHours: tag.muscle_groups.recovery_hours,
-      })),
+    id: row.id,
+    name: row.name,
+    equipment: row.equipment,
+    movementPattern: row.movement_pattern,
+    isCustom: row.owner_id !== null,
+    muscles: row.exercise_muscle_groups.map((tag) => ({
+      code: tag.muscle_group_code,
+      name: tag.muscle_groups.name,
+      category: tag.muscle_groups.category,
+      role: tag.role,
+      recoveryHours: tag.muscle_groups.recovery_hours,
     })),
   };
+}
+
+export async function loadWorkoutCatalogue(client: WorkoutClient): Promise<WorkoutResult<CatalogueExercise[]>> {
+  const catalogue: CatalogueExercise[] = [];
+
+  // One page after the other: the workout builder already uses all the parallel connections that it can.
+  for (let from = 0; ; from += CATALOGUE_PAGE_SIZE) {
+    const { data, error } = await client
+      .from("exercises")
+      .select(CATALOGUE_EXERCISE_SELECT)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + CATALOGUE_PAGE_SIZE - 1);
+
+    if (error) return workoutFailure("persistence_failed", "database", error.code);
+    catalogue.push(...data.map(mapCatalogueExercise));
+    if (data.length < CATALOGUE_PAGE_SIZE) return { ok: true, data: catalogue };
+  }
 }
 
 function isRecoveryHistory(value: unknown): CompletedRecoveryWorkout | null {

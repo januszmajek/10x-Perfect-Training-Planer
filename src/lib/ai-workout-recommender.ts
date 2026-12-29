@@ -224,7 +224,8 @@ export function recommendHistoryAwareWorkout({
   }
 
   const hardEligible: Candidate[] = catalogue.flatMap((exercise) => {
-    if (preferences.get(exercise.id) === "dont_suggest") return [];
+    // A custom exercise counts for recovery, familiarity and fixed context, but it is never a candidate.
+    if (exercise.isCustom || preferences.get(exercise.id) === "dont_suggest") return [];
     const recoveringUntil = Math.max(
       0,
       ...exercise.muscles

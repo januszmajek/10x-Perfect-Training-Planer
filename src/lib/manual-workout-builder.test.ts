@@ -30,6 +30,7 @@ const catalogue: CatalogueExercise[] = [
     name: "Barbell Bench Press",
     equipment: "barbell",
     movementPattern: "push",
+    isCustom: false,
     muscles: [
       { code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 },
       { code: "triceps", name: "Triceps", category: "upper_body", role: "secondary", recoveryHours: 48 },
@@ -40,6 +41,7 @@ const catalogue: CatalogueExercise[] = [
     name: "Cable Row",
     equipment: "cable",
     movementPattern: "pull",
+    isCustom: false,
     muscles: [
       { code: "upper_back", name: "Upper Back", category: "upper_body", role: "primary", recoveryHours: 72 },
       { code: "biceps", name: "Biceps", category: "upper_body", role: "secondary", recoveryHours: 48 },
@@ -50,6 +52,7 @@ const catalogue: CatalogueExercise[] = [
     name: "Bodyweight Squat",
     equipment: "bodyweight",
     movementPattern: null,
+    isCustom: false,
     muscles: [{ code: "quads", name: "Quads", category: "lower_body", role: "primary", recoveryHours: 72 }],
   },
 ];

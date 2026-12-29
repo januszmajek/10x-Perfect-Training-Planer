@@ -21,6 +21,7 @@ const exercise = (
   name: `Exercise ${number}`,
   equipment: "barbell",
   movementPattern: pattern,
+  isCustom: false,
   muscles: [{ code: `muscle-${number}`, name: `Muscle ${number}`, category, role: "primary", recoveryHours: 48 }],
 });
 
