@@ -5,8 +5,8 @@
 - **Plan**: context/changes/custom-exercise-create-and-use/plan.md
 - **Scope**: Phases 1–4 of 4
 - **Date**: 2026-12-30
-- **Verdict**: NEEDS ATTENTION
-- **Findings**: round 1: 0 critical, 2 warnings, 3 observations (all fixed); round 2: 1 warning, 1 observation (open)
+- **Verdict**: APPROVED
+- **Findings**: round 1: 0 critical, 2 warnings, 3 observations (all fixed); round 2: 1 warning, 1 observation (all fixed); round 3: none
 
 ## Verdicts
 
@@ -14,7 +14,7 @@
 | ------------------- | ------- |
 | Plan Adherence      | PASS    |
 | Scope Discipline    | PASS    |
-| Safety & Quality    | WARNING |
+| Safety & Quality    | PASS    |
 | Architecture        | PASS    |
 | Pattern Consistency | PASS    |
 | Success Criteria    | PASS    |
@@ -94,7 +94,7 @@ All automated checks pass. The manual items 1.6, 2.5, 3.4, and 4.6–4.8 are sti
 
 ## Round 2 (2026-12-30, commit e6798f3)
 
-The verdict stays NEEDS ATTENTION because of F6. F1, F2, F3, and F5 are correct. F4 works for its original case. All
+The verdict stayed NEEDS ATTENTION in this round because of F6. F1, F2, F3, and F5 are correct. F4 works for its original case. All
 automated checks pass again (Node 249, UI 129, browser 51, pgTAP 339).
 
 F1 held in rolled-back tests as `supabase_auth_admin` and `postgres`, in the current order, with a high object ID, and
@@ -124,3 +124,14 @@ keeps the account. `authenticated` cannot run the trigger function.
 - **Fix**: Store the unanswered attempts as a map from exercise ID to name. Delete the ID on a 409, and then show the
   message only if another ID with that name is left. Add a UI test.
 - **Decision**: FIXED (the proposed correction, and a UI test)
+
+## Round 3 (2026-12-30, commit d5a1ef4)
+
+No complaints. F6 and F7 are correct, and all automated checks pass (Node 249, UI 131, browser 51, pgTAP 339).
+
+One Chromium flow at 360x720 covered F2, F3, F4, and F6 together with the real API. The server stored an exercise but did
+not answer. The dialog unlocked after 15 seconds and kept its values. A changed muscle gave the "possibly saved" message.
+After another exercise was created, the earlier values found the stored exercise. The same values again gave "already
+exists". The workout was saved, without page errors. The new UI test covers F7.
+
+The manual items in the plan are still open. A real AI provider call and the hosted database were not tested.
