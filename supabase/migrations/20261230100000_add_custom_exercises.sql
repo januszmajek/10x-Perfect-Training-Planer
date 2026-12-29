@@ -38,6 +38,31 @@ alter table public.exercise_muscle_groups
     on update restrict
     on delete cascade;
 
+-- The cascades from auth.users run in the order of the internal trigger names, which depends on object IDs. When the
+-- exercises go first, the references that restrict their delete would stop the account deletion. This trigger removes
+-- those references first, but only when the owner is already deleted.
+create function private.clear_deleted_owner_exercise_references()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.owner_id is not null and not exists (select 1 from auth.users where users.id = old.owner_id) then
+    delete from public.workouts where workouts.user_id = old.owner_id;
+    delete from public.ai_workout_proposals where ai_workout_proposals.user_id = old.owner_id;
+    delete from public.ai_exercise_preferences where ai_exercise_preferences.user_id = old.owner_id;
+  end if;
+  return old;
+end;
+$$;
+
+revoke all on function private.clear_deleted_owner_exercise_references() from public, anon, authenticated, service_role;
+
+create trigger clear_deleted_owner_exercise_references
+  before delete on public.exercises
+  for each row execute function private.clear_deleted_owner_exercise_references();
+
 alter policy "Authenticated users can read exercises"
   on public.exercises
   using (owner_id is null or owner_id = (select auth.uid()));

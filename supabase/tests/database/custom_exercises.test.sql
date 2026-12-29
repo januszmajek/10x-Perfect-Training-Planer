@@ -277,5 +277,28 @@ select is(
   'account deletion keeps the exercises of other users'
 );
 
+-- A database restore or a high object ID can make Postgres delete the exercises before the workouts. A new foreign key
+-- has a later trigger name, so this gives that order.
+alter table public.workouts
+  drop constraint workouts_user_id_fkey,
+  add constraint workouts_user_id_fkey foreign key (user_id)
+    references auth.users (id) on update restrict on delete cascade;
+insert into public.ai_exercise_preferences (user_id, exercise_id, preference)
+values ('00000000-0000-0000-0000-000000000b01', '00000000-0000-0000-0000-000000000b21', 'liked');
+select throws_ok(
+  $$delete from public.exercises where id = '00000000-0000-0000-0000-000000000b21'$$,
+  '23503', null, 'an exercise in a workout cannot be deleted while its owner exists'
+);
+select lives_ok(
+  $$delete from auth.users where id = '00000000-0000-0000-0000-000000000b01'$$,
+  'account deletion does not depend on the order of the cascades'
+);
+select is(
+  (select count(*) from public.exercises where owner_id is not null and id = '00000000-0000-0000-0000-000000000b21')
+    + (select count(*) from public.workouts where user_id = '00000000-0000-0000-0000-000000000b01'),
+  0::bigint,
+  'account deletion in the other order removes the exercises and the workouts'
+);
+
 select * from finish();
 rollback;

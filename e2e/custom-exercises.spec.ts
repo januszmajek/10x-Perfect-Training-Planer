@@ -129,6 +129,8 @@ test.describe("on a phone", () => {
     await expect(dialog(page).getByRole("alert")).toContainText("An exercise with this name already exists.");
     await expect(nameField).toHaveValue("barbell  bench press");
     await expect(chest).toBeChecked();
+    // The disabled fields lose the focus while the save runs.
+    await expect(chest).toBeFocused();
 
     const lastMuscle = dialog(page).getByRole("group", { name: "Secondary muscles (optional)" }).getByRole("checkbox");
     await lastMuscle.last().scrollIntoViewIfNeeded();

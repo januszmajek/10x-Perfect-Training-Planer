@@ -11,7 +11,7 @@ import { recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
 
 let requests: CustomExerciseRequest[];
-let answers: ((request: CustomExerciseRequest) => Response)[];
+let answers: ((request: CustomExerciseRequest) => Response | Promise<Response>)[];
 
 const created = (request: CustomExerciseRequest) =>
   Response.json(
@@ -50,8 +50,11 @@ beforeEach(() => {
       const request = JSON.parse(init.body as string) as CustomExerciseRequest;
       requests.push(request);
       const answer = answers.shift() ?? created;
-      return new Promise<Response>((resolve) => {
-        resolve(answer(request));
+      return new Promise<Response>((resolve, reject) => {
+        init.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Timed out", "TimeoutError"));
+        });
+        void Promise.resolve(answer(request)).then(resolve, reject);
       });
     }),
   );
@@ -211,6 +214,53 @@ test("sends the same ID on a retry and a new ID after a value changes", async ()
   expect(new Set(ids.slice(0, 3)).size).toBe(1);
   expect(ids[3]).not.toBe(ids[0]);
   expect(ids[4]).toBe(ids[3]);
+  expect(draftNames()).toEqual(["1. Hack Squat"]);
+});
+
+test("unlocks the dialog and keeps the values when the server never answers", async () => {
+  const timeout = new AbortController();
+  const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+  const user = renderBuilder();
+  await user.click(openButton());
+  answers.push(() => Promise.race<Response>([]));
+  await fillAndSave(user, "Hack Squat");
+  const cancel = () => within(dialog()).getByRole<HTMLButtonElement>("button", { name: "Cancel" });
+  expect(cancel().disabled).toBe(true);
+
+  await act(async () => {
+    timeout.abort();
+    await new Promise((done) => setTimeout(done, 0));
+  });
+  timeoutSpy.mockRestore();
+  expect(cancel().disabled).toBe(false);
+  expect(within(dialog()).getByRole("alert").textContent).toContain("try again");
+
+  await save(user);
+  expect(requests[1].exerciseId).toBe(requests[0].exerciseId);
+  expect(draftNames()).toEqual(["1. Hack Squat"]);
+});
+
+test("says that an earlier attempt was possibly saved when its answer was lost", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  answers.push(lost, rejected("name_taken", 409));
+  await fillAndSave(user, "Hack Squat");
+  await user.click(primary().getByRole("checkbox", { name: "Quads" }));
+  await save(user);
+
+  expect(within(dialog()).getByRole("alert").textContent).toContain("was possibly saved");
+});
+
+test("sends a new ID for the same values after a successful create", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  await fillAndSave(user, "Hack Squat");
+  await user.click(openButton());
+  answers.push(rejected("name_taken", 409));
+  await fillAndSave(user, "Hack Squat");
+
+  expect(requests[1].exerciseId).not.toBe(requests[0].exerciseId);
+  expect(within(dialog()).getByRole("alert").textContent).toContain("already exists");
   expect(draftNames()).toEqual(["1. Hack Squat"]);
 });
 

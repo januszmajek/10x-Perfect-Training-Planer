@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
 import {
   CUSTOM_EXERCISE_API_PATH,
   CUSTOM_EXERCISE_REQUEST_VERSION,
@@ -17,6 +17,8 @@ interface Props {
   muscles: [string, string][];
   /** Returns the same exercise ID for the same values, also after the dialog closed and opened again. */
   getAttemptId: (values: string) => string;
+  /** Names whose save had no clear answer, in lower case. The database can already have them. */
+  unansweredNamesRef: RefObject<Set<string>>;
   onCreated: (exercise: CatalogueExercise) => void;
   onClose: () => void;
 }
@@ -27,6 +29,12 @@ interface Failure {
 }
 
 const RETRY_MESSAGE = "The exercise could not be saved. Your values are still here; try again.";
+
+const MAYBE_SAVED_MESSAGE =
+  "Your earlier attempt with this name was possibly saved. Enter the earlier values again, or choose a different name.";
+
+/** Without a limit, a request that never ends would lock the dialog and the unsaved workout behind it. */
+const CREATE_TIMEOUT_MS = 15_000;
 
 const ERROR_MESSAGES: Record<CustomExerciseErrorCode, string> = {
   validation_failed: "The exercise could not be validated. Check the name and the muscle groups, then try again.",
@@ -108,7 +116,14 @@ function toggle(codes: string[], code: string): string[] {
   return codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code];
 }
 
-export default function CustomExerciseDialog({ initialName, muscles, getAttemptId, onCreated, onClose }: Props) {
+export default function CustomExerciseDialog({
+  initialName,
+  muscles,
+  getAttemptId,
+  unansweredNamesRef,
+  onCreated,
+  onClose,
+}: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const submitFocusRef = useRef<HTMLElement | null>(null);
@@ -166,6 +181,7 @@ export default function CustomExerciseDialog({ initialName, muscles, getAttemptI
     const request: CustomExerciseRequest = { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId, ...values };
 
     submitFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const nameKey = normalizedName.toLowerCase();
     setSavingState(true);
     setFailure(null);
     try {
@@ -174,6 +190,7 @@ export default function CustomExerciseDialog({ initialName, muscles, getAttemptI
         credentials: "same-origin",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify(request),
+        signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
       });
       const body: unknown = await response.json();
       const exercise = response.ok ? parseCustomExerciseResponse(body, exerciseId) : null;
@@ -182,8 +199,15 @@ export default function CustomExerciseDialog({ initialName, muscles, getAttemptI
         onCreated(exercise);
         return;
       }
-      setFailure(readFailure(body));
+      const next = readFailure(body);
+      if (response.ok || response.status >= 500) unansweredNamesRef.current.add(nameKey);
+      setFailure(
+        response.status === 409 && unansweredNamesRef.current.has(nameKey)
+          ? { ...next, message: MAYBE_SAVED_MESSAGE }
+          : next,
+      );
     } catch {
+      unansweredNamesRef.current.add(nameKey);
       setFailure({ message: RETRY_MESSAGE, requestId: null });
     }
     setSavingState(false);

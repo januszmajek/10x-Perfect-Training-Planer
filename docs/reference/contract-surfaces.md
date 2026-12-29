@@ -97,7 +97,8 @@ the catalogue. It is always null for a custom exercise.
   The `SECURITY DEFINER` preference, proposal-recording, and proposal-event functions check it themselves and raise
   `AR003`.
 - Account deletion removes the owner's custom exercises and their tags. `workout_exercises.exercise_id` stays
-  restrictive.
+  restrictive. The `clear_deleted_owner_exercise_references` trigger on `public.exercises` first removes the workouts,
+  proposals, and preferences of the deleted owner, because Postgres does not guarantee the order of the cascades.
 - `public.create_custom_exercise(p_exercise_id uuid, p_name text, p_equipment public.equipment_type,
 p_primary_muscles text[], p_secondary_muscles text[])` returns the exercise UUID. It is a `SECURITY INVOKER` wrapper
   of a private `SECURITY DEFINER` function with an empty `search_path`, and only `authenticated` may execute it. It
