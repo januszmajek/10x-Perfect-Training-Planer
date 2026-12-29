@@ -109,6 +109,39 @@ export function parseCustomExerciseRequest(input: unknown): CustomExerciseReques
   };
 }
 
+function isMuscleTag(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const tag = value as Record<string, unknown>;
+  return (
+    typeof tag.code === "string" &&
+    typeof tag.name === "string" &&
+    (tag.category === "upper_body" || tag.category === "lower_body" || tag.category === "core") &&
+    (tag.role === "primary" || tag.role === "secondary") &&
+    Number.isSafeInteger(tag.recoveryHours)
+  );
+}
+
+/** Reads the success answer of the create route. Returns null unless it describes the requested exercise. */
+export function parseCustomExerciseResponse(input: unknown, exerciseId: string): CatalogueExercise | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { exercise } = input as { exercise?: unknown };
+  if (typeof exercise !== "object" || exercise === null) return null;
+
+  const record = exercise as Record<string, unknown>;
+  if (
+    record.id !== exerciseId ||
+    typeof record.name !== "string" ||
+    !HISTORY_EQUIPMENT_OPTIONS.some((option) => option === record.equipment) ||
+    record.isCustom !== true ||
+    !Array.isArray(record.muscles) ||
+    !record.muscles.every(isMuscleTag)
+  ) {
+    return null;
+  }
+
+  return exercise as CatalogueExercise;
+}
+
 const RPC_ERROR_CODES: Partial<Record<string, CustomExerciseErrorCode>> = {
   CE001: "name_taken",
   CE003: "validation_failed",

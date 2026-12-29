@@ -1,5 +1,5 @@
 import { useMemo, type RefObject } from "react";
-import { Dumbbell, SlidersHorizontal } from "lucide-react";
+import { Dumbbell, Plus, SlidersHorizontal } from "lucide-react";
 import WorkoutCatalogueExerciseCard from "@/components/workouts/WorkoutCatalogueExerciseCard";
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
 import {
@@ -28,6 +28,11 @@ interface Props {
   onOpenFilters: () => void;
   onOrderChange: (order: RecoveryOrder) => void;
   onSelectExercise: (exerciseId: string) => void;
+  createTriggerRef?: RefObject<HTMLButtonElement | null>;
+  createNotice?: string | null;
+  onCreateExercise: (initialName: string, opener: HTMLElement) => void;
+  /** The search text, which becomes the first name of an exercise that the search did not find. */
+  search?: string;
 }
 
 const BUTTON_LABELS: Record<RecoveryOrder, string> = {
@@ -52,6 +57,10 @@ export default function WorkoutCataloguePanel({
   onOpenFilters,
   onOrderChange,
   onSelectExercise,
+  createTriggerRef,
+  createNotice = null,
+  onCreateExercise,
+  search = "",
 }: Props) {
   const selectedIds = useMemo(() => new Set(draft.map(({ exerciseId }) => exerciseId)), [draft]);
   const recoveryAvailable = catalogue.length > 0 && catalogue.every(isRecoveryAware);
@@ -89,10 +98,29 @@ export default function WorkoutCataloguePanel({
             Sort: {BUTTON_LABELS[order]}
           </button>
         )}
+        <button
+          ref={createTriggerRef}
+          type="button"
+          disabled={pending}
+          onClick={(event) => {
+            onCreateExercise("", event.currentTarget);
+          }}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Plus aria-hidden="true" className="size-4" /> Create exercise
+        </button>
       </div>
       <p className="mt-3 text-sm text-blue-100/60" role="status">
         {filteredCatalogue.length} of {catalogue.length} exercises shown
       </p>
+      {createNotice && (
+        <p
+          role="alert"
+          className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm wrap-break-word text-amber-50"
+        >
+          {createNotice}
+        </p>
+      )}
       <div className="mt-4 space-y-5" aria-label="Filtered exercise catalogue">
         {groups.map(({ state, exercises }) => (
           <div key={state ?? "all"}>
@@ -142,6 +170,16 @@ export default function WorkoutCataloguePanel({
         <div className="mt-4 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
           <Dumbbell aria-hidden="true" className="mx-auto size-8 text-white/30" />
           <p className="mt-3 font-semibold text-white">No exercises match these filters</p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={(event) => {
+              onCreateExercise(search.trim(), event.currentTarget);
+            }}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Plus aria-hidden="true" className="size-4" /> Create exercise
+          </button>
         </div>
       )}
     </section>

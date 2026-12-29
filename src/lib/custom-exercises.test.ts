@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCustomExercise, normalizeCustomExerciseName, parseCustomExerciseRequest } from "./custom-exercises.ts";
+import {
+  createCustomExercise,
+  normalizeCustomExerciseName,
+  parseCustomExerciseRequest,
+  parseCustomExerciseResponse,
+} from "./custom-exercises.ts";
 import { failureResponse } from "./workout-api.ts";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
@@ -248,4 +253,29 @@ void test("rejects an RPC result with another ID", async () => {
 
   assert.ok(!result.ok);
   assert.equal(result.internal.technicalCode, "INVALID_RPC_RESULT");
+});
+
+void test("reads only a success answer that describes the requested custom exercise", () => {
+  const exercise = {
+    id: EXERCISE_ID,
+    name: NAME,
+    equipment: "barbell",
+    movementPattern: null,
+    isCustom: true,
+    muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
+  };
+
+  assert.deepEqual(parseCustomExerciseResponse({ exercise }, EXERCISE_ID), exercise);
+  for (const answer of [
+    null,
+    "created",
+    {},
+    { exercise: null },
+    { exercise: { ...exercise, id: USER_ID } },
+    { exercise: { ...exercise, equipment: "sled" } },
+    { exercise: { ...exercise, isCustom: false } },
+    { exercise: { ...exercise, muscles: [{ code: "chest" }] } },
+  ]) {
+    assert.equal(parseCustomExerciseResponse(answer, EXERCISE_ID), null, JSON.stringify(answer));
+  }
 });
