@@ -251,6 +251,33 @@ test("says that an earlier attempt was possibly saved when its answer was lost",
   expect(within(dialog()).getByRole("alert").textContent).toContain("was possibly saved");
 });
 
+test("keeps the ID of an unanswered attempt when another exercise is created", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  answers.push(lost);
+  await fillAndSave(user, "Hack Squat");
+  await user.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+  await user.click(openButton());
+  await fillAndSave(user, "Pendulum Squat");
+  await user.click(openButton());
+  await fillAndSave(user, "Hack Squat");
+
+  expect(requests[1].exerciseId).not.toBe(requests[0].exerciseId);
+  expect(requests[2].exerciseId).toBe(requests[0].exerciseId);
+  expect(draftNames()).toEqual(["1. Pendulum Squat", "2. Hack Squat"]);
+});
+
+test("does not say that an attempt was possibly saved when its own retry finds the name taken", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  answers.push(lost, rejected("name_taken", 409));
+  await fillAndSave(user, "Barbell Bench Press");
+  await save(user);
+
+  expect(requests[1].exerciseId).toBe(requests[0].exerciseId);
+  expect(within(dialog()).getByRole("alert").textContent).toContain("already exists");
+});
+
 test("sends a new ID for the same values after a successful create", async () => {
   const user = renderBuilder();
   await user.click(openButton());

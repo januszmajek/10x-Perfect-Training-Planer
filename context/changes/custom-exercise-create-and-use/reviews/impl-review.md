@@ -6,7 +6,7 @@
 - **Scope**: Phases 1–4 of 4
 - **Date**: 2026-12-30
 - **Verdict**: NEEDS ATTENTION
-- **Findings**: 0 critical, 2 warnings (must change before merge), 3 observations (optional)
+- **Findings**: round 1: 0 critical, 2 warnings, 3 observations (all fixed); round 2: 1 warning, 1 observation (open)
 
 ## Verdicts
 
@@ -91,3 +91,36 @@ All automated checks pass. The manual items 1.6, 2.5, 3.4, and 4.6–4.8 are sti
   disabled element. The focus itself works in Chromium.
 - **Fix**: Add `await expect(chest).toBeFocused()` after the alert check.
 - **Decision**: FIXED (focus check in the browser test)
+
+## Round 2 (2026-12-30, commit e6798f3)
+
+The verdict stays NEEDS ATTENTION because of F6. F1, F2, F3, and F5 are correct. F4 works for its original case. All
+automated checks pass again (Node 249, UI 129, browser 51, pgTAP 339).
+
+F1 held in rolled-back tests as `supabase_auth_admin` and `postgres`, in the current order, with a high object ID, and
+with the restored order. A normal delete of a used exercise still fails, and a normal delete of an unused exercise
+keeps the account. `authenticated` cannot run the trigger function.
+
+### F6 — A create of another exercise loses the ID of an unanswered attempt
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Safety & Quality
+- **Location**: src/components/workouts/WorkoutDraftEditor.tsx:166
+- **Detail**: `clear()` (proposed in round 1, F3) removes all attempt IDs. The answer for "Lost One" was lost, then
+  "Other" was created. "Lost One" with its earlier values then got a new ID and a 409. The message says to enter the
+  earlier values again, but that can no longer work. Only a reload shows the exercise, and it deletes the draft.
+- **Fix**: Remove only the entries whose ID is `exercise.id`. Add a UI test.
+- **Decision**: FIXED (the proposed correction, and a UI test)
+
+### F7 — A retry with the name of a preset says that it was possibly saved
+
+- **Severity**: 💡 OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Safety & Quality
+- **Location**: src/components/workouts/CustomExerciseDialog.tsx:205
+- **Detail**: The first save of "Barbell Bench Press" got no answer, and the retry with the same values got a 409. A
+  409 for the same ID proves that the attempt was not saved, but the message says that it possibly was.
+- **Fix**: Store the unanswered attempts as a map from exercise ID to name. Delete the ID on a 409, and then show the
+  message only if another ID with that name is left. Add a UI test.
+- **Decision**: FIXED (the proposed correction, and a UI test)

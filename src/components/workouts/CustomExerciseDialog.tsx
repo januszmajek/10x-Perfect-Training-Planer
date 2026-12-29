@@ -17,8 +17,8 @@ interface Props {
   muscles: [string, string][];
   /** Returns the same exercise ID for the same values, also after the dialog closed and opened again. */
   getAttemptId: (values: string) => string;
-  /** Names whose save had no clear answer, in lower case. The database can already have them. */
-  unansweredNamesRef: RefObject<Set<string>>;
+  /** Exercise IDs whose save had no clear answer, with their lower-case names. The database can already have them. */
+  unansweredAttemptsRef: RefObject<Map<string, string>>;
   onCreated: (exercise: CatalogueExercise) => void;
   onClose: () => void;
 }
@@ -120,7 +120,7 @@ export default function CustomExerciseDialog({
   initialName,
   muscles,
   getAttemptId,
-  unansweredNamesRef,
+  unansweredAttemptsRef,
   onCreated,
   onClose,
 }: Props) {
@@ -200,14 +200,16 @@ export default function CustomExerciseDialog({
         return;
       }
       const next = readFailure(body);
-      if (response.ok || response.status >= 500) unansweredNamesRef.current.add(nameKey);
+      if (response.ok || response.status >= 500) unansweredAttemptsRef.current.set(exerciseId, nameKey);
+      // A stored exercise answers its own ID with success, so this attempt was not saved.
+      if (response.status === 409) unansweredAttemptsRef.current.delete(exerciseId);
       setFailure(
-        response.status === 409 && unansweredNamesRef.current.has(nameKey)
+        response.status === 409 && [...unansweredAttemptsRef.current.values()].includes(nameKey)
           ? { ...next, message: MAYBE_SAVED_MESSAGE }
           : next,
       );
     } catch {
-      unansweredNamesRef.current.add(nameKey);
+      unansweredAttemptsRef.current.set(exerciseId, nameKey);
       setFailure({ message: RETRY_MESSAGE, requestId: null });
     }
     setSavingState(false);

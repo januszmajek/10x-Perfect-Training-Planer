@@ -68,7 +68,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   const createOpenerRef = useRef<HTMLElement | null>(null);
   // Outlives the dialog, so a retry after the user closed and opened it again sends the same ID.
   const createAttemptIdsRef = useRef(new Map<string, string>());
-  const unansweredCreateNamesRef = useRef(new Set<string>());
+  const unansweredCreatesRef = useRef(new Map<string, string>());
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exercisesById = useMemo(() => new Map(catalogue.map((exercise) => [exercise.id, exercise])), [catalogue]);
   const filteredCatalogue = useMemo(
@@ -163,8 +163,11 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
 
   function addCreatedExercise(exercise: CatalogueExercise) {
     // The next create with the same values is a new exercise, so the server must report the name as taken.
-    createAttemptIdsRef.current.clear();
-    unansweredCreateNamesRef.current.delete(exercise.name.toLowerCase());
+    // The other attempts keep their IDs, because the server can have saved one whose answer was lost.
+    for (const [values, id] of createAttemptIdsRef.current) {
+      if (id === exercise.id) createAttemptIdsRef.current.delete(values);
+    }
+    unansweredCreatesRef.current.delete(exercise.id);
     onExerciseCreated(exercise);
     if (replacingIndex === null && draft.length >= MAX_WORKOUT_EXERCISES) setListOnlyName(exercise.name);
     else selectExercise(exercise.id);
@@ -288,7 +291,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           initialName={createRequest.initialName}
           muscles={muscleOptions}
           getAttemptId={getAttemptId}
-          unansweredNamesRef={unansweredCreateNamesRef}
+          unansweredAttemptsRef={unansweredCreatesRef}
           onCreated={addCreatedExercise}
           onClose={() => {
             setCreateRequest(null);
