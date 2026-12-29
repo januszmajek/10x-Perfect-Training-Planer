@@ -45,11 +45,11 @@ proves that a custom exercise works through the full planning loop and stays pri
 
 ## At a glance
 
-| ID   | Change ID                          | Outcome (user can ...)                                                                | Prerequisites | PRD refs                                        | Status   |
-| ---- | ---------------------------------- | ------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- | -------- |
-| S-09 | custom-exercise-create-and-use     | create a private custom exercise and use it in manual workouts, recovery, and history | —             | US-05, FR-019, FR-020, Privacy, Data durability | planning |
-| S-10 | custom-exercise-edit-and-delete    | edit and delete a custom exercise without losing workouts that contain it             | S-09          | US-06, FR-021, Privacy, Data durability         | proposed |
-| S-11 | ai-proposals-with-custom-exercises | get AI proposals that can include their custom exercises                              | S-09, S-10    | US-07, FR-022, Privacy                          | proposed |
+| ID   | Change ID                          | Outcome (user can ...)                                                                | Prerequisites | PRD refs                                        | Status      |
+| ---- | ---------------------------------- | ------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- | ----------- |
+| S-09 | custom-exercise-create-and-use     | create a private custom exercise and use it in manual workouts, recovery, and history | —             | US-05, FR-019, FR-020, Privacy, Data durability | in-progress |
+| S-10 | custom-exercise-edit-and-delete    | edit and delete a custom exercise without losing workouts that contain it             | S-09          | US-06, FR-021, Privacy, Data durability         | proposed    |
+| S-11 | ai-proposals-with-custom-exercises | get AI proposals that can include their custom exercises                              | S-09, S-10    | US-07, FR-022, Privacy                          | proposed    |
 
 ## Baseline
 
@@ -83,7 +83,7 @@ None. Every layer is present, and S-09 introduces exercise ownership together wi
 - **Risk:** Exercises are readable by every signed-in user today. This slice must make custom exercises private on each
   read and each save path. AI proposals share the same catalogue, so this slice must also keep custom exercises out of
   new AI selections until S-11.
-- **Status:** planning
+- **Status:** in-progress
 
 ### S-10: Edit and delete a custom exercise
 

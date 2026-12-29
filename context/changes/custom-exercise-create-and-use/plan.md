@@ -422,11 +422,11 @@ page contains the full catalogue. This is accepted, because the user chose no li
 
 #### Automated
 
-- [ ] 1.1 Migration applies to the current local data
-- [ ] 1.2 Schema lint passes
-- [ ] 1.3 Database tests pass
-- [ ] 1.4 The three concurrency scripts pass
-- [ ] 1.5 Generated types match the schema
+- [x] 1.1 Migration applies to the current local data
+- [x] 1.2 Schema lint passes
+- [x] 1.3 Database tests pass
+- [x] 1.4 The three concurrency scripts pass
+- [x] 1.5 Generated types match the schema
 
 #### Manual
 

@@ -292,21 +292,24 @@ export type Database = {
           id: string;
           movement_pattern: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name: string;
-          slug: string;
+          owner_id: string | null;
+          slug: string | null;
         };
         Insert: {
           equipment: Database["public"]["Enums"]["equipment_type"];
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name: string;
-          slug: string;
+          owner_id?: string | null;
+          slug?: string | null;
         };
         Update: {
           equipment?: Database["public"]["Enums"]["equipment_type"];
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name?: string;
-          slug?: string;
+          owner_id?: string | null;
+          slug?: string | null;
         };
         Relationships: [];
       };
@@ -432,6 +435,16 @@ export type Database = {
           p_nonce_digest: string;
         };
         Returns: undefined;
+      };
+      create_custom_exercise: {
+        Args: {
+          p_equipment: Database["public"]["Enums"]["equipment_type"];
+          p_exercise_id: string;
+          p_name: string;
+          p_primary_muscles: string[];
+          p_secondary_muscles: string[];
+        };
+        Returns: string;
       };
       delete_planned_workout: {
         Args: { p_expected_revision: number; p_expected_workout_id: string };
