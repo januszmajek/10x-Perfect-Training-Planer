@@ -2,15 +2,24 @@ import { defineMiddleware } from "astro:middleware";
 import { hasPageRead, startPageRead, type StartedPageRead } from "@/lib/page-reads";
 import { createClient } from "@/lib/supabase";
 
-const PROTECTED_ROUTES = ["/dashboard", "/history", "/account", "/api/account", "/workouts", "/api/workouts"];
+const PROTECTED_ROUTES = [
+  "/dashboard",
+  "/history",
+  "/account",
+  "/api/account",
+  "/workouts",
+  "/api/workouts",
+  "/api/exercises",
+];
 const AUTH_ENTRY_ROUTES = new Set(["/auth/signin", "/auth/signup"]);
 
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
-function isWorkoutApiPath(pathname: string): boolean {
-  return pathname === "/api/workouts" || pathname.startsWith("/api/workouts/");
+/** These routes answer a request without a session with a JSON error and not with a redirect. */
+function isJsonApiPath(pathname: string): boolean {
+  return ["/api/workouts", "/api/exercises"].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
 /** Only these routes read `locals.user` and `locals.supabase`. The `/api/auth` routes create their own client. */
@@ -69,7 +78,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   if (isProtectedPath(context.url.pathname)) {
-    if (!context.locals.user && !isWorkoutApiPath(context.url.pathname)) {
+    if (!context.locals.user && !isJsonApiPath(context.url.pathname)) {
       return context.redirect("/auth/signin");
     }
   }

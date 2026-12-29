@@ -1,5 +1,6 @@
 import type { APIContext } from "astro";
-import type { WorkoutErrorCode, WorkoutFailureLayer } from "@/lib/planned-workouts";
+import type { CustomExerciseErrorCode } from "@/lib/custom-exercises";
+import type { WorkoutFailureLayer } from "@/lib/planned-workouts";
 
 export const MAX_WORKOUT_REQUEST_BYTES = 32 * 1024;
 
@@ -13,16 +14,18 @@ export type WorkoutApiOperation =
   | "delete_planned_workout"
   | "complete_planned_workout"
   | "set_ai_workout_preference"
-  | "record_ai_workout_feedback";
+  | "record_ai_workout_feedback"
+  | "create_custom_exercise";
 type RequestFailureLayer = "request" | "validation" | WorkoutFailureLayer;
 
-function statusFor(code: WorkoutErrorCode): number {
-  const statuses: Record<WorkoutErrorCode, number> = {
+function statusFor(code: CustomExerciseErrorCode): number {
+  const statuses: Record<CustomExerciseErrorCode, number> = {
     validation_failed: 400,
     unauthenticated: 401,
     origin_rejected: 403,
     confirmation_required: 409,
     stale_plan: 409,
+    name_taken: 409,
     persistence_failed: 500,
   };
   return statuses[code];
@@ -32,7 +35,7 @@ function logFailure(
   requestId: string,
   operation: WorkoutApiOperation,
   layer: RequestFailureLayer,
-  code: WorkoutErrorCode,
+  code: CustomExerciseErrorCode,
   technicalCode: string,
 ): void {
   // Diagnostics deliberately exclude payloads, identifiers, raw errors, cookies, and user data.
@@ -43,7 +46,7 @@ function logFailure(
 export function failureResponse(
   requestId: string,
   operation: WorkoutApiOperation,
-  code: WorkoutErrorCode,
+  code: CustomExerciseErrorCode,
   layer: RequestFailureLayer,
   technicalCode: string,
 ): Response {
