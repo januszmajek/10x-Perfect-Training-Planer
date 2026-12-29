@@ -449,9 +449,9 @@ page contains the full catalogue. This is accepted, because the user chose no li
 
 #### Automated
 
-- [x] 3.1 Node tests pass with the new parser and service cases
-- [x] 3.2 Lint passes
-- [x] 3.3 Build passes
+- [x] 3.1 Node tests pass with the new parser and service cases — 8ad8a5c
+- [x] 3.2 Lint passes — 8ad8a5c
+- [x] 3.3 Build passes — 8ad8a5c
 
 #### Manual
 
