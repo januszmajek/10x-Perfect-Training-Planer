@@ -461,11 +461,11 @@ page contains the full catalogue. This is accepted, because the user chose no li
 
 #### Automated
 
-- [x] 4.1 UI tests pass with the new form and selection cases
-- [x] 4.2 Node tests pass
-- [x] 4.3 Browser tests pass
-- [x] 4.4 Lint passes
-- [x] 4.5 Build passes
+- [x] 4.1 UI tests pass with the new form and selection cases — e8b6fd1
+- [x] 4.2 Node tests pass — e8b6fd1
+- [x] 4.3 Browser tests pass — e8b6fd1
+- [x] 4.4 Lint passes — e8b6fd1
+- [x] 4.5 Build passes — e8b6fd1
 
 #### Manual
 
