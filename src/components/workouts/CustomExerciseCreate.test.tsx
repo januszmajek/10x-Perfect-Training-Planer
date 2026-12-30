@@ -171,6 +171,7 @@ test("asks for the movement only for an upper-body exercise", async () => {
   expect(["Push", "Pull", "Neither"].map((name) => movement(name).checked)).toEqual([false, false, false]);
   await save(user);
   expect(within(dialog()).getByRole("alert").textContent).toContain("Choose the movement");
+  expect(document.activeElement).toBe(movement("Push"));
   expect(requests).toEqual([]);
 
   // The choice stays while the group is hidden, but the request does not send it.

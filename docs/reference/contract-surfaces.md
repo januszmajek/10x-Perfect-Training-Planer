@@ -33,6 +33,9 @@ of truth; generated TypeScript types expose that schema to application code.
 26. `supabase/migrations/20261225150000_index_ai_proposal_event_cascade.sql`
 27. `supabase/migrations/20261226100000_find_completed_workouts.sql`
 28. `supabase/migrations/20261230100000_add_custom_exercises.sql`
+29. `supabase/migrations/20261230120000_edit_and_delete_custom_exercises.sql`
+30. `supabase/migrations/20261230140000_add_neither_movement_pattern.sql`
+31. `supabase/migrations/20261230140100_store_custom_exercise_movement_pattern.sql`
 
 Production catalogue data belongs in the second migration. `supabase/seed.sql` is only for non-sensitive local
 fixtures and must not contain data required by production.
@@ -44,7 +47,7 @@ fixtures and must not contain data required by production.
 | `muscle_category`           | `upper_body`, `lower_body`, `core`                                                       |
 | `equipment_type`            | `barbell`, `dumbbell`, `cable`, `machine`, `bodyweight`, `kettlebell`, `resistance_band` |
 | `exercise_muscle_role`      | `primary`, `secondary`                                                                   |
-| `exercise_movement_pattern` | `push`, `pull`                                                                           |
+| `exercise_movement_pattern` | `push`, `pull`, `neither`                                                                |
 | `workout_status`            | `planned`, `completed`                                                                   |
 | `workout_origin`            | `ai`, `manual`                                                                           |
 | `ai_provider`               | `openrouter`                                                                             |
@@ -56,7 +59,7 @@ fixtures and must not contain data required by production.
 | Table                                 | Primary key                                | Load-bearing columns and relationships                                                              |
 | ------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | `muscle_groups`                       | `code`                                     | `name`, `category`, `recovery_hours`                                                                |
-| `exercises`                           | `id`                                       | nullable `owner_id`, nullable `slug`, `name`, `equipment`, nullable curated `movement_pattern`      |
+| `exercises`                           | `id`                                       | nullable `owner_id`, nullable `slug`, `name`, `equipment`, nullable `movement_pattern`              |
 | `exercise_muscle_groups`              | `exercise_id`, `muscle_group_code`, `role` | cascading reference to `exercises.id`, restrictive reference to `muscle_groups.code`                |
 | `workouts`                            | `id`                                       | `user_id` → `auth.users.id`, `status`, immutable `origin`, `revision`, `created_at`, `completed_at` |
 | `workout_exercises`                   | `id`                                       | `workout_id`, `exercise_id`, `position`, `sets`, `reps`                                             |
@@ -77,10 +80,15 @@ fixtures and must not contain data required by production.
 Recovery is 72 hours for `lats`, `upper_back`, `lower_back`, `quads`, `hamstrings`, `glutes`, `calves`, and
 `adductors`; every other group uses 48 hours.
 
-`exercises.movement_pattern` is curated only for qualifying upper-body compound movements: `push` and `pull` are
-database taxonomy, not names or model inference. Lower-body, core, isolation, and unclassified movements remain null.
-Authenticated users may read this field on the exercises that they can see, but cannot mutate it with the rest of
-the catalogue. It is always null for a custom exercise.
+`exercises.movement_pattern` of a preset is curated only for qualifying upper-body compound movements: `push` and
+`pull` are database taxonomy, not names or model inference. Lower-body, core, isolation, and unclassified presets
+remain null. Authenticated users may read this field on the exercises that they can see, but cannot write the
+catalogue tables directly.
+
+The owner of a custom exercise chooses `push`, `pull`, or `neither` when a primary muscle is in `upper_body`; all
+other custom exercises have null. A custom exercise that was stored before this choice can have null with an
+upper-body muscle until its next edit through the application. A check allows `neither` only for custom exercises.
+`neither` fills no push or pull coverage and gives no movement similarity points.
 
 ## Exercise ownership and custom exercises
 
@@ -100,24 +108,28 @@ the catalogue. It is always null for a custom exercise.
   restrictive. The `clear_deleted_owner_exercise_references` trigger on `public.exercises` first removes the workouts,
   proposals, and preferences of the deleted owner, because Postgres does not guarantee the order of the cascades.
 - `public.create_custom_exercise(p_exercise_id uuid, p_name text, p_equipment public.equipment_type,
-p_primary_muscles text[], p_secondary_muscles text[])` returns the exercise UUID. It is a `SECURITY INVOKER` wrapper
-  of a private `SECURITY DEFINER` function with an empty `search_path`, and only `authenticated` may execute it. It
+p_primary_muscles text[], p_secondary_muscles text[], p_movement_pattern public.exercise_movement_pattern default null)`
+  returns the exercise UUID. It is a `SECURITY INVOKER` wrapper of a private `SECURITY DEFINER` function with an empty `search_path`, and only `authenticated` may execute it. It
   writes the exercise and its tags in one transaction and derives the owner from `auth.uid()`.
 - It needs at least one primary muscle; every code must exist and occur once across both lists. Errors are `CE001`
-  (`name_taken`), `CE003` (`validation_failed`), and `CE004` (`unauthenticated`).
+  (`name_taken`), `CE003` (`validation_failed`), and `CE004` (`unauthenticated`). A movement pattern without an
+  `upper_body` primary muscle raises `CE003`. The database always accepts null.
 - A repeated call with the same ID, owner, and name returns the ID and changes nothing, also when the equipment or
   muscles differ. A client must use a new ID when any value changes. An ID that exists in any other form raises
   `CE003`.
-- `POST /api/exercises/custom` is the application write path. It accepts exactly `version` (1), `exerciseId`, `name`,
-  `equipment`, `primaryMuscles`, and `secondaryMuscles`, answers 201 with `{ exercise }`, and maps `name_taken` to 409.
+- `POST /api/exercises/custom` is the application write path. It accepts exactly `version` (2), `exerciseId`, `name`,
+  `equipment`, `primaryMuscles`, `secondaryMuscles`, and `movementPattern`, answers 201 with `{ exercise }`, and maps
+  `name_taken` to 409. `movementPattern` is `"push"`, `"pull"`, or `"neither"` when a primary muscle is in
+  `upper_body`, and null otherwise; any other combination is `validation_failed`.
 - `exercises.deleted_at` marks a deleted custom exercise; a preset never has a value. The row and its tags stay, so
   saved plans, history, and recovery keep its name and muscles. Read policies do not change, so the owner still reads
   deleted rows. Name uniqueness covers only rows that are not deleted, and a create request for the ID of a deleted
   exercise raises `CE003`.
 - `public.update_custom_exercise(p_exercise_id uuid, p_name text, p_equipment public.equipment_type,
-p_primary_muscles text[], p_secondary_muscles text[])` and `public.delete_custom_exercise(p_exercise_id uuid)` return
-  the exercise UUID. They follow the create function's wrapper pattern and lock. The update has the validation and name
-  rules of the create function and replaces the tags in the same transaction. The delete also removes the preference
+p_primary_muscles text[], p_secondary_muscles text[], p_movement_pattern public.exercise_movement_pattern default null)`
+  and `public.delete_custom_exercise(p_exercise_id uuid)` return the exercise UUID. They follow the create function's wrapper pattern and lock. The update has the validation and name
+  rules of the create function, stores exactly the movement pattern that it gets, and replaces the tags in the same
+  transaction. The delete also removes the preference
   for the exercise, and a repeated delete succeeds. `CE002` (`not_found`) covers an unknown ID, a preset, another
   user's exercise, and, for the update only, a deleted exercise.
 - Save rules: the manual save, the AI save functions, and the planned-workout update reject a deleted exercise with
@@ -129,9 +141,14 @@ p_primary_muscles text[], p_secondary_muscles text[])` and `public.delete_custom
   Both map `not_found` to 404.
 - A deleted exercise is never an AI candidate. It still counts as completed history for recovery and familiarity. A
   re-roll with a deleted exercise in its draft fails validation; one in the exclusions is accepted.
-- AI candidates are presets only, in cold start and in history-aware generation. Custom exercises still count as
-  completed history for recovery, and a partial re-roll can keep them. The name of a kept custom exercise goes to the
-  AI provider as data.
+- AI candidates include the caller's custom exercises, under the same recovery and size rules as presets. In
+  history-aware generation, every exercise marked "Don't recommend" is out. In cold start (first proposal, full
+  re-roll, and partial re-roll), presets always stay, and a custom exercise marked "Don't recommend" is out. A failed
+  read of the preferences fails the generation.
+- When the cold-start prompt context is over 64 KB, custom exercises are left out until it fits: liked ones stay the
+  longest, then the lowest IDs.
+- Custom exercise names are user text that goes to the AI provider. They stay inside the JSON context, and each system
+  prompt says that names are data and not instructions.
 
 ## Recovery-aware manual builder
 

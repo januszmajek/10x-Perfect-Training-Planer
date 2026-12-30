@@ -228,6 +228,40 @@ test("changes only the edited card when the server sends no recovery list", asyn
   expect(list().getAllByText("48 hours of recovery time remaining")).toHaveLength(2);
 });
 
+const movementRadios = () =>
+  within(within(editDialog()).getByRole("group", { name: "Movement" })).getAllByRole<HTMLInputElement>("radio");
+const checkedMovements = () => movementRadios().map((radio) => radio.checked);
+
+test("asks for a choice when an upper-body exercise has no stored movement", async () => {
+  const user = renderBuilder();
+  await user.click(button("Edit Hack Squat"));
+  const primary = within(within(editDialog()).getByRole("group", { name: "Primary muscles" }));
+  await user.click(primary.getByRole("checkbox", { name: "Chest" }));
+  expect(checkedMovements()).toEqual([false, false, false]);
+  await saveEdit(user);
+
+  expect(within(editDialog()).getByRole("alert").textContent).toContain("Choose the movement");
+  expect(document.activeElement).toBe(movementRadios()[0]);
+  expect(requests).toEqual([]);
+});
+
+test("shows the stored movement, and sends null after the last upper-body muscle is removed", async () => {
+  const user = renderBuilder();
+  await user.click(button("Edit Hack Squat"));
+  const primary = () => within(within(editDialog()).getByRole("group", { name: "Primary muscles" }));
+  await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  await user.click(within(editDialog()).getByRole("radio", { name: "Pull" }));
+  await saveEdit(user);
+
+  await user.click(button("Edit Hack Squat"));
+  expect(checkedMovements()).toEqual([false, true, false]);
+  await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  expect(within(editDialog()).queryByRole("group", { name: "Movement" })).toBeNull();
+  await saveEdit(user);
+
+  expect(requests.map(({ body }) => body.movementPattern)).toEqual(["pull", null]);
+});
+
 test("keeps the values and the focus after a failed edit, and a retry succeeds", async () => {
   const user = renderBuilder();
   await user.click(button("Edit Hack Squat"));

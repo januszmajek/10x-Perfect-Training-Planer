@@ -126,7 +126,7 @@ The end-to-end planning loop works:
 - FR-019: User can create a custom exercise with a name, equipment, and primary and optional secondary muscle groups. Only its owner can see it. Priority: must-have
 - FR-020: User can use their custom exercises in the manual builder and in planned workouts. Search, filters, recovery windows, and history treat them the same as preset exercises. Priority: must-have
 - FR-021: User can edit and delete their own custom exercises. A deleted exercise is no longer available for new selections, but workouts that already contain it stay complete. Preset exercises stay read-only. Priority: must-have
-- FR-022: The AI proposer can select the user's custom exercises under the same recovery, preference, and size rules as preset exercises. Until this requirement is delivered, AI proposals select only preset exercises. Priority: must-have
+- FR-022: The AI proposer can select the user's custom exercises under the same recovery, preference, and size rules as preset exercises. Priority: must-have
 
 ### Workout planning — AI proposer
 

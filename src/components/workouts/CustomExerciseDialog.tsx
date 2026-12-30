@@ -130,8 +130,10 @@ function MuscleGroupField({
 
 function MovementField({
   selected,
+  firstOptionRef,
   onSelect,
 }: {
+  firstOptionRef: RefObject<HTMLInputElement | null>;
   selected: CustomExerciseMovementPattern | null;
   onSelect: (value: CustomExerciseMovementPattern) => void;
 }) {
@@ -142,9 +144,10 @@ function MovementField({
         Push: bench press. Pull: row. Neither: biceps curl.
       </p>
       <div className="mt-1 grid grid-cols-3 gap-x-3">
-        {MOVEMENT_PATTERN_OPTIONS.map((option) => (
+        {MOVEMENT_PATTERN_OPTIONS.map((option, index) => (
           <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-blue-100/85">
             <input
+              ref={index === 0 ? firstOptionRef : undefined}
               type="radio"
               name="movementPattern"
               required
@@ -175,6 +178,7 @@ export default function CustomExerciseDialog(props: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const submitFocusRef = useRef<HTMLElement | null>(null);
+  const movementRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(props.exercise ? props.exercise.name : props.initialName);
   const [equipment, setEquipment] = useState<EquipmentType | "">(exercise?.equipment ?? "");
   const [primary, setPrimary] = useState(() => muscleCodes(exercise, "primary"));
@@ -275,6 +279,8 @@ export default function CustomExerciseDialog(props: Props) {
               : null;
     if (problem !== null || normalizedName === null || equipment === "") {
       setFailure({ message: problem ?? RETRY_MESSAGE, requestId: null });
+      // This group can be out of view, so the focus goes to it. The message is last in the list of checks.
+      if (normalizedName !== null && equipment !== "" && primary.length > 0) movementRef.current?.focus();
       return;
     }
 
@@ -360,7 +366,7 @@ export default function CustomExerciseDialog(props: Props) {
               setSecondary((current) => current.filter((item) => item !== code));
             }}
           />
-          {movementNeeded && <MovementField selected={movement} onSelect={setMovement} />}
+          {movementNeeded && <MovementField selected={movement} firstOptionRef={movementRef} onSelect={setMovement} />}
           <MuscleGroupField
             legend="Secondary muscles (optional)"
             muscles={muscles}
