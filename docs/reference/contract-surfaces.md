@@ -143,8 +143,8 @@ p_primary_muscles text[], p_secondary_muscles text[], p_movement_pattern public.
   re-roll with a deleted exercise in its draft fails validation; one in the exclusions is accepted.
 - AI candidates include the caller's custom exercises, under the same recovery and size rules as presets. In
   history-aware generation, every exercise marked "Don't recommend" is out. In cold start (first proposal, full
-  re-roll, and partial re-roll), presets always stay, and a custom exercise marked "Don't recommend" is out. A failed
-  read of the preferences fails the generation.
+  re-roll, and partial re-roll), presets always stay, and a custom exercise marked "Don't recommend" is out. In cold
+  start, a failed read of the preferences fails the generation only when the user has a custom exercise.
 - When the cold-start prompt context is over 64 KB, custom exercises are left out until it fits: liked ones stay the
   longest, then the lowest IDs.
 - Custom exercise names are user text that goes to the AI provider. They stay inside the JSON context, and each system

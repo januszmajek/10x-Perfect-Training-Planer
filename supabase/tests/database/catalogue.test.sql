@@ -166,7 +166,7 @@ select is(
   (
     select array_agg(slug || ':' || movement_pattern order by slug)
     from public.exercises
-    where movement_pattern is not null
+    where movement_pattern is not null and owner_id is null
   ),
   array[
     'barbell-bench-press:push',
