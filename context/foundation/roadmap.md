@@ -49,7 +49,7 @@ proves that a custom exercise works through the full planning loop and stays pri
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- | ----------- |
 | S-09 | custom-exercise-create-and-use     | create a private custom exercise and use it in manual workouts, recovery, and history | —             | US-05, FR-019, FR-020, Privacy, Data durability | in-progress |
 | S-10 | custom-exercise-edit-and-delete    | edit and delete a custom exercise without losing workouts that contain it             | S-09          | US-06, FR-021, Privacy, Data durability         | in-progress |
-| S-11 | ai-proposals-with-custom-exercises | get AI proposals that can include their custom exercises                              | S-09, S-10    | US-07, FR-022, Privacy                          | proposed    |
+| S-11 | ai-proposals-with-custom-exercises | get AI proposals that can include their custom exercises                              | S-09, S-10    | US-07, FR-022, Privacy                          | planning    |
 
 ## Baseline
 
@@ -106,14 +106,11 @@ None. Every layer is present, and S-09 introduces exercise ownership together wi
 - **Prerequisites:** S-09, S-10
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:**
-  - Can the AI proposer use a custom exercise in a cold-start workout, or only after the user completes it once? —
-    Owner: user. Block: no.
-  - How does the user add the push/pull value to custom exercises that already exist? S-09 does not store it. — Owner:
-    user. Block: no.
+- **Unknowns:** — (decided: custom exercises are candidates from the first workout, and the user picks push, pull, or
+  neither in the form)
 - **Risk:** This slice is last because exercise names are user text that reaches an external AI provider, and because
   incorrect muscle groups cause poor proposals. It must also respect exercises that S-10 lets the user delete.
-- **Status:** proposed
+- **Status:** planning
 
 ## Backlog Handoff
 
