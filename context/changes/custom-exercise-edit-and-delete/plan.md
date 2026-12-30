@@ -280,11 +280,11 @@ old code shows deleted exercises in the list again, but a new workout with them 
 
 #### Automated
 
-- [x] 1.1 Migration applies to the current local data
-- [x] 1.2 Schema lint passes
-- [x] 1.3 Database tests pass
-- [x] 1.4 The three concurrency scripts pass
-- [x] 1.5 Generated types match the schema
+- [x] 1.1 Migration applies to the current local data — a644ddf
+- [x] 1.2 Schema lint passes — a644ddf
+- [x] 1.3 Database tests pass — a644ddf
+- [x] 1.4 The three concurrency scripts pass — a644ddf
+- [x] 1.5 Generated types match the schema — a644ddf
 
 ### Phase 2: Reads and API
 
