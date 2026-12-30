@@ -255,9 +255,9 @@ rollback, the old code cannot select custom exercises, and it ignores `neither`.
 
 #### Automated
 
-- [x] 2.1 Node tests pass with the new AI cases
-- [x] 2.2 UI tests pass
-- [x] 2.3 Lint and build pass
+- [x] 2.1 Node tests pass with the new AI cases — 07894b4
+- [x] 2.2 UI tests pass — 07894b4
+- [x] 2.3 Lint and build pass — 07894b4
 
 ### Phase 3: Form, browser checks, and documents
 
