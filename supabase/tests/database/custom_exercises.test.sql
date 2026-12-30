@@ -248,6 +248,241 @@ select is(
   'another user does not find that workout'
 );
 
+-- Edit and delete.
+reset role;
+select ok(
+  (
+    select count(*) = 2 and bool_and(not prosecdef) from pg_proc
+    where oid in (
+      'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])'::regprocedure,
+      'public.delete_custom_exercise(uuid)'::regprocedure
+    )
+  ) and (
+    select count(*) = 2 and bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
+    where oid in (
+      'private.update_custom_exercise_for_current_user(uuid, text, public.equipment_type, text[], text[])'::regprocedure,
+      'private.delete_custom_exercise_for_current_user(uuid)'::regprocedure
+    )
+  ),
+  'edit and delete use public wrappers around private functions with an empty search path'
+);
+select ok(
+  has_function_privilege('authenticated', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute')
+    and has_function_privilege('authenticated', 'public.delete_custom_exercise(uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute')
+    and not has_function_privilege('anon', 'public.delete_custom_exercise(uuid)', 'execute')
+    and not has_function_privilege(
+      'authenticated', 'private.validate_custom_exercise(text, public.equipment_type, text[], text[])', 'execute'
+    ),
+  'only authenticated users can edit and delete, and clients cannot call the validation'
+);
+select throws_ok(
+  $$update public.exercises set deleted_at = now() where id = pg_temp.preset('barbell-bench-press')$$,
+  '23514', null, 'a preset cannot be marked as deleted'
+);
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000a01');
+
+create function pg_temp.edit(
+  p_id text,
+  p_name text,
+  p_primary text[] default '{calves}',
+  p_secondary text[] default '{}'
+) returns uuid language sql as $$
+  select public.update_custom_exercise(
+    ('00000000-0000-0000-0000-000000000' || p_id)::uuid, p_name, 'cable', p_primary, p_secondary
+  );
+$$;
+
+create function pg_temp.remove(p_id text) returns uuid language sql as $$
+  select public.delete_custom_exercise(('00000000-0000-0000-0000-000000000' || p_id)::uuid);
+$$;
+
+select lives_ok($$select pg_temp.make('a31', 'Farmer Hold')$$, 'the exercise to edit is created');
+select lives_ok($$select pg_temp.make('a32', 'Plate Pinch')$$, 'the exercise to delete is created');
+select is(
+  pg_temp.edit('a31', E' Calf \t  Press ', '{calves}', '{quads}'),
+  '00000000-0000-0000-0000-000000000a31'::uuid,
+  'an owner can edit an own exercise'
+);
+select is(
+  (select name || '|' || equipment from public.exercises where id = '00000000-0000-0000-0000-000000000a31'),
+  'Calf Press|cable',
+  'the edit stores the new name with single spaces and the new equipment'
+);
+select is(
+  (select string_agg(muscle_group_code || ':' || role, ',' order by muscle_group_code)
+   from public.exercise_muscle_groups where exercise_id = '00000000-0000-0000-0000-000000000a31'),
+  'calves:primary,quads:secondary',
+  'the edit replaces the muscle tags'
+);
+select lives_ok($$select pg_temp.edit('a31', 'CALF PRESS')$$, 'the own name in another letter case is accepted');
+select lives_ok($$select pg_temp.edit('a31', 'CALF PRESS')$$, 'a repeated edit is accepted');
+select throws_ok($$select pg_temp.edit('a31', 'back  SQUAT')$$, 'CE001', 'name_taken', 'an edit cannot take a preset name');
+select throws_ok($$select pg_temp.edit('a31', 'plate pinch')$$, 'CE001', 'name_taken', 'an edit cannot take another own name');
+select throws_ok($$select pg_temp.edit('a31', '  ')$$, 'CE003', 'validation_failed', 'an edit rejects a blank name');
+select throws_ok($$select pg_temp.edit('a31', 'X', '{}')$$, 'CE003', 'validation_failed', 'an edit requires a primary muscle');
+select throws_ok(
+  $$select pg_temp.edit('a31', 'X', '{chest}', '{chest}')$$, 'CE003', 'validation_failed', 'an edit rejects a repeated muscle'
+);
+select throws_ok(
+  $$select public.update_custom_exercise(null, 'X', 'cable', '{chest}', '{}')$$,
+  'CE003', 'validation_failed', 'an edit requires an ID'
+);
+select throws_ok($$select pg_temp.edit('fff', 'X')$$, 'CE002', 'not_found', 'an edit rejects an unknown exercise');
+select throws_ok(
+  $$select public.update_custom_exercise(pg_temp.preset('back-squat'), 'X', 'cable', '{chest}', '{}')$$,
+  'CE002', 'not_found', 'an edit rejects a preset'
+);
+select throws_ok($$select pg_temp.remove('fff')$$, 'CE002', 'not_found', 'a delete rejects an unknown exercise');
+select throws_ok(
+  $$select public.delete_custom_exercise(pg_temp.preset('back-squat'))$$, 'CE002', 'not_found', 'a delete rejects a preset'
+);
+
+select pg_temp.act_as('');
+select throws_ok($$select pg_temp.edit('a31', 'X')$$, 'CE004', 'unauthenticated', 'an edit without a user is rejected');
+select throws_ok($$select pg_temp.remove('a31')$$, 'CE004', 'unauthenticated', 'a delete without a user is rejected');
+
+select pg_temp.act_as('00000000-0000-0000-0000-000000000b01');
+select throws_ok($$select pg_temp.edit('a31', 'X')$$, 'CE002', 'not_found', 'a user cannot edit another user''s exercise');
+select throws_ok($$select pg_temp.remove('a31')$$, 'CE002', 'not_found', 'a user cannot delete another user''s exercise');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000a01');
+
+select throws_ok(
+  $$update public.exercises set name = 'Direct' where id = '00000000-0000-0000-0000-000000000a31'$$,
+  '42501', null, 'a client cannot update an exercise directly'
+);
+select throws_ok(
+  $$update public.exercises set deleted_at = now() where id = '00000000-0000-0000-0000-000000000a31'$$,
+  '42501', null, 'a client cannot mark an exercise as deleted directly'
+);
+select throws_ok(
+  $$delete from public.exercises where id = '00000000-0000-0000-0000-000000000a31'$$,
+  '42501', null, 'a client cannot delete an exercise directly'
+);
+select throws_ok(
+  $$delete from public.exercise_muscle_groups where exercise_id = '00000000-0000-0000-0000-000000000a31'$$,
+  '42501', null, 'a client cannot delete muscle tags directly'
+);
+
+-- A planned workout that contains an exercise which the user then deletes.
+select lives_ok(
+  $$select public.delete_planned_workout(id, revision) from public.workouts where status = 'planned'$$,
+  'the earlier plan is removed'
+);
+select set_config(
+  'test.a_plan',
+  public.save_manual_planned_workout(
+    pg_temp.items(pg_temp.preset('barbell-bench-press'), '00000000-0000-0000-0000-000000000a31'), false, null, null
+  )::text,
+  true
+);
+select lives_ok(
+  $$select public.set_ai_exercise_preference('00000000-0000-0000-0000-000000000a31', 'liked')$$,
+  'the exercise is liked before the delete'
+);
+select is(pg_temp.remove('a31'), '00000000-0000-0000-0000-000000000a31'::uuid, 'an owner can delete an own exercise');
+select ok(
+  (select deleted_at is not null from public.exercises where id = '00000000-0000-0000-0000-000000000a31')
+    and (
+      select count(*) = 1 from public.exercise_muscle_groups
+      where exercise_id = '00000000-0000-0000-0000-000000000a31'
+    ),
+  'the owner still reads the deleted exercise and its tags'
+);
+select is(
+  (select count(*) from public.get_ai_exercise_preferences()
+   where exercise_id = '00000000-0000-0000-0000-000000000a31'),
+  0::bigint,
+  'a delete removes the preference'
+);
+
+reset role;
+update public.exercises set deleted_at = '2026-01-01' where id = '00000000-0000-0000-0000-000000000a31';
+set local role authenticated;
+select lives_ok($$select pg_temp.remove('a31')$$, 'a repeated delete succeeds');
+select is(
+  (select deleted_at from public.exercises where id = '00000000-0000-0000-0000-000000000a31'),
+  '2026-01-01'::timestamptz,
+  'a repeated delete changes nothing'
+);
+select throws_ok($$select pg_temp.edit('a31', 'X')$$, 'CE002', 'not_found', 'a deleted exercise cannot be edited');
+select throws_ok(
+  $$select public.set_ai_exercise_preference('00000000-0000-0000-0000-000000000a31', 'liked')$$,
+  'AR003', 'validation_failed', 'a preference rejects a deleted exercise'
+);
+
+-- The name of a deleted exercise is free, but its ID is not.
+select throws_ok(
+  $$select pg_temp.make('a31', 'CALF PRESS')$$, 'CE003', 'validation_failed', 'a create rejects the ID of a deleted exercise'
+);
+select lives_ok($$select pg_temp.make('a33', 'calf press')$$, 'a create can use the name of a deleted exercise');
+select lives_ok($$select pg_temp.remove('a33')$$, 'the new exercise is deleted too');
+select lives_ok($$select pg_temp.edit('a32', 'Calf Press')$$, 'an edit can use the name of a deleted exercise');
+
+-- A deleted exercise cannot go into a new workout.
+select throws_ok(
+  $$select public.save_manual_planned_workout(
+    pg_temp.items('00000000-0000-0000-0000-000000000a31'), true, current_setting('test.a_plan')::uuid, 1
+  )$$,
+  'MW003', 'validation_failed', 'the manual save rejects a deleted exercise, even from the replaced plan'
+);
+select throws_ok(
+  $$select public.save_ai_planned_workout(
+    pg_temp.items('00000000-0000-0000-0000-000000000a31'), true, current_setting('test.a_plan')::uuid, 1
+  )$$,
+  'AW003', 'validation_failed', 'the AI save rejects a deleted exercise'
+);
+select throws_ok(
+  $$select public.save_history_aware_ai_planned_workout(
+    pg_temp.items('00000000-0000-0000-0000-000000000a31'), true, current_setting('test.a_proposal')::uuid,
+    current_setting('test.a_plan')::uuid, 1
+  )$$,
+  'AW003', 'validation_failed', 'the history-aware AI save rejects a deleted exercise'
+);
+
+-- The saved plan keeps the deleted exercise through an edit and the completion.
+select throws_ok(
+  $$select public.update_planned_workout(
+    current_setting('test.a_plan')::uuid, 1,
+    pg_temp.items('00000000-0000-0000-0000-000000000a31', '00000000-0000-0000-0000-000000000a33')
+  )$$,
+  'PW002', 'validation_failed', 'the planned workout update cannot add a deleted exercise'
+);
+select is(
+  public.update_planned_workout(
+    current_setting('test.a_plan')::uuid, 1,
+    pg_temp.items('00000000-0000-0000-0000-000000000a31', pg_temp.preset('back-squat'))
+  ),
+  2,
+  'the planned workout update keeps a deleted exercise of the same workout'
+);
+select lives_ok(
+  $$select public.complete_planned_workout(current_setting('test.a_plan')::uuid, 2)$$,
+  'a workout with a deleted exercise can be completed'
+);
+select is(
+  (select id from public.find_completed_workouts('{calves}', '{cable}', 10)),
+  current_setting('test.a_plan')::uuid,
+  'history search finds the workout by the muscle of the deleted exercise'
+);
+select set_config(
+  'test.a_next_plan',
+  public.save_manual_planned_workout(pg_temp.items(pg_temp.preset('back-squat')), false, null, null)::text,
+  true
+);
+select throws_ok(
+  $$select public.update_planned_workout(
+    current_setting('test.a_next_plan')::uuid, 1, pg_temp.items('00000000-0000-0000-0000-000000000a31')
+  )$$,
+  'PW002', 'validation_failed', 'a completed workout does not allow the deleted exercise in another plan'
+);
+
+-- The account deletion tests below then run with a deleted exercise for each user.
+select lives_ok($$select pg_temp.remove('a21')$$, 'an exercise in a completed workout can be deleted');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000b01');
+select lives_ok($$select pg_temp.remove('b21')$$, 'the second user deletes an exercise that a workout uses');
+
 reset role;
 
 -- Account deletion.
@@ -258,11 +493,15 @@ select lives_ok(
 select is(
   (select count(*) from public.exercises where owner_id = '00000000-0000-0000-0000-000000000a01'),
   0::bigint,
-  'account deletion removes the exercises'
+  'account deletion removes the exercises, deleted ones too'
 );
 select is(
   (select count(*) from public.exercise_muscle_groups
-   where exercise_id in ('00000000-0000-0000-0000-000000000a21', '00000000-0000-0000-0000-000000000a22')),
+   where exercise_id in (
+     '00000000-0000-0000-0000-000000000a21', '00000000-0000-0000-0000-000000000a22',
+     '00000000-0000-0000-0000-000000000a31', '00000000-0000-0000-0000-000000000a32',
+     '00000000-0000-0000-0000-000000000a33'
+   )),
   0::bigint,
   'account deletion removes the tags'
 );

@@ -19,8 +19,8 @@ select ok(
 );
 select ok(
   pg_get_indexdef('public.exercises_owner_name_key'::regclass)
-    like 'CREATE UNIQUE INDEX % (owner_id, lower(name)) WHERE (owner_id IS NOT NULL)',
-  'custom names are unique for each owner without regard to letter case'
+    like 'CREATE UNIQUE INDEX % (owner_id, lower(name)) WHERE ((owner_id IS NOT NULL) AND (deleted_at IS NULL))',
+  'active custom names are unique for each owner without regard to letter case'
 );
 
 select ok(

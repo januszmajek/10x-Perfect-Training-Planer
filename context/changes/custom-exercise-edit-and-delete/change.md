@@ -1,7 +1,7 @@
 ---
 change_id: custom-exercise-edit-and-delete
 title: Edit and delete a custom exercise without losing workouts
-status: planned
+status: implementing
 created: 2026-12-30
 updated: 2026-12-30
 archived_at: null
