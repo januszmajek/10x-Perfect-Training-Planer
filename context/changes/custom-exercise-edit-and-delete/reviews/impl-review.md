@@ -5,8 +5,8 @@
 - **Plan**: context/changes/custom-exercise-edit-and-delete/plan.md
 - **Scope**: All 3 phases (`git diff feat/custom-exercise-create-and-use...HEAD`)
 - **Date**: 2026-12-30
-- **Verdict**: APPROVED
-- **Findings**: 0 critical, 0 warnings, 1 observation
+- **Verdict**: APPROVED (round 2: no complaints)
+- **Findings**: 0 critical, 0 warnings, 1 observation (F1, fixed in 3117c15); 0 open
 
 ## Verdicts
 
@@ -75,3 +75,17 @@ More experiments:
 - The old Worker as a running process. Only its database tests ran on the new schema.
 - Firefox, Safari, a real touch device, and a screen reader. Manual step 3.6 is still open in the plan.
 - The hosted database.
+
+## Round 2
+
+Commit 3117c15 corrects F1. No open findings.
+
+- The F1 flow in Chromium at 1280x720: after the rejected overwrite, the conflict dialog closes and the visible error names
+  a deleted exercise. The draft stays. After the user removes the exercise, the overwrite succeeds.
+- The builder case, a lost answer to a delete and then a save, shows the new message.
+- After a network failure, and after a stale save when the latest plan cannot load, the dialog closes and the correct
+  error shows. After another stale save with a readable plan, the dialog stays open with the latest plan.
+- Checks on 3117c15: lint, build, test:node (262), test:ui (144), and test:e2e (53) pass. The database checks were not
+  repeated, because the commit does not change the database.
+- Not a finding for this commit: when the conflict dialog opens by itself after a save, the focus goes to the page body after
+  it closes, because the save button was disabled at that time. The dialog already opened this way before this change.
