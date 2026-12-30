@@ -263,10 +263,10 @@ rollback, the old code cannot select custom exercises, and it ignores `neither`.
 
 #### Automated
 
-- [x] 3.1 UI tests pass with the new form cases
-- [x] 3.2 Node tests pass
-- [x] 3.3 Browser tests pass
-- [x] 3.4 Lint and build pass
+- [x] 3.1 UI tests pass with the new form cases — beeded4
+- [x] 3.2 Node tests pass — beeded4
+- [x] 3.3 Browser tests pass — beeded4
+- [x] 3.4 Lint and build pass — beeded4
 
 #### Manual
 
