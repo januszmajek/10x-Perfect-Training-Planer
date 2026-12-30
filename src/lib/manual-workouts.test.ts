@@ -58,6 +58,7 @@ void test("loads only the authenticated owner's bounded completed recovery histo
                     equipment: "barbell",
                     movement_pattern: "push",
                     owner_id: null,
+                    deleted_at: null,
                     exercise_muscle_groups: [
                       {
                         muscle_group_code: "chest",
@@ -128,6 +129,7 @@ function catalogueRow(recoveryHours: number) {
     equipment: "barbell",
     movement_pattern: "push",
     owner_id: null,
+    deleted_at: null,
     exercise_muscle_groups: [
       {
         muscle_group_code: "chest",
@@ -180,6 +182,35 @@ void test("reads recovery history again when a muscle recovers for longer than t
   const longer = builderClient({ catalogue: { data: [catalogueRow(96)], error: null } });
   assert.equal((await loadWorkoutBuilderData(longer.client as never, USER_ID)).ok, true);
   assert.deepEqual(recoveryWindowsInHours(longer.actions), [72, 96]);
+});
+
+void test("removes a deleted exercise from the builder unless the current plan contains it", async () => {
+  const row = (id: string, deletedAt: string | null) => ({ ...catalogueRow(48), id, deleted_at: deletedAt });
+  const catalogue = {
+    data: [row("kept", null), row("planned", "2026-12-30T00:00:00Z"), row("gone", "2026-12-30T00:00:00Z")],
+    error: null,
+  };
+  const plan = {
+    data: {
+      id: "plan",
+      revision: 1,
+      origin: "manual",
+      created_at: "2026-12-30T00:00:00Z",
+      workout_exercises: [{ exercise_id: "planned", position: 1, sets: 3, reps: 10, exercises: { name: "Old" } }],
+    },
+    error: null,
+  };
+  const ids = async (results: { catalogue: unknown; plan?: unknown }) => {
+    const result = await loadWorkoutBuilderData(builderClient(results).client as never, USER_ID);
+    assert.ok(result.ok);
+    return result.data.catalogue.map(({ id, isDeleted }) => [id, isDeleted]);
+  };
+
+  assert.deepEqual(await ids({ catalogue, plan }), [
+    ["kept", false],
+    ["planned", true],
+  ]);
+  assert.deepEqual(await ids({ catalogue }), [["kept", false]]);
 });
 
 void test("reports builder failures in the order catalogue, plan, recovery", async () => {

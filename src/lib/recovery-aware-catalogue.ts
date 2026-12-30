@@ -52,13 +52,13 @@ function validDate(value: string): number | null {
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-export function projectRecoveryAwareCatalogue(
-  catalogue: readonly CatalogueExercise[],
+/** Every muscle that recovers at `now`, with the latest deadline of its completed primary work. */
+export function projectRecoveringMuscles(
   completedWorkouts: readonly CompletedRecoveryWorkout[],
   now: Date = new Date(),
-): RecoveryAwareCatalogueExercise[] {
+): RecoveryMuscleContext[] {
   const nowMilliseconds = now.getTime();
-  const deadlines = new Map<string, number>();
+  const deadlines = new Map<string, { name: string; deadline: number }>();
 
   for (const workout of completedWorkouts) {
     const completedAt = validDate(workout.completedAt);
@@ -69,24 +69,38 @@ export function projectRecoveryAwareCatalogue(
       for (const muscle of exercise.muscles) {
         if (muscle.role === "primary") {
           const deadline = completedAt + muscle.recoveryHours * 60 * 60 * 1000;
-          deadlines.set(muscle.code, Math.max(deadlines.get(muscle.code) ?? 0, deadline));
+          if (deadline > (deadlines.get(muscle.code)?.deadline ?? 0)) {
+            deadlines.set(muscle.code, { name: muscle.name, deadline });
+          }
         }
       }
     }
   }
 
+  return [...deadlines].flatMap(([code, { name, deadline }]) => {
+    if (nowMilliseconds >= deadline) return [];
+    return [
+      {
+        code,
+        name,
+        recoveringUntil: new Date(deadline).toISOString(),
+        remainingMilliseconds: deadline - nowMilliseconds,
+      },
+    ];
+  });
+}
+
+export function projectRecoveryAwareCatalogue(
+  catalogue: readonly CatalogueExercise[],
+  completedWorkouts: readonly CompletedRecoveryWorkout[],
+  now: Date = new Date(),
+): RecoveryAwareCatalogueExercise[] {
+  const recovering = new Map(projectRecoveringMuscles(completedWorkouts, now).map((muscle) => [muscle.code, muscle]));
+
   return catalogue.map((exercise) => {
     const recoveringMuscles = exercise.muscles.flatMap((muscle) => {
-      const deadline = deadlines.get(muscle.code);
-      if (muscle.role !== "primary" || !deadline || nowMilliseconds >= deadline) return [];
-      return [
-        {
-          code: muscle.code,
-          name: muscle.name,
-          recoveringUntil: new Date(deadline).toISOString(),
-          remainingMilliseconds: deadline - nowMilliseconds,
-        },
-      ];
+      const context = muscle.role === "primary" ? recovering.get(muscle.code) : undefined;
+      return context ? [{ ...context, name: muscle.name }] : [];
     });
     return {
       ...exercise,

@@ -15,6 +15,7 @@ const exercise = (
   equipment: "barbell",
   movementPattern: pattern,
   isCustom: false,
+  isDeleted: false,
   muscles: [{ code: `muscle-${number}`, name: `Muscle ${number}`, category, role: "primary", recoveryHours: 48 }],
 });
 const catalogue = [
@@ -313,6 +314,7 @@ void test("a penalised exercise stays in the shortlist when it is the only sourc
 const customExercise = (number: number, muscle = `muscle-${number}`): CatalogueExercise => ({
   ...exercise(number, "upper_body"),
   isCustom: true,
+  isDeleted: false,
   muscles: [{ code: muscle, name: muscle, category: "upper_body", role: "primary", recoveryHours: 48 }],
 });
 
@@ -367,6 +369,23 @@ void test("a history of only custom exercises still gives preset picks and keeps
   // The barbell that the custom exercises share with each preset is the only similarity.
   assert.ok(result.readyCandidates.every((candidate) => candidate.similarityScore > 0));
   assert.deepEqual([...result.neverCompletedIds].sort(), catalogue.map((preset) => preset.id).sort());
+});
+
+void test("a deleted exercise is never a candidate and still counts for recovery and familiarity", () => {
+  // Not marked as custom, so only the deleted rule can keep it out.
+  const deleted: CatalogueExercise = { ...customExercise(20, "muscle-1"), isCustom: false, isDeleted: true };
+  const completed = recommendHistoryAwareWorkout({
+    catalogue: [...catalogue, deleted],
+    completions: [completion(deleted.id, 1)],
+    preferences: new Map(),
+    now: NOW,
+  });
+  assert.equal(
+    completed.readyCandidates.some((candidate) => candidate.id === deleted.id || candidate.id === id(1)),
+    false,
+  );
+  assert.equal(completed.accountReadyCount, catalogue.length - 1);
+  assert.ok(completed.readyCandidates.every((candidate) => candidate.similarityScore > 0));
 });
 
 void test("a kept custom exercise is fixed context and adds its coverage", () => {

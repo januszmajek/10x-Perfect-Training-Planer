@@ -40,6 +40,7 @@ function catalogueRow(number: number, ownerId: string | null = null) {
     equipment: "barbell",
     movement_pattern: null,
     owner_id: ownerId,
+    deleted_at: null as string | null,
     exercise_muscle_groups: [
       {
         muscle_group_code: "chest",
@@ -102,6 +103,17 @@ void test("loads a catalogue of more than one page, one page after the other", a
     [rows[700].id],
   );
   assert.doesNotMatch(JSON.stringify(result.data), new RegExp(USER_ID));
+});
+
+void test("keeps deleted exercises and marks them, because saved data needs them", async () => {
+  const deleted = { ...catalogueRow(2, USER_ID), deleted_at: "2026-12-30T00:00:00.000Z" };
+  const result = await loadWorkoutCatalogue(catalogueClient([catalogueRow(1), deleted]).client);
+
+  assert.ok(result.ok);
+  assert.deepEqual(
+    result.data.map(({ isDeleted }) => isDeleted),
+    [false, true],
+  );
 });
 
 void test("stops at the first page that is not full and reports a failed later page", async () => {

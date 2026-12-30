@@ -222,14 +222,25 @@ function presetExercises(catalogue: readonly CatalogueExercise[]): CatalogueExer
   return catalogue.filter(({ isCustom }) => !isCustom);
 }
 
-/** Every re-roll item and exclusion must name a catalogue exercise from this request's own catalogue load. */
+/** A deleted exercise is history and never a selection, whoever owns it. */
+function existingExercises(catalogue: readonly CatalogueExercise[]): CatalogueExercise[] {
+  return catalogue.filter(({ isDeleted }) => !isDeleted);
+}
+
+/**
+ * Every re-roll item and exclusion must name a catalogue exercise from this request's own catalogue load. A draft item
+ * must still exist. An exclusion can name an exercise that the user deleted after it was shown.
+ */
 function validateRerollCatalogue(
   reroll: AiWorkoutReroll,
   catalogue: readonly CatalogueExercise[],
 ): AiGenerationFailure | null {
   const known = new Set(catalogue.map(({ id }) => id));
-  const ids = [...reroll.exercises.map(({ exerciseId }) => exerciseId), ...rerollExcludedIds(reroll)];
-  return ids.every((id) => known.has(id)) ? null : failure("validation_failed", "service", "REROLL_UNKNOWN_EXERCISE");
+  const selectable = new Set(existingExercises(catalogue).map(({ id }) => id));
+  const valid =
+    reroll.exercises.every(({ exerciseId }) => selectable.has(exerciseId)) &&
+    rerollExcludedIds(reroll).every((id) => known.has(id));
+  return valid ? null : failure("validation_failed", "service", "REROLL_UNKNOWN_EXERCISE");
 }
 
 /**
@@ -439,7 +450,7 @@ export async function generateColdStartAiWorkout(
     if (!catalogue.ok) return mapWorkoutFailure(catalogue);
     catalogueData = catalogue.data;
   }
-  catalogueData = presetExercises(catalogueData);
+  catalogueData = presetExercises(existingExercises(catalogueData));
   // A Mark-all re-roll avoids the exercises on screen whenever the rest of the catalogue can still form a workout.
   if (command.reroll) catalogueData = coldStartVarietyCatalogue(catalogueData, command.reroll);
 
@@ -475,7 +486,7 @@ async function generateColdStartPartialReroll(
 ): Promise<AiGenerationResult<GeneratedAiWorkout>> {
   const context = partialRerollContext(reroll, catalogue);
   const removed = new Set([...context.keptIds, ...context.markedIds, ...context.excludedIds]);
-  const pool = presetExercises(catalogue).filter(({ id }) => !removed.has(id));
+  const pool = presetExercises(existingExercises(catalogue)).filter(({ id }) => !removed.has(id));
   const requiredCoverage = [...RECOMMENDATION_COVERAGES];
   const keptCoverage = [...new Set(context.keptExercises.flatMap(coverageOf))];
   const missingCoverage = coverageMissing(requiredCoverage, keptCoverage);

@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createCustomExercise,
+  deleteCustomExercise,
   normalizeCustomExerciseName,
+  parseCustomExerciseDeleteRequest,
+  parseCustomExerciseDeleteResponse,
   parseCustomExerciseRequest,
   parseCustomExerciseResponse,
+  parseCustomExerciseUpdateResponse,
+  updateCustomExercise,
 } from "./custom-exercises.ts";
 import { failureResponse } from "./workout-api.ts";
 
@@ -27,6 +32,7 @@ const ROW = {
   equipment: "barbell",
   movement_pattern: null,
   owner_id: USER_ID,
+  deleted_at: null,
   exercise_muscle_groups: [
     {
       muscle_group_code: "chest",
@@ -171,6 +177,7 @@ void test("creates the exercise and returns it in catalogue form without the own
       equipment: "barbell",
       movementPattern: null,
       isCustom: true,
+      isDeleted: false,
       muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
     },
   });
@@ -262,6 +269,7 @@ void test("reads only a success answer that describes the requested custom exerc
     equipment: "barbell",
     movementPattern: null,
     isCustom: true,
+    isDeleted: false,
     muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
   };
 
@@ -274,8 +282,178 @@ void test("reads only a success answer that describes the requested custom exerc
     { exercise: { ...exercise, id: USER_ID } },
     { exercise: { ...exercise, equipment: "sled" } },
     { exercise: { ...exercise, isCustom: false } },
+    { exercise: { ...exercise, isDeleted: true } },
     { exercise: { ...exercise, muscles: [{ code: "chest" }] } },
   ]) {
     assert.equal(parseCustomExerciseResponse(answer, EXERCISE_ID), null, JSON.stringify(answer));
+  }
+});
+
+function updateClient(options: { rpc?: unknown; read?: unknown; history?: unknown; policy?: unknown } = {}) {
+  const calls: unknown[] = [];
+  const history = options.history ?? {
+    data: [
+      {
+        completed_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+        workout_exercises: [{ sets: 3, exercises: { exercise_muscle_groups: ROW.exercise_muscle_groups } }],
+      },
+    ],
+    error: null,
+  };
+  const client = {
+    rpc(name: string, args: unknown) {
+      calls.push(["rpc", name, args]);
+      return Promise.resolve(options.rpc ?? { data: EXERCISE_ID, error: null });
+    },
+    from(table: string) {
+      calls.push(["read", table]);
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        gte: () => chain,
+        limit: () => chain,
+        order: () => (table === "workouts" ? Promise.resolve(history) : chain),
+        maybeSingle: () =>
+          Promise.resolve(
+            table === "exercises"
+              ? (options.read ?? { data: ROW, error: null })
+              : (options.policy ?? { data: { recovery_hours: 72 }, error: null }),
+          ),
+      };
+      return chain;
+    },
+  };
+  return { client: client as never, calls };
+}
+
+void test("edits the exercise and returns it with every muscle that recovers now", async () => {
+  const { client, calls } = updateClient();
+  const result = await updateCustomExercise(client, USER_ID, validRequest());
+
+  assert.ok(result.ok);
+  assert.equal(result.data.exercise.name, NAME);
+  assert.equal(result.data.exercise.isDeleted, false);
+  assert.equal(result.data.recoveryFailure, undefined);
+  assert.deepEqual(
+    result.data.recoveringMuscles?.map(({ code, name }) => [code, name]),
+    [["chest", "Chest"]],
+  );
+  assert.deepEqual((calls[0] as unknown[]).slice(0, 2), ["rpc", "update_custom_exercise"]);
+  assert.deepEqual(parseCustomExerciseUpdateResponse(JSON.parse(JSON.stringify(result.data)), EXERCISE_ID), {
+    exercise: result.data.exercise,
+    recoveringMuscles: result.data.recoveringMuscles,
+  });
+});
+
+void test("keeps a successful edit when the recovery read fails", async () => {
+  const failed = { data: null, error: { code: "XX000" } };
+  for (const options of [{ history: failed }, { policy: failed }]) {
+    const { client } = updateClient(options);
+    const result = await updateCustomExercise(client, USER_ID, validRequest());
+
+    assert.ok(result.ok);
+    assert.equal(result.data.recoveringMuscles, null);
+    assert.deepEqual(result.data.recoveryFailure, { layer: "database", technicalCode: "XX000" });
+  }
+});
+
+void test("accepts only the exact delete request and rejects a null ID", () => {
+  const request = { version: 1, exerciseId: EXERCISE_ID };
+  assert.deepEqual(parseCustomExerciseDeleteRequest(request), { valid: true, value: request });
+
+  for (const input of [
+    null,
+    [],
+    { version: 1 },
+    { ...request, name: NAME },
+    { ...request, version: 2 },
+    { ...request, exerciseId: null },
+    { ...request, exerciseId: "not-a-uuid" },
+  ]) {
+    assert.equal(parseCustomExerciseDeleteRequest(input).valid, false, JSON.stringify(input));
+  }
+});
+
+void test("deletes with one call and reads only an answer for the requested exercise", async () => {
+  const { client, calls } = updateClient();
+  const result = await deleteCustomExercise(client, USER_ID, { version: 1, exerciseId: EXERCISE_ID });
+
+  assert.deepEqual(result, { ok: true, data: { exerciseId: EXERCISE_ID } });
+  assert.deepEqual(calls, [["rpc", "delete_custom_exercise", { p_exercise_id: EXERCISE_ID }]]);
+  assert.equal(parseCustomExerciseDeleteResponse({ exerciseId: EXERCISE_ID }, EXERCISE_ID), true);
+  for (const answer of [null, "deleted", {}, { exerciseId: USER_ID }]) {
+    assert.equal(parseCustomExerciseDeleteResponse(answer, EXERCISE_ID), false);
+  }
+});
+
+void test("does not call the database for an edit or a delete without a user", async () => {
+  const { client, calls } = updateClient();
+  for (const result of [
+    await updateCustomExercise(client, null, validRequest()),
+    await deleteCustomExercise(client, null, { version: 1, exerciseId: EXERCISE_ID }),
+  ]) {
+    assert.ok(!result.ok);
+    assert.equal(result.code, "unauthenticated");
+  }
+  assert.deepEqual(calls, []);
+});
+
+void test("maps each edit and delete error and never logs the name", async (context) => {
+  const log = context.mock.method(globalThis.console, "error", () => undefined);
+  const cases = [
+    { sqlState: "CE001", code: "name_taken", status: 409, technicalCode: "CE001" },
+    { sqlState: "CE002", code: "not_found", status: 404, technicalCode: "CE002" },
+    { sqlState: "CE003", code: "validation_failed", status: 400, technicalCode: "CE003" },
+    { sqlState: "CE004", code: "unauthenticated", status: 401, technicalCode: "CE004" },
+    { sqlState: "23505", code: "persistence_failed", status: 500, technicalCode: "UNKNOWN_SQLSTATE" },
+  ];
+  const operations = [
+    ["update_custom_exercise", (client: never) => updateCustomExercise(client, USER_ID, validRequest())],
+    [
+      "delete_custom_exercise",
+      (client: never) => deleteCustomExercise(client, USER_ID, { version: 1, exerciseId: EXERCISE_ID }),
+    ],
+  ] as const;
+
+  for (const [operation, run] of operations) {
+    for (const { sqlState, code, status, technicalCode } of cases) {
+      const error = { code: sqlState, message: `duplicate ${NAME}`, details: NAME };
+      const { client, calls } = updateClient({ rpc: { data: null, error } });
+      const result = await run(client);
+
+      assert.ok(!result.ok);
+      assert.equal(result.code, code);
+      assert.equal(result.internal.technicalCode, technicalCode);
+      assert.equal(calls.length, 1);
+      const response = failureResponse(
+        "request-id",
+        operation,
+        result.code,
+        result.internal.layer,
+        result.internal.technicalCode,
+      );
+      assert.equal(response.status, status);
+      assert.deepEqual(await response.json(), { code, requestId: "request-id" });
+    }
+
+    const { client } = updateClient({ rpc: { data: USER_ID, error: null } });
+    const result = await run(client);
+    assert.ok(!result.ok);
+    assert.equal(result.internal.technicalCode, "INVALID_RPC_RESULT");
+  }
+
+  assert.ok(!JSON.stringify(log.mock.calls.map((call) => call.arguments)).includes(NAME));
+});
+
+void test("reports a failed or empty read after the edit", async () => {
+  for (const [read, technicalCode] of [
+    [{ data: null, error: { code: "PGRST000", message: NAME } }, "PGRST000"],
+    [{ data: null, error: null }, "UPDATED_EXERCISE_MISSING"],
+  ] as const) {
+    const { client } = updateClient({ read });
+    const result = await updateCustomExercise(client, USER_ID, validRequest());
+
+    assert.ok(!result.ok);
+    assert.equal(result.internal.technicalCode, technicalCode);
   }
 });

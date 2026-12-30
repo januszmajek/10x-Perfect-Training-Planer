@@ -22,6 +22,7 @@ const created = (request: CustomExerciseRequest) =>
         equipment: request.equipment,
         movementPattern: null,
         isCustom: true,
+        isDeleted: false,
         muscles: request.primaryMuscles.map((code) => ({
           code,
           name: code === "chest" ? "Chest" : "Quads",

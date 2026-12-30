@@ -31,6 +31,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: "push",
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
   },
   {
@@ -39,6 +40,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "cable",
     movementPattern: "pull",
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "lats", name: "Lats", category: "upper_body", role: "primary", recoveryHours: 72 }],
   },
   {
@@ -47,6 +49,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "quads", name: "Quads", category: "lower_body", role: "primary", recoveryHours: 72 }],
   },
   {
@@ -55,6 +58,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "bodyweight",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "core", name: "Core", category: "core", role: "primary", recoveryHours: 48 }],
   },
   {
@@ -63,6 +67,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "dumbbell",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "glutes", name: "Glutes", category: "lower_body", role: "primary", recoveryHours: 72 }],
   },
 ];
@@ -735,6 +740,7 @@ function exercise(
     equipment: "dumbbell",
     movementPattern,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code, name: code, category, role: "primary", recoveryHours: 24 }],
   };
 }
@@ -1444,6 +1450,7 @@ void test("partial re-rolls use short exercise IDs only between the server and t
 const custom = (number: number, name: string, category: "upper_body" | "core", code: string): CatalogueExercise => ({
   ...exercise(number, name, category, null, code),
   isCustom: true,
+  isDeleted: false,
 });
 const X1 = custom(101, "Custom Core", "core", "abs");
 const X2 = custom(102, "Custom Arms", "upper_body", "forearms");
@@ -1579,4 +1586,104 @@ void test("a user with only custom exercises in history gets a preset proposal",
   assert.ok(result.ok);
   assert.equal(result.data.metadata.kind, "history_aware");
   assert.ok(harness.providerCalls[0].allowedExerciseIds.every((value) => PRESET_IDS.includes(value)));
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Deleted exercises: history, never a selection
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Marked as presets, so only the deleted rule keeps them out.
+const D1: CatalogueExercise = { ...exercise(201, "Deleted Pull", "upper_body", "pull", "lats"), isDeleted: true };
+const deletedCatalogue = [...partialCatalogue, D1];
+
+function deletedHarness(providerPicks: readonly { exerciseId: string; sets: number; reps: number }[] = []) {
+  const harness = partialHarness(providerPicks);
+  harness.overrides.loadWorkoutCatalogue = () => Promise.resolve({ ok: true as const, data: deletedCatalogue });
+  return harness;
+}
+
+void test("cold start never offers a deleted exercise", async () => {
+  const full = deletedHarness();
+  const fullResult = await generateColdStartAiWorkout({} as never, USER_ID, "provider/model", {
+    ...dependencies(full.overrides),
+    parseAiWorkoutProposalJson: () => ({ ok: true, data: proposal }),
+  });
+  assert.equal(fullResult.ok, true);
+  assert.equal(full.providerCalls[0].allowedExerciseIds.includes(D1.id), false);
+
+  const partial = deletedHarness([pick(U3)]);
+  const partialResult = await generateColdStartAiWorkout(
+    {} as never,
+    USER_ID,
+    "provider/model",
+    dependencies(partial.overrides),
+    { version: 1, reroll: { exercises: [keep(P1), mark(U1), keep(L1), keep(C1), keep(P2)] } },
+  );
+  assert.ok(partialResult.ok);
+  assert.equal(partial.providerCalls[0].allowedExerciseIds.includes(D1.id), false);
+});
+
+void test("a re-roll rejects a deleted exercise in the draft and accepts it in the exclusions", async () => {
+  for (const item of [keep(D1), mark(D1)]) {
+    const harness = deletedHarness();
+    const result = await generateColdStartAiWorkout(
+      {} as never,
+      USER_ID,
+      "provider/model",
+      dependencies(harness.overrides),
+      { version: 1, reroll: { exercises: [item, mark(U1), keep(L1), keep(C1), keep(P2)] } },
+    );
+    assert.ok(!result.ok);
+    assert.equal(result.code, "validation_failed");
+    assert.equal(result.internal.technicalCode, "REROLL_UNKNOWN_EXERCISE");
+    assert.equal(harness.decryptCalls, 0);
+  }
+
+  const harness = deletedHarness([pick(U3)]);
+  const accepted = await generateColdStartAiWorkout(
+    {} as never,
+    USER_ID,
+    "provider/model",
+    dependencies(harness.overrides),
+    {
+      version: 1,
+      reroll: { exercises: [keep(P1), mark(U1), keep(L1), keep(C1), keep(P2)], excludedExerciseIds: [D1.id] },
+    },
+  );
+  assert.equal(accepted.ok, true);
+});
+
+void test("a completed deleted exercise still counts for recovery in AI generation", async () => {
+  const harness = deletedHarness();
+  harness.overrides.requestOpenRouterWorkout = (request) => {
+    harness.providerCalls.push(request);
+    const picks = request.allowedExerciseIds.slice(0, 7).map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+    return Promise.resolve({ ok: true as const, data: { content: JSON.stringify({ exercises: picks }) } });
+  };
+  const result = await generateColdStartAiWorkout(
+    recordingClient().client as never,
+    USER_ID,
+    "provider/model",
+    historyDependencies(harness, recommendHistoryAwareWorkout, {
+      loadHistoryAwareAiProfile: () =>
+        Promise.resolve({
+          ok: true as const,
+          data: {
+            completions: [
+              {
+                exerciseId: D1.id,
+                completedCount: 1,
+                lastCompletedAt: new Date(NOW.getTime() - 3_600_000).toISOString(),
+                inLastCompletedWorkout: true,
+              },
+            ],
+            preferences: new Map(),
+          },
+        }),
+    }),
+  );
+  assert.ok(result.ok);
+  // U1 works the same primary muscle as the deleted exercise.
+  assert.equal(harness.providerCalls[0].allowedExerciseIds.includes(U1.id), false);
+  assert.equal(harness.providerCalls[0].allowedExerciseIds.includes(D1.id), false);
 });

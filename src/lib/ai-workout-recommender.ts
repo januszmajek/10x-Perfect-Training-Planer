@@ -224,7 +224,8 @@ export function recommendHistoryAwareWorkout({
   }
 
   const hardEligible: Candidate[] = catalogue.flatMap((exercise) => {
-    // A custom exercise counts for recovery, familiarity and fixed context, but it is never a candidate.
+    // A custom or deleted exercise counts for recovery and familiarity, but it is never a candidate.
+    if (exercise.isDeleted) return [];
     if (exercise.isCustom || preferences.get(exercise.id) === "dont_suggest") return [];
     const recoveringUntil = Math.max(
       0,

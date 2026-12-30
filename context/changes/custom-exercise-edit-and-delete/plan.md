@@ -290,10 +290,10 @@ old code shows deleted exercises in the list again, but a new workout with them 
 
 #### Automated
 
-- [ ] 2.1 Node tests pass with the new read, AI, and parser cases
-- [ ] 2.2 UI tests pass
-- [ ] 2.3 Lint passes
-- [ ] 2.4 Build passes
+- [x] 2.1 Node tests pass with the new read, AI, and parser cases
+- [x] 2.2 UI tests pass
+- [x] 2.3 Lint passes
+- [x] 2.4 Build passes
 
 ### Phase 3: UI, browser checks, and documents
 
