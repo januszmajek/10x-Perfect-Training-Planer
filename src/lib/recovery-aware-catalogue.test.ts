@@ -17,6 +17,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: "push",
     isCustom: false,
+    isDeleted: false,
     muscles: [
       { code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 },
       { code: "triceps", name: "Triceps", category: "upper_body", role: "secondary", recoveryHours: 48 },
@@ -28,6 +29,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "cable",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "triceps", name: "Triceps", category: "upper_body", role: "primary", recoveryHours: 48 }],
   },
 ];

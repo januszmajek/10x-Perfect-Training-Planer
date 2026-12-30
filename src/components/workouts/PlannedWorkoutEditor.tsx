@@ -28,7 +28,8 @@ interface ApiFailureEnvelope {
 }
 
 const API_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
-  validation_failed: "The workout could not be validated. Review every sets and reps value, then try again.",
+  validation_failed:
+    "The workout could not be validated. Review every sets and reps value. If an exercise was deleted elsewhere, remove it from this workout.",
   confirmation_required: "A replacement confirmation is required before saving this workout.",
   stale_plan: "This workout changed elsewhere. Your draft is preserved so you can review the latest plan.",
   unauthenticated: "Your session is no longer available. Sign in again before saving this draft.",
@@ -65,7 +66,7 @@ export default function PlannedWorkoutEditor({
   initialPlan,
   initialCatalogueNavigation,
 }: Props) {
-  const { catalogue, addExercise } = useWorkoutCatalogue(initialCatalogue);
+  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
   const initialDraft = useMemo(() => createDraftFromCurrentPlan(initialPlan.exercises), [initialPlan.exercises]);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>(initialDraft);
   const [baseline, setBaseline] = useState<ManualWorkoutDraftItem[]>(initialDraft);
@@ -81,6 +82,11 @@ export default function PlannedWorkoutEditor({
   const leavingRef = useRef(false);
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exerciseNamesById = useMemo(() => new Map(catalogue.map(({ id, name }) => [id, name])), [catalogue]);
+  // The plan that the next save updates. The server accepts a deleted exercise only if this plan contains it.
+  const savedExerciseIds = useMemo(
+    () => new Set((conflictPlan ?? displayedPlan).exercises.map(({ exerciseId }) => exerciseId)),
+    [conflictPlan, displayedPlan],
+  );
   const dirty = !areDraftsEqual(draft, baseline);
   const draftValid = validateDraftItems(draft, knownExerciseIds);
 
@@ -143,6 +149,7 @@ export default function PlannedWorkoutEditor({
       setConflictDialogOpen(true);
       setError(null);
     } catch {
+      setConflictDialogOpen(false);
       setError("The workout changed, but the latest plan could not be loaded. Your draft is still available to retry.");
     }
   }
@@ -181,7 +188,10 @@ export default function PlannedWorkoutEditor({
       setError(API_ERROR_MESSAGES[failure.code]);
       setRequestId(failure.requestId);
       if (failure.code === "stale_plan") await handleStaleSave();
+      // The error shows behind the conflict dialog.
+      else setConflictDialogOpen(false);
     } catch {
+      setConflictDialogOpen(false);
       setError("The network request did not complete. Your draft is unchanged; try again.");
     } finally {
       // Stay locked until the dashboard replaces this page, so a second tap cannot save again.
@@ -221,6 +231,9 @@ export default function PlannedWorkoutEditor({
           setRequestId(null);
         }}
         onExerciseCreated={addExercise}
+        onExerciseUpdated={updateExercise}
+        onExerciseDeleted={markExerciseDeleted}
+        savedExerciseIds={savedExerciseIds}
         onSave={() => {
           if (conflictPlan) setConflictDialogOpen(true);
           else handleSave();

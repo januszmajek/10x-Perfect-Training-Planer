@@ -18,6 +18,7 @@ const exercise: CatalogueExercise = {
   equipment: "barbell",
   movementPattern: null,
   isCustom: false,
+  isDeleted: false,
   muscles: [{ code: "chest", name: "Chest", role: "primary" }],
 };
 

@@ -28,6 +28,8 @@ interface Props {
   onOpenFilters: () => void;
   onOrderChange: (order: RecoveryOrder) => void;
   onSelectExercise: (exerciseId: string) => void;
+  onEditExercise: (exercise: CatalogueExercise, opener: HTMLElement) => void;
+  onDeleteExercise: (exercise: CatalogueExercise, opener: HTMLElement) => void;
   createTriggerRef?: RefObject<HTMLButtonElement | null>;
   createNotice?: string | null;
   onCreateExercise: (initialName: string, opener: HTMLElement) => void;
@@ -57,6 +59,8 @@ export default function WorkoutCataloguePanel({
   onOpenFilters,
   onOrderChange,
   onSelectExercise,
+  onEditExercise,
+  onDeleteExercise,
   createTriggerRef,
   createNotice = null,
   onCreateExercise,
@@ -158,6 +162,12 @@ export default function WorkoutCataloguePanel({
                     }
                     onSelect={() => {
                       onSelectExercise(exercise.id);
+                    }}
+                    onEdit={(opener) => {
+                      onEditExercise(exercise, opener);
+                    }}
+                    onDelete={(opener) => {
+                      onDeleteExercise(exercise, opener);
                     }}
                   />
                 );

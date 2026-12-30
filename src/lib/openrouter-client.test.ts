@@ -21,6 +21,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: "push",
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
   },
 ];

@@ -12,6 +12,8 @@ test("disables pending selection, exposes recovery duration, and limits feedback
       actionLabel="Add"
       disabled={false}
       exercise={catalogueExercises[0]}
+      onDelete={vi.fn()}
+      onEdit={vi.fn()}
       onSelect={vi.fn()}
       pending
       recovery={recoveryCatalogueExercises[0].recovery}
@@ -29,6 +31,8 @@ test("disables pending selection, exposes recovery duration, and limits feedback
       disabled={false}
       exercise={catalogueExercises[0]}
       feedback={{ onPreferenceChange, preference: "neutral" }}
+      onDelete={vi.fn()}
+      onEdit={vi.fn()}
       onSelect={vi.fn()}
       pending={false}
       recovery={null}

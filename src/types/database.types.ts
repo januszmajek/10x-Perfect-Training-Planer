@@ -288,6 +288,7 @@ export type Database = {
       };
       exercises: {
         Row: {
+          deleted_at: string | null;
           equipment: Database["public"]["Enums"]["equipment_type"];
           id: string;
           movement_pattern: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
@@ -296,6 +297,7 @@ export type Database = {
           slug: string | null;
         };
         Insert: {
+          deleted_at?: string | null;
           equipment: Database["public"]["Enums"]["equipment_type"];
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
@@ -304,6 +306,7 @@ export type Database = {
           slug?: string | null;
         };
         Update: {
+          deleted_at?: string | null;
           equipment?: Database["public"]["Enums"]["equipment_type"];
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
@@ -446,6 +449,10 @@ export type Database = {
         };
         Returns: string;
       };
+      delete_custom_exercise: {
+        Args: { p_exercise_id: string };
+        Returns: string;
+      };
       delete_planned_workout: {
         Args: { p_expected_revision: number; p_expected_workout_id: string };
         Returns: string;
@@ -530,6 +537,16 @@ export type Database = {
           p_preference?: Database["public"]["Enums"]["ai_exercise_preference"];
         };
         Returns: undefined;
+      };
+      update_custom_exercise: {
+        Args: {
+          p_equipment: Database["public"]["Enums"]["equipment_type"];
+          p_exercise_id: string;
+          p_name: string;
+          p_primary_muscles: string[];
+          p_secondary_muscles: string[];
+        };
+        Returns: string;
       };
       update_planned_workout: {
         Args: {

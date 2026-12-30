@@ -151,14 +151,14 @@ export async function loadColdStartEligibility(
 }
 
 export const CATALOGUE_EXERCISE_SELECT =
-  "id,name,equipment,movement_pattern,owner_id,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))";
+  "id,name,equipment,movement_pattern,owner_id,deleted_at,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))";
 
 /** The API returns at most 1000 rows for one request (supabase/config.toml). */
 const CATALOGUE_PAGE_SIZE = 500;
 
 type CatalogueExerciseRow = Pick<
   Database["public"]["Tables"]["exercises"]["Row"],
-  "id" | "name" | "equipment" | "movement_pattern" | "owner_id"
+  "id" | "name" | "equipment" | "movement_pattern" | "owner_id" | "deleted_at"
 > & {
   exercise_muscle_groups: {
     muscle_group_code: string;
@@ -179,6 +179,7 @@ export function mapCatalogueExercise(row: CatalogueExerciseRow): CatalogueExerci
     equipment: row.equipment,
     movementPattern: row.movement_pattern,
     isCustom: row.owner_id !== null,
+    isDeleted: row.deleted_at !== null,
     muscles: row.exercise_muscle_groups.map((tag) => ({
       code: tag.muscle_group_code,
       name: tag.muscle_groups.name,
@@ -189,6 +190,7 @@ export function mapCatalogueExercise(row: CatalogueExerciseRow): CatalogueExerci
   };
 }
 
+/** Includes deleted exercises, because saved data needs them. A reader that offers a selection must remove them. */
 export async function loadWorkoutCatalogue(client: WorkoutClient): Promise<WorkoutResult<CatalogueExercise[]>> {
   const catalogue: CatalogueExercise[] = [];
 

@@ -9,7 +9,12 @@ import {
   type WorkoutErrorCode,
   type WorkoutResult,
 } from "./planned-workouts.ts";
-import { projectRecoveryAwareCatalogue, type RecoveryAwareCatalogueExercise } from "./recovery-aware-catalogue.ts";
+import {
+  projectRecoveringMuscles,
+  projectRecoveryAwareCatalogue,
+  type RecoveryAwareCatalogueExercise,
+  type RecoveryMuscleContext,
+} from "./recovery-aware-catalogue.ts";
 import type { Database, Json } from "@/types/database.types";
 
 type WorkoutClient = SupabaseClient<Database>;
@@ -26,15 +31,49 @@ export interface WorkoutBuilderData {
   currentPlan: CurrentPlannedWorkout | null;
 }
 
+function recoveryHistoryReader(client: WorkoutClient, userId: string) {
+  const now = Date.now();
+  return (hours: number) =>
+    loadRecentCompletedRecoveryWorkouts(client, userId, new Date(now - hours * 60 * 60 * 1000).toISOString());
+}
+
+/** Returns every muscle that recovers now. The catalogue is not necessary for this. */
+export async function loadRecoveringMuscles(
+  client: WorkoutClient,
+  userId: string,
+): Promise<ManualWorkoutResult<RecoveryMuscleContext[]>> {
+  const loadRecoveryHistory = recoveryHistoryReader(client, userId);
+  const [policyResult, expectedRecoveryResult] = await Promise.all([
+    client
+      .from("muscle_groups")
+      .select("recovery_hours")
+      .order("recovery_hours", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    loadRecoveryHistory(EXPECTED_MAXIMUM_RECOVERY_HOURS),
+  ]);
+
+  if (policyResult.error) return workoutFailure("persistence_failed", "database", policyResult.error.code);
+  const maximumRecoveryHours = policyResult.data?.recovery_hours;
+  if (typeof maximumRecoveryHours !== "number" || !Number.isSafeInteger(maximumRecoveryHours)) {
+    return workoutFailure("persistence_failed", "service", "INVALID_RECOVERY_POLICY");
+  }
+  const recoveryHistoryResult =
+    maximumRecoveryHours > EXPECTED_MAXIMUM_RECOVERY_HOURS
+      ? await loadRecoveryHistory(maximumRecoveryHours)
+      : expectedRecoveryResult;
+  if (!recoveryHistoryResult.ok) return recoveryHistoryResult;
+
+  return { ok: true, data: projectRecoveringMuscles(recoveryHistoryResult.data) };
+}
+
 export async function loadWorkoutBuilderData(
   client: WorkoutClient,
   userId: string | null,
 ): Promise<ManualWorkoutResult<WorkoutBuilderData>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
 
-  const now = Date.now();
-  const loadRecoveryHistory = (hours: number) =>
-    loadRecentCompletedRecoveryWorkouts(client, userId, new Date(now - hours * 60 * 60 * 1000).toISOString());
+  const loadRecoveryHistory = recoveryHistoryReader(client, userId);
   const [catalogueResult, currentPlanResult, expectedRecoveryResult] = await Promise.all([
     loadWorkoutCatalogue(client),
     loadCurrentPlannedWorkout(client, userId),
@@ -57,10 +96,14 @@ export async function loadWorkoutBuilderData(
   if (!currentPlanResult.ok) return currentPlanResult;
   if (!recoveryHistoryResult.ok) return recoveryHistoryResult;
 
+  // A deleted exercise stays only for the plan that already contains it.
+  const plannedIds = new Set(currentPlanResult.data?.exercises.map(({ exerciseId }) => exerciseId));
+  const catalogue = catalogueResult.data.filter(({ id, isDeleted }) => !isDeleted || plannedIds.has(id));
+
   return {
     ok: true,
     data: {
-      catalogue: projectRecoveryAwareCatalogue(catalogueResult.data, recoveryHistoryResult.data),
+      catalogue: projectRecoveryAwareCatalogue(catalogue, recoveryHistoryResult.data),
       currentPlan: currentPlanResult.data,
     },
   };

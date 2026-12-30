@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import CustomExerciseDeleteDialog from "@/components/workouts/CustomExerciseDeleteDialog";
 import CustomExerciseDialog from "@/components/workouts/CustomExerciseDialog";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
 import WorkoutCataloguePanel from "@/components/workouts/WorkoutCataloguePanel";
@@ -16,6 +17,7 @@ import {
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
+import type { CustomExerciseUpdate } from "@/lib/custom-exercises";
 import {
   DEFAULT_WORKOUT_CATALOGUE_NAVIGATION,
   toWorkoutCatalogueNavigationUrl,
@@ -39,7 +41,16 @@ interface Props<T extends CatalogueExercise> {
   onCancel: () => void;
   /** The parent adds the exercise to `catalogue` in the same update as the draft change. */
   onExerciseCreated: (exercise: CatalogueExercise) => void;
+  onExerciseUpdated: (update: CustomExerciseUpdate) => void;
+  /** The parent marks the exercise as deleted in `catalogue`; it must not remove it. */
+  onExerciseDeleted: (exerciseId: string) => void;
+  /** Exercises of the saved plan that this editor updates. A deleted one of these can stay in the draft. */
+  savedExerciseIds?: ReadonlySet<string>;
 }
+
+type ExerciseDialog =
+  | { kind: "create"; initialName: string }
+  | { kind: "edit" | "delete"; exercise: CatalogueExercise };
 
 export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   catalogue,
@@ -57,42 +68,56 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   onSave,
   onCancel,
   onExerciseCreated,
+  onExerciseUpdated,
+  onExerciseDeleted,
+  savedExerciseIds,
 }: Props<T>) {
   const [catalogueNavigation, setCatalogueNavigation] = useState(initialCatalogueNavigation);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
-  const [createRequest, setCreateRequest] = useState<{ initialName: string } | null>(null);
+  const [exerciseDialog, setExerciseDialog] = useState<ExerciseDialog | null>(null);
   const [listOnlyName, setListOnlyName] = useState<string | null>(null);
   const createTriggerRef = useRef<HTMLButtonElement>(null);
-  const createOpenerRef = useRef<HTMLElement | null>(null);
+  const dialogOpenerRef = useRef<{ element: HTMLElement; exerciseId: string | null } | null>(null);
   // Outlives the dialog, so a retry after the user closed and opened it again sends the same ID.
   const createAttemptIdsRef = useRef(new Map<string, string>());
   const unansweredCreatesRef = useRef(new Map<string, string>());
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exercisesById = useMemo(() => new Map(catalogue.map((exercise) => [exercise.id, exercise])), [catalogue]);
-  const filteredCatalogue = useMemo(
-    () =>
-      filterCatalogue(catalogue, {
-        search: catalogueNavigation.search,
-        muscleGroups: catalogueNavigation.muscles,
-        equipment: catalogueNavigation.equipment,
-      }),
-    [catalogue, catalogueNavigation],
-  );
+  // Saved data can name a deleted exercise, but the list, its counts, and its filters never offer one.
+  const selectableCatalogue = useMemo(() => catalogue.filter(({ isDeleted }) => !isDeleted), [catalogue]);
   const muscleOptions = useMemo(() => {
     const options = new Map<string, string>();
-    catalogue.forEach((exercise) => {
+    selectableCatalogue.forEach((exercise) => {
       exercise.muscles.forEach(({ code, name }) => options.set(code, name));
     });
     return [...options].sort(([, left], [, right]) => left.localeCompare(right));
-  }, [catalogue]);
-  const equipmentOptions = useMemo(() => [...new Set(catalogue.map(({ equipment }) => equipment))].sort(), [catalogue]);
+  }, [selectableCatalogue]);
+  const equipmentOptions = useMemo(
+    () => [...new Set(selectableCatalogue.map(({ equipment }) => equipment))].sort(),
+    [selectableCatalogue],
+  );
+  // An edit or a delete can remove the last exercise of a selected option, which the user could then not clear.
+  const activeMuscles = useMemo(
+    () => catalogueNavigation.muscles.filter((code) => muscleOptions.some(([option]) => option === code)),
+    [catalogueNavigation.muscles, muscleOptions],
+  );
+  const activeEquipment = useMemo(
+    () => catalogueNavigation.equipment.filter((equipment) => equipmentOptions.includes(equipment)),
+    [catalogueNavigation.equipment, equipmentOptions],
+  );
+  const filteredCatalogue = useMemo(
+    () =>
+      filterCatalogue(selectableCatalogue, {
+        search: catalogueNavigation.search,
+        muscleGroups: activeMuscles,
+        equipment: activeEquipment,
+      }),
+    [selectableCatalogue, catalogueNavigation.search, activeMuscles, activeEquipment],
+  );
   const draftValid = validateDraftItems(draft, knownExerciseIds);
-  const filtersActive =
-    catalogueNavigation.search !== "" ||
-    catalogueNavigation.muscles.length > 0 ||
-    catalogueNavigation.equipment.length > 0;
+  const filtersActive = catalogueNavigation.search !== "" || activeMuscles.length > 0 || activeEquipment.length > 0;
   const replacingExercise = replacingIndex === null ? null : draft[replacingIndex];
   const replacingExerciseName = replacingExercise ? exercisesById.get(replacingExercise.exerciseId)?.name : null;
   const originalProposalExerciseIdSet = useMemo(
@@ -121,13 +146,13 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
       window.location.pathname,
       new URLSearchParams(window.location.search),
       catalogueNavigation,
-      catalogue,
+      selectableCatalogue,
     );
     if (`${window.location.pathname}${window.location.search}` !== url) {
       // The ClientRouter ignores Back and Forward to an entry without its state.
       window.history.replaceState(window.history.state, "", url);
     }
-  }, [catalogue, catalogueNavigation]);
+  }, [selectableCatalogue, catalogueNavigation]);
 
   function selectExercise(exerciseId: string) {
     if (replacingIndex !== null) {
@@ -148,17 +173,43 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   }
 
   useEffect(() => {
-    const opener = createOpenerRef.current;
-    if (createRequest || !opener) return;
-    createOpenerRef.current = null;
-    // The button of the empty state goes away when the new exercise matches the search.
-    (opener.isConnected ? opener : createTriggerRef.current)?.focus();
-  }, [createRequest]);
+    const opener = dialogOpenerRef.current;
+    if (exerciseDialog || !opener) return;
+    dialogOpenerRef.current = null;
+    // An edit can move the card to another group, and a new or deleted exercise can remove the button.
+    const target = opener.element.isConnected
+      ? opener.element
+      : document.querySelector<HTMLElement>(`[data-edit-exercise="${opener.exerciseId}"]`);
+    (target ?? createTriggerRef.current)?.focus();
+  }, [exerciseDialog]);
+
+  function openExerciseDialog(next: ExerciseDialog, element: HTMLElement) {
+    dialogOpenerRef.current = { element, exerciseId: next.kind === "create" ? null : next.exercise.id };
+    setListOnlyName(null);
+    setExerciseDialog(next);
+  }
 
   function openCreateDialog(initialName: string, opener: HTMLElement) {
-    createOpenerRef.current = opener;
-    setListOnlyName(null);
-    setCreateRequest({ initialName });
+    openExerciseDialog({ kind: "create", initialName }, opener);
+  }
+
+  function closeExerciseDialog() {
+    setExerciseDialog(null);
+  }
+
+  /**
+   * Drops the create attempts that no longer apply after a save. Their IDs or names belong to an exercise that exists
+   * in another form now, so a later create must not reuse them.
+   */
+  function forgetCreateAttempts(exerciseId: string, ...names: string[]) {
+    const keys = new Set(names.map((name) => name.toLowerCase()));
+    for (const [values, id] of createAttemptIdsRef.current) {
+      const { name } = JSON.parse(values) as { name: string };
+      if (id === exerciseId || keys.has(name.toLowerCase())) createAttemptIdsRef.current.delete(values);
+    }
+    for (const [id, name] of unansweredCreatesRef.current) {
+      if (id === exerciseId || keys.has(name)) unansweredCreatesRef.current.delete(id);
+    }
   }
 
   function addCreatedExercise(exercise: CatalogueExercise) {
@@ -171,7 +222,27 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
     onExerciseCreated(exercise);
     if (replacingIndex === null && draft.length >= MAX_WORKOUT_EXERCISES) setListOnlyName(exercise.name);
     else selectExercise(exercise.id);
-    setCreateRequest(null);
+    closeExerciseDialog();
+  }
+
+  function applyExerciseUpdate(previous: CatalogueExercise, update: CustomExerciseUpdate) {
+    forgetCreateAttempts(previous.id, previous.name, update.exercise.name);
+    onExerciseUpdated(update);
+    closeExerciseDialog();
+  }
+
+  /** What a delete does to the unsaved draft. */
+  function getDeletionEffect(exerciseId: string): "kept" | "removed" | "none" {
+    if (!draft.some((item) => item.exerciseId === exerciseId)) return "none";
+    return savedExerciseIds?.has(exerciseId) ? "kept" : "removed";
+  }
+
+  function applyExerciseDeletion(exercise: CatalogueExercise) {
+    forgetCreateAttempts(exercise.id, exercise.name);
+    onExerciseDeleted(exercise.id);
+    const index = draft.findIndex((item) => item.exerciseId === exercise.id);
+    if (getDeletionEffect(exercise.id) === "removed") removeItem(index, exercise.id);
+    closeExerciseDialog();
   }
 
   function getAttemptId(values: string): string {
@@ -205,8 +276,8 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           open={filtersOpen}
           active={filtersActive}
           search={catalogueNavigation.search}
-          selectedMuscles={catalogueNavigation.muscles}
-          selectedEquipment={catalogueNavigation.equipment}
+          selectedMuscles={activeMuscles}
+          selectedEquipment={activeEquipment}
           muscles={muscleOptions}
           equipment={equipmentOptions}
           onClose={() => {
@@ -236,7 +307,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           }}
         />
         <WorkoutCataloguePanel
-          catalogue={catalogue}
+          catalogue={selectableCatalogue}
           filteredCatalogue={filteredCatalogue}
           draft={draft}
           replacingIndex={replacingIndex}
@@ -251,6 +322,12 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
             setCatalogueNavigation((current) => ({ ...current, recoveryOrder }));
           }}
           onSelectExercise={selectExercise}
+          onEditExercise={(exercise, opener) => {
+            openExerciseDialog({ kind: "edit", exercise }, opener);
+          }}
+          onDeleteExercise={(exercise, opener) => {
+            openExerciseDialog({ kind: "delete", exercise }, opener);
+          }}
           createTriggerRef={createTriggerRef}
           onCreateExercise={openCreateDialog}
           search={catalogueNavigation.search}
@@ -286,16 +363,34 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           onCancel={onCancel}
         />
       </div>
-      {createRequest && (
+      {exerciseDialog?.kind === "create" && (
         <CustomExerciseDialog
-          initialName={createRequest.initialName}
+          initialName={exerciseDialog.initialName}
           muscles={muscleOptions}
           getAttemptId={getAttemptId}
           unansweredAttemptsRef={unansweredCreatesRef}
           onCreated={addCreatedExercise}
-          onClose={() => {
-            setCreateRequest(null);
+          onClose={closeExerciseDialog}
+        />
+      )}
+      {exerciseDialog?.kind === "edit" && (
+        <CustomExerciseDialog
+          exercise={exerciseDialog.exercise}
+          muscles={muscleOptions}
+          onUpdated={(update) => {
+            applyExerciseUpdate(exerciseDialog.exercise, update);
           }}
+          onClose={closeExerciseDialog}
+        />
+      )}
+      {exerciseDialog?.kind === "delete" && (
+        <CustomExerciseDeleteDialog
+          exercise={exerciseDialog.exercise}
+          draftEffect={getDeletionEffect(exerciseDialog.exercise.id)}
+          onDeleted={() => {
+            applyExerciseDeletion(exerciseDialog.exercise);
+          }}
+          onClose={closeExerciseDialog}
         />
       )}
     </div>

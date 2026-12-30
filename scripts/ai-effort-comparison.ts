@@ -67,6 +67,7 @@ export function loadSeededCatalogue(): CatalogueExercise[] {
     equipment: equipment as CatalogueExercise["equipment"],
     movementPattern: patterns.get(slug) ?? null,
     isCustom: false,
+    isDeleted: false,
     muscles: [...tags(primary, "primary"), ...tags(secondary, "secondary")],
   }));
 }

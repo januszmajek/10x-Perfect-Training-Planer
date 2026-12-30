@@ -48,7 +48,7 @@ proves that a custom exercise works through the full planning loop and stays pri
 | ID   | Change ID                          | Outcome (user can ...)                                                                | Prerequisites | PRD refs                                        | Status      |
 | ---- | ---------------------------------- | ------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- | ----------- |
 | S-09 | custom-exercise-create-and-use     | create a private custom exercise and use it in manual workouts, recovery, and history | —             | US-05, FR-019, FR-020, Privacy, Data durability | in-progress |
-| S-10 | custom-exercise-edit-and-delete    | edit and delete a custom exercise without losing workouts that contain it             | S-09          | US-06, FR-021, Privacy, Data durability         | proposed    |
+| S-10 | custom-exercise-edit-and-delete    | edit and delete a custom exercise without losing workouts that contain it             | S-09          | US-06, FR-021, Privacy, Data durability         | in-progress |
 | S-11 | ai-proposals-with-custom-exercises | get AI proposals that can include their custom exercises                              | S-09, S-10    | US-07, FR-022, Privacy                          | proposed    |
 
 ## Baseline
@@ -93,12 +93,10 @@ None. Every layer is present, and S-09 introduces exercise ownership together wi
 - **Prerequisites:** S-09
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:**
-  - When a user changes the muscle groups of an exercise, must completed workouts keep the old ones? — Owner: user.
-    Block: no.
+- **Unknowns:** — (decided: completed workouts show the new values after an edit)
 - **Risk:** This slice follows S-09 because deletion must be safe for real planned and completed workouts that contain
   the exercise.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-11: AI proposals with custom exercises
 

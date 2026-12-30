@@ -16,6 +16,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: "push",
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "chest", name: "Chest", category: "upper_body", role: "primary", recoveryHours: 48 }],
   },
   {
@@ -24,6 +25,7 @@ const catalogue: CatalogueExercise[] = [
     equipment: "cable",
     movementPattern: "pull",
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "lats", name: "Lats", category: "upper_body", role: "primary", recoveryHours: 72 }],
   },
 ];
@@ -84,6 +86,7 @@ const extra: CatalogueExercise[] = [
     equipment: "barbell",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [
       { code: "quads", name: "Quads", category: "lower_body", role: "primary", recoveryHours: 48 },
       { code: "glutes", name: "Glutes", category: "lower_body", role: "secondary", recoveryHours: 48 },
@@ -95,6 +98,7 @@ const extra: CatalogueExercise[] = [
     equipment: "bodyweight",
     movementPattern: null,
     isCustom: false,
+    isDeleted: false,
     muscles: [{ code: "abs", name: "Abs", category: "core", role: "primary", recoveryHours: 24 }],
   },
 ];

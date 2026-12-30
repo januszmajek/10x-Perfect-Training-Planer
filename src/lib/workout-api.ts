@@ -15,7 +15,9 @@ export type WorkoutApiOperation =
   | "complete_planned_workout"
   | "set_ai_workout_preference"
   | "record_ai_workout_feedback"
-  | "create_custom_exercise";
+  | "create_custom_exercise"
+  | "update_custom_exercise"
+  | "delete_custom_exercise";
 type RequestFailureLayer = "request" | "validation" | WorkoutFailureLayer;
 
 function statusFor(code: CustomExerciseErrorCode): number {
@@ -23,6 +25,7 @@ function statusFor(code: CustomExerciseErrorCode): number {
     validation_failed: 400,
     unauthenticated: 401,
     origin_rejected: 403,
+    not_found: 404,
     confirmation_required: 409,
     stale_plan: 409,
     name_taken: 409,
@@ -31,7 +34,7 @@ function statusFor(code: CustomExerciseErrorCode): number {
   return statuses[code];
 }
 
-function logFailure(
+export function logFailure(
   requestId: string,
   operation: WorkoutApiOperation,
   layer: RequestFailureLayer,

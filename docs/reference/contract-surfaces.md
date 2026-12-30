@@ -110,6 +110,25 @@ p_primary_muscles text[], p_secondary_muscles text[])` returns the exercise UUID
   `CE003`.
 - `POST /api/exercises/custom` is the application write path. It accepts exactly `version` (1), `exerciseId`, `name`,
   `equipment`, `primaryMuscles`, and `secondaryMuscles`, answers 201 with `{ exercise }`, and maps `name_taken` to 409.
+- `exercises.deleted_at` marks a deleted custom exercise; a preset never has a value. The row and its tags stay, so
+  saved plans, history, and recovery keep its name and muscles. Read policies do not change, so the owner still reads
+  deleted rows. Name uniqueness covers only rows that are not deleted, and a create request for the ID of a deleted
+  exercise raises `CE003`.
+- `public.update_custom_exercise(p_exercise_id uuid, p_name text, p_equipment public.equipment_type,
+p_primary_muscles text[], p_secondary_muscles text[])` and `public.delete_custom_exercise(p_exercise_id uuid)` return
+  the exercise UUID. They follow the create function's wrapper pattern and lock. The update has the validation and name
+  rules of the create function and replaces the tags in the same transaction. The delete also removes the preference
+  for the exercise, and a repeated delete succeeds. `CE002` (`not_found`) covers an unknown ID, a preset, another
+  user's exercise, and, for the update only, a deleted exercise.
+- Save rules: the manual save, the AI save functions, and the planned-workout update reject a deleted exercise with
+  their validation code. The planned-workout update accepts one that the same workout already contains. A replacement
+  through a manual or an AI save creates a new workout, so it accepts none. The preference function raises `AR003`.
+- `PUT /api/exercises/custom` takes the create body and answers 200 with `{ exercise, recoveringMuscles }`;
+  `recoveringMuscles` lists every muscle that recovers now, or is null when that read failed after the edit.
+  `DELETE /api/exercises/custom` takes exactly `version` (1) and `exerciseId` and answers 200 with `{ exerciseId }`.
+  Both map `not_found` to 404.
+- A deleted exercise is never an AI candidate. It still counts as completed history for recovery and familiarity. A
+  re-roll with a deleted exercise in its draft fails validation; one in the exclusions is accepted.
 - AI candidates are presets only, in cold start and in history-aware generation. Custom exercises still count as
   completed history for recovery, and a partial re-roll can keep them. The name of a kept custom exercise goes to the
   AI provider as data.
