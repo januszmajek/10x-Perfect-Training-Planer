@@ -65,7 +65,7 @@ export default function PlannedWorkoutEditor({
   initialPlan,
   initialCatalogueNavigation,
 }: Props) {
-  const { catalogue, addExercise } = useWorkoutCatalogue(initialCatalogue);
+  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
   const initialDraft = useMemo(() => createDraftFromCurrentPlan(initialPlan.exercises), [initialPlan.exercises]);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>(initialDraft);
   const [baseline, setBaseline] = useState<ManualWorkoutDraftItem[]>(initialDraft);
@@ -81,6 +81,11 @@ export default function PlannedWorkoutEditor({
   const leavingRef = useRef(false);
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exerciseNamesById = useMemo(() => new Map(catalogue.map(({ id, name }) => [id, name])), [catalogue]);
+  // The plan that the next save updates. The server accepts a deleted exercise only if this plan contains it.
+  const savedExerciseIds = useMemo(
+    () => new Set((conflictPlan ?? displayedPlan).exercises.map(({ exerciseId }) => exerciseId)),
+    [conflictPlan, displayedPlan],
+  );
   const dirty = !areDraftsEqual(draft, baseline);
   const draftValid = validateDraftItems(draft, knownExerciseIds);
 
@@ -221,6 +226,9 @@ export default function PlannedWorkoutEditor({
           setRequestId(null);
         }}
         onExerciseCreated={addExercise}
+        onExerciseUpdated={updateExercise}
+        onExerciseDeleted={markExerciseDeleted}
+        savedExerciseIds={savedExerciseIds}
         onSave={() => {
           if (conflictPlan) setConflictDialogOpen(true);
           else handleSave();

@@ -74,6 +74,8 @@ export const selectedDraft: ManualWorkoutDraftItem[] = [{ exerciseId: EXERCISE_I
 export const catalogueCallbacks = () => ({
   onClose: vi.fn(),
   onCreateExercise: vi.fn(),
+  onDeleteExercise: vi.fn(),
+  onEditExercise: vi.fn(),
   onOpenFilters: vi.fn(),
   onOrderChange: vi.fn(),
   onPreferenceChange: vi.fn(),

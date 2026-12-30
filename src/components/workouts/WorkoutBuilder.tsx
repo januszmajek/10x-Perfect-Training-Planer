@@ -129,7 +129,7 @@ export default function WorkoutBuilder({
   initialPreferences,
   initialCatalogueNavigation,
 }: Props) {
-  const { catalogue, addExercise } = useWorkoutCatalogue(initialCatalogue);
+  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>([]);
   const [draftOrigin, setDraftOrigin] = useState<DraftOrigin>("manual");
   const [currentPlan, setCurrentPlan] = useState(initialCurrentPlan);
@@ -453,6 +453,8 @@ export default function WorkoutBuilder({
           });
         }}
         onExerciseCreated={addExercise}
+        onExerciseUpdated={updateExercise}
+        onExerciseDeleted={markExerciseDeleted}
         onSave={startSave}
         onCancel={() => {
           if (!operationsPending) void openDashboard();

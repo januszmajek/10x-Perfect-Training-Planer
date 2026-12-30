@@ -102,6 +102,100 @@ test("creates an exercise in the plan editor and replaces the selected one", asy
   await expect(plan).not.toContainText("Barbell Bench Press");
 });
 
+async function markDone(page: Page) {
+  await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: "Finish now" }).click();
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+}
+
+async function createExercise(page: Page, name: string, muscle: string) {
+  await page.getByRole("button", { name: "Create exercise" }).first().click();
+  await dialog(page).getByLabel("Exercise name").fill(name);
+  await fillAndSave(page, muscle);
+}
+
+async function deleteExercise(page: Page, name: string, explanation: string) {
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
+  const confirmation = page.getByRole("dialog", { name: `Delete “${name}”?` });
+  await expect(confirmation).toContainText("Saved workouts and history keep it.");
+  await expect(confirmation).toContainText(explanation);
+  await confirmation.getByRole("button", { name: "Delete exercise" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(catalogueCard(page, name)).toHaveCount(0);
+}
+
+async function expectInHistory(page: Page, muscle: string, name: string, workouts: number) {
+  await openPage(page, `/history?muscle=${muscle}`);
+  const entries = page.getByRole("listitem").filter({ hasText: "Manual workout" });
+  await expect(entries).toHaveCount(workouts);
+  await entries.first().getByRole("button", { name: "Show details" }).click();
+  await expect(entries.first()).toContainText(name);
+}
+
+test("shows the new name and muscles of an edited exercise in History and for recovery", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await openPage(page, "/workouts/new");
+  await createExercise(page, "Donkey Calf Press", "Calves");
+  await saveWorkout(page);
+  await markDone(page);
+
+  await openPage(page, "/workouts/new");
+  await page.getByRole("button", { name: "Edit Donkey Calf Press" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit exercise" });
+  await editor.getByLabel("Exercise name").fill("Leaning Chest Press");
+  const primary = editor.getByRole("group", { name: "Primary muscles" });
+  await primary.getByLabel("Calves").uncheck();
+  await primary.getByLabel("Chest").check();
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  await expect(editor).toBeHidden();
+
+  const recovering = "hours of recovery time remaining";
+  await expect(catalogueCard(page, "Leaning Chest Press")).toContainText(recovering);
+  await expect(catalogueCard(page, "Barbell Bench Press")).toContainText(recovering);
+  await expect(catalogueCard(page, "Standing Calf Raise")).not.toContainText(recovering);
+  await expect(catalogueCard(page, "Donkey Calf Press")).toHaveCount(0);
+
+  await expectInHistory(page, "chest", "Leaning Chest Press", 1);
+  await expect(page.getByText("Donkey Calf Press")).toHaveCount(0);
+});
+
+test("keeps workouts complete when exercises are deleted", async ({ page, authenticatedPage }) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  const name = "Donkey Calf Press";
+  await openPage(page, "/workouts/new");
+  await createExercise(page, name, "Calves");
+  await saveWorkout(page);
+
+  await openPage(page, "/workouts/edit");
+  await deleteExercise(page, name, "It stays in this workout, because your saved plan contains it.");
+  await expect(draft(page)).toContainText(name);
+  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL("/dashboard");
+  await waitForHydration(page);
+  await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
+  await markDone(page);
+  await expectInHistory(page, "calves", name, 1);
+
+  // The name is free again, and the new exercise is a different one.
+  await openPage(page, "/workouts/new");
+  await expect(catalogueCard(page, name)).toHaveCount(0);
+  await createExercise(page, name, "Calves");
+  await expect(draft(page)).toContainText(name);
+
+  await deleteExercise(page, name, "It also goes out of your unsaved workout.");
+  await expect(draft(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Create exercise" })).toBeFocused();
+
+  await createExercise(page, name, "Calves");
+  await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText([`1. ${name}`]);
+  await saveWorkout(page);
+  await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 720 } });
 
@@ -145,5 +239,24 @@ test.describe("on a phone", () => {
       "1. Barbell Bench Press",
       "2. Paused Bench Press",
     ]);
+
+    // Both card actions work with the keyboard, and their dialogs stay on the screen.
+    const edit = page.getByRole("button", { name: "Edit Paused Bench Press" });
+    await edit.press("Enter");
+    const editor = page.getByRole("dialog", { name: "Edit exercise" });
+    await expect(editor).toBeInViewport({ ratio: 0.99 });
+    await expect(editor.getByRole("button", { name: "Save exercise" })).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await expect(edit).toBeFocused();
+
+    const remove = page.getByRole("button", { name: "Delete Paused Bench Press" });
+    await remove.press("Enter");
+    const confirmation = page.getByRole("dialog", { name: "Delete “Paused Bench Press”?" });
+    await expect(confirmation).toBeInViewport({ ratio: 0.99 });
+    await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(confirmation).toBeHidden();
+    await expect(remove).toBeFocused();
   });
 });

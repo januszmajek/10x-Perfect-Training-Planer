@@ -1,4 +1,4 @@
-import { Check, Heart, Plus, ThumbsDown } from "lucide-react";
+import { Check, Heart, Pencil, Plus, ThumbsDown, Trash2 } from "lucide-react";
 import type { AiWorkoutPreferenceState } from "@/lib/ai-workout-feedback-client";
 import type { CatalogueExercise } from "@/lib/manual-workout-builder";
 import type { RecoveryAwareCatalogueExercise } from "@/lib/recovery-aware-catalogue";
@@ -14,6 +14,9 @@ interface Props {
     onPreferenceChange: (preference: Exclude<AiWorkoutPreferenceState, "neutral">) => void;
   };
   onSelect: () => void;
+  /** Only a custom exercise shows these actions. */
+  onEdit: (opener: HTMLElement) => void;
+  onDelete: (opener: HTMLElement) => void;
 }
 
 function formatLabel(value: string): string {
@@ -41,6 +44,8 @@ export default function WorkoutCatalogueExerciseCard({
   actionLabel,
   feedback,
   onSelect,
+  onEdit,
+  onDelete,
 }: Props) {
   const recoveringMuscles = new Map(recovery?.recoveringMuscles.map((muscle) => [muscle.code, muscle]));
   const isRecovering = recovery?.state === "recovering";
@@ -84,7 +89,7 @@ export default function WorkoutCatalogueExerciseCard({
             </ul>
           )}
         </div>
-        <div className="flex shrink-0 gap-1.5">
+        <div className="flex shrink-0 flex-wrap gap-1.5">
           <button
             type="button"
             disabled={pending || disabled}
@@ -134,6 +139,35 @@ export default function WorkoutCatalogueExerciseCard({
                   className="size-4"
                   fill={feedback.preference === "dont_suggest" ? "currentColor" : "none"}
                 />
+              </button>
+            </div>
+          )}
+          {exercise.isCustom && (
+            <div className="ml-auto flex gap-1.5">
+              <button
+                type="button"
+                aria-label={`Edit ${exercise.name}`}
+                title={`Edit ${exercise.name}`}
+                data-edit-exercise={exercise.id}
+                disabled={pending}
+                onClick={(event) => {
+                  onEdit(event.currentTarget);
+                }}
+                className="inline-flex size-10 items-center justify-center rounded-lg border border-white/20 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${exercise.name}`}
+                title={`Delete ${exercise.name}`}
+                disabled={pending}
+                onClick={(event) => {
+                  onDelete(event.currentTarget);
+                }}
+                className="inline-flex size-10 items-center justify-center rounded-lg border border-white/20 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Trash2 aria-hidden="true" className="size-4" />
               </button>
             </div>
           )}

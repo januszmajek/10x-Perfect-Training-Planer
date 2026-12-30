@@ -22,6 +22,8 @@ function renderPanel(overrides: Partial<ComponentProps<typeof WorkoutCataloguePa
       onOrderChange={callbacks.onOrderChange}
       onSelectExercise={callbacks.onSelectExercise}
       onCreateExercise={callbacks.onCreateExercise}
+      onDeleteExercise={callbacks.onDeleteExercise}
+      onEditExercise={callbacks.onEditExercise}
       order="ready-first"
       pending={false}
       replacingIndex={null}
@@ -65,6 +67,8 @@ test("uses replacement labels and renders the independent no-match output", () =
       filteredCatalogue={[]}
       onOpenFilters={() => undefined}
       onOrderChange={() => undefined}
+      onDeleteExercise={() => undefined}
+      onEditExercise={() => undefined}
       onSelectExercise={() => undefined}
       order="ready-first"
       pending={false}

@@ -5,23 +5,35 @@ import {
   MAX_CUSTOM_EXERCISE_NAME_LENGTH,
   normalizeCustomExerciseName,
   parseCustomExerciseResponse,
+  parseCustomExerciseUpdateResponse,
   type CustomExerciseErrorCode,
   type CustomExerciseRequest,
+  type CustomExerciseUpdate,
 } from "@/lib/custom-exercises";
 import type { CatalogueExercise, EquipmentType } from "@/lib/manual-workout-builder";
 import { cn } from "@/lib/utils";
 import { HISTORY_EQUIPMENT_OPTIONS } from "@/lib/workout-history-client";
 
-interface Props {
+interface CreateProps {
+  exercise?: undefined;
   initialName: string;
-  muscles: [string, string][];
   /** Returns the same exercise ID for the same values, also after the dialog closed and opened again. */
   getAttemptId: (values: string) => string;
   /** Exercise IDs whose save had no clear answer, with their lower-case names. The database can already have them. */
   unansweredAttemptsRef: RefObject<Map<string, string>>;
   onCreated: (exercise: CatalogueExercise) => void;
-  onClose: () => void;
 }
+
+interface EditProps {
+  /** The exercise to edit. Without it, the dialog creates a new one. */
+  exercise: CatalogueExercise;
+  onUpdated: (update: CustomExerciseUpdate) => void;
+}
+
+type Props = (CreateProps | EditProps) & {
+  muscles: [string, string][];
+  onClose: () => void;
+};
 
 interface Failure {
   message: string;
@@ -34,16 +46,17 @@ const MAYBE_SAVED_MESSAGE =
   "Your earlier attempt with this name was possibly saved. Enter the earlier values again, or choose a different name.";
 
 /** Without a limit, a request that never ends would lock the dialog and the unsaved workout behind it. */
-const CREATE_TIMEOUT_MS = 15_000;
+const SAVE_TIMEOUT_MS = 15_000;
 
 const ERROR_MESSAGES: Record<CustomExerciseErrorCode, string> = {
   validation_failed: "The exercise could not be validated. Check the name and the muscle groups, then try again.",
   confirmation_required: RETRY_MESSAGE,
   stale_plan: RETRY_MESSAGE,
-  unauthenticated: "Your session is no longer available. Sign in again before creating an exercise.",
+  unauthenticated: "Your session is no longer available. Sign in again before saving an exercise.",
   origin_rejected: "The request was rejected by the security check. Reload this page before trying again.",
   persistence_failed: RETRY_MESSAGE,
   name_taken: "An exercise with this name already exists. Choose a different name.",
+  not_found: "This exercise no longer exists. Reload the page to update the list.",
 };
 
 const FIELD_CLASS = "mt-2 min-h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-white";
@@ -116,21 +129,19 @@ function toggle(codes: string[], code: string): string[] {
   return codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code];
 }
 
-export default function CustomExerciseDialog({
-  initialName,
-  muscles,
-  getAttemptId,
-  unansweredAttemptsRef,
-  onCreated,
-  onClose,
-}: Props) {
+function muscleCodes(exercise: CatalogueExercise | undefined, role: "primary" | "secondary"): string[] {
+  return exercise?.muscles.filter((muscle) => muscle.role === role).map(({ code }) => code) ?? [];
+}
+
+export default function CustomExerciseDialog(props: Props) {
+  const { muscles, onClose, exercise } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const submitFocusRef = useRef<HTMLElement | null>(null);
-  const [name, setName] = useState(initialName);
-  const [equipment, setEquipment] = useState<EquipmentType | "">("");
-  const [primary, setPrimary] = useState<string[]>([]);
-  const [secondary, setSecondary] = useState<string[]>([]);
+  const [name, setName] = useState(props.exercise ? props.exercise.name : props.initialName);
+  const [equipment, setEquipment] = useState<EquipmentType | "">(exercise?.equipment ?? "");
+  const [primary, setPrimary] = useState(() => muscleCodes(exercise, "primary"));
+  const [secondary, setSecondary] = useState(() => muscleCodes(exercise, "secondary"));
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -149,6 +160,62 @@ export default function CustomExerciseDialog({
   function setSavingState(next: boolean) {
     savingRef.current = next;
     setSaving(next);
+  }
+
+  function send(method: "POST" | "PUT", request: CustomExerciseRequest) {
+    return fetch(CUSTOM_EXERCISE_API_PATH, {
+      method,
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+  }
+
+  /** A repeated edit with the same values is safe, so it needs no attempt ID. */
+  async function update({ onUpdated }: EditProps, request: CustomExerciseRequest) {
+    try {
+      const response = await send("PUT", request);
+      const body: unknown = await response.json();
+      const result = response.ok ? parseCustomExerciseUpdateResponse(body, request.exerciseId) : null;
+      if (result) {
+        savingRef.current = false;
+        onUpdated(result);
+        return;
+      }
+      setFailure(readFailure(body));
+    } catch {
+      setFailure({ message: RETRY_MESSAGE, requestId: null });
+    }
+    setSavingState(false);
+  }
+
+  async function create({ unansweredAttemptsRef, onCreated }: CreateProps, request: CustomExerciseRequest) {
+    const { exerciseId } = request;
+    const nameKey = request.name.toLowerCase();
+    try {
+      const response = await send("POST", request);
+      const body: unknown = await response.json();
+      const created = response.ok ? parseCustomExerciseResponse(body, exerciseId) : null;
+      if (created) {
+        savingRef.current = false;
+        onCreated(created);
+        return;
+      }
+      const next = readFailure(body);
+      if (response.ok || response.status >= 500) unansweredAttemptsRef.current.set(exerciseId, nameKey);
+      // A stored exercise answers its own ID with success, so this attempt was not saved.
+      if (response.status === 409) unansweredAttemptsRef.current.delete(exerciseId);
+      setFailure(
+        response.status === 409 && [...unansweredAttemptsRef.current.values()].includes(nameKey)
+          ? { ...next, message: MAYBE_SAVED_MESSAGE }
+          : next,
+      );
+    } catch {
+      unansweredAttemptsRef.current.set(exerciseId, nameKey);
+      setFailure({ message: RETRY_MESSAGE, requestId: null });
+    }
+    setSavingState(false);
   }
 
   async function submit(event: SyntheticEvent) {
@@ -175,44 +242,18 @@ export default function CustomExerciseDialog({
       primaryMuscles: [...primary].sort(),
       secondaryMuscles: [...secondary].sort(),
     };
-    // The same values keep their ID, so a retry after a lost answer finds the stored exercise. Changed values need a
-    // new ID, because the database answers with the stored exercise for the same ID and name.
-    const exerciseId = getAttemptId(JSON.stringify(values));
-    const request: CustomExerciseRequest = { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId, ...values };
-
     submitFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const nameKey = normalizedName.toLowerCase();
     setSavingState(true);
     setFailure(null);
-    try {
-      const response = await fetch(CUSTOM_EXERCISE_API_PATH, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-        signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
-      });
-      const body: unknown = await response.json();
-      const exercise = response.ok ? parseCustomExerciseResponse(body, exerciseId) : null;
-      if (exercise) {
-        savingRef.current = false;
-        onCreated(exercise);
-        return;
-      }
-      const next = readFailure(body);
-      if (response.ok || response.status >= 500) unansweredAttemptsRef.current.set(exerciseId, nameKey);
-      // A stored exercise answers its own ID with success, so this attempt was not saved.
-      if (response.status === 409) unansweredAttemptsRef.current.delete(exerciseId);
-      setFailure(
-        response.status === 409 && [...unansweredAttemptsRef.current.values()].includes(nameKey)
-          ? { ...next, message: MAYBE_SAVED_MESSAGE }
-          : next,
-      );
-    } catch {
-      unansweredAttemptsRef.current.set(exerciseId, nameKey);
-      setFailure({ message: RETRY_MESSAGE, requestId: null });
+
+    if (props.exercise) {
+      await update(props, { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId: props.exercise.id, ...values });
+      return;
     }
-    setSavingState(false);
+    // The same values keep their ID, so a retry after a lost answer finds the stored exercise. Changed values need a
+    // new ID, because the database answers with the stored exercise for the same ID and name.
+    const exerciseId = props.getAttemptId(JSON.stringify(values));
+    await create(props, { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId, ...values });
   }
 
   return (
@@ -235,7 +276,7 @@ export default function CustomExerciseDialog({
     >
       <form className="space-y-5 p-5 sm:p-6" noValidate onSubmit={(event) => void submit(event)}>
         <h2 id="custom-exercise-title" className="text-xl font-bold">
-          Create exercise
+          {exercise ? "Edit exercise" : "Create exercise"}
         </h2>
         <fieldset disabled={saving} className="min-w-0 space-y-5">
           <label className="block text-sm font-semibold text-white">
