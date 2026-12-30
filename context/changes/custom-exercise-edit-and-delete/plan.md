@@ -299,11 +299,11 @@ old code shows deleted exercises in the list again, but a new workout with them 
 
 #### Automated
 
-- [x] 3.1 UI tests pass with the new edit, delete, draft, and recovery cases
-- [x] 3.2 Node tests pass
-- [x] 3.3 Browser tests pass
-- [x] 3.4 Lint passes
-- [x] 3.5 Build passes
+- [x] 3.1 UI tests pass with the new edit, delete, draft, and recovery cases — f7ca964
+- [x] 3.2 Node tests pass — f7ca964
+- [x] 3.3 Browser tests pass — f7ca964
+- [x] 3.4 Lint passes — f7ca964
+- [x] 3.5 Build passes — f7ca964
 
 #### Manual
 
