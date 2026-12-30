@@ -51,7 +51,14 @@ export default function WorkoutCatalogueExerciseCard({
       <div className="flex min-w-0 flex-col gap-3">
         <div className="w-full min-w-0">
           <h3 className="font-semibold wrap-break-word text-white">{exercise.name}</h3>
-          <p className="mt-1 text-xs text-purple-200 uppercase">{formatLabel(exercise.equipment)}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-purple-200 uppercase">
+            {formatLabel(exercise.equipment)}
+            {exercise.isCustom && (
+              <span className="rounded-full border border-emerald-300/40 px-2 py-0.5 font-semibold text-emerald-200">
+                Custom
+              </span>
+            )}
+          </p>
           {exercise.muscles.length > 0 && (
             <ul className="mt-3 flex w-full flex-wrap gap-2" aria-label={`${exercise.name} muscle groups`}>
               {exercise.muscles.map((muscle) => {

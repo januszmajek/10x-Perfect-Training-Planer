@@ -217,6 +217,11 @@ function historyAwareProviderFailure(code: OpenRouterFailureCode): AiGenerationF
   return failure(code === "timeout" ? "timeout" : "provider_unavailable", "service", `PROVIDER_${code.toUpperCase()}`);
 }
 
+/** AI selects only preset exercises. A custom exercise can stay in a draft as a kept exercise. */
+function presetExercises(catalogue: readonly CatalogueExercise[]): CatalogueExercise[] {
+  return catalogue.filter(({ isCustom }) => !isCustom);
+}
+
 /** Every re-roll item and exclusion must name a catalogue exercise from this request's own catalogue load. */
 function validateRerollCatalogue(
   reroll: AiWorkoutReroll,
@@ -434,6 +439,7 @@ export async function generateColdStartAiWorkout(
     if (!catalogue.ok) return mapWorkoutFailure(catalogue);
     catalogueData = catalogue.data;
   }
+  catalogueData = presetExercises(catalogueData);
   // A Mark-all re-roll avoids the exercises on screen whenever the rest of the catalogue can still form a workout.
   if (command.reroll) catalogueData = coldStartVarietyCatalogue(catalogueData, command.reroll);
 
@@ -469,7 +475,7 @@ async function generateColdStartPartialReroll(
 ): Promise<AiGenerationResult<GeneratedAiWorkout>> {
   const context = partialRerollContext(reroll, catalogue);
   const removed = new Set([...context.keptIds, ...context.markedIds, ...context.excludedIds]);
-  const pool = catalogue.filter(({ id }) => !removed.has(id));
+  const pool = presetExercises(catalogue).filter(({ id }) => !removed.has(id));
   const requiredCoverage = [...RECOMMENDATION_COVERAGES];
   const keptCoverage = [...new Set(context.keptExercises.flatMap(coverageOf))];
   const missingCoverage = coverageMissing(requiredCoverage, keptCoverage);

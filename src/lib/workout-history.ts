@@ -100,11 +100,11 @@ function historyFailure(technicalCode: string): WorkoutFailure {
 }
 
 async function loadHistoryMuscleOptions(client: WorkoutClient): Promise<WorkoutResult<MuscleOption[]>> {
-  const { data, error } = await client.from("exercise_muscle_groups").select("muscle_groups(code,name)").limit(100);
+  const { data, error } = await client.from("muscle_groups").select("code,name");
   if (error) return workoutFailure("persistence_failed", "database", error.code);
   const options = (data as unknown[]).flatMap<MuscleOption>((item) => {
-    if (!isRecord(item) || !isRecord(item.muscle_groups)) return [];
-    const { code, name } = item.muscle_groups;
+    if (!isRecord(item)) return [];
+    const { code, name } = item;
     return typeof code === "string" && typeof name === "string" && name.trim() ? [{ code, name }] : [];
   });
   const uniqueOptions = deduplicateHistoryMuscleOptions(options);

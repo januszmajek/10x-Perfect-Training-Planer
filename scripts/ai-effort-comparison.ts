@@ -66,6 +66,7 @@ export function loadSeededCatalogue(): CatalogueExercise[] {
     name: name.replaceAll("''", "'"),
     equipment: equipment as CatalogueExercise["equipment"],
     movementPattern: patterns.get(slug) ?? null,
+    isCustom: false,
     muscles: [...tags(primary, "primary"), ...tags(secondary, "secondary")],
   }));
 }

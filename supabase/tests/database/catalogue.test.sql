@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(26);
+select plan(27);
 
 select col_is_pk(
   'public',
@@ -12,7 +12,16 @@ select col_is_pk(
   'exercise muscle tags use the expected composite primary key'
 );
 select col_is_unique('public', 'exercises', 'slug', 'exercise slugs are unique');
-select col_is_unique('public', 'exercises', 'name', 'exercise names are unique');
+select ok(
+  pg_get_indexdef('public.exercises_preset_name_key'::regclass)
+    like 'CREATE UNIQUE INDEX % (lower(name)) WHERE (owner_id IS NULL)',
+  'preset names are unique without regard to letter case'
+);
+select ok(
+  pg_get_indexdef('public.exercises_owner_name_key'::regclass)
+    like 'CREATE UNIQUE INDEX % (owner_id, lower(name)) WHERE (owner_id IS NOT NULL)',
+  'custom names are unique for each owner without regard to letter case'
+);
 
 select ok(
   exists (
@@ -22,9 +31,9 @@ select ok(
       and conrelid = 'public.exercise_muscle_groups'::regclass
       and confrelid = 'public.exercises'::regclass
       and confupdtype = 'r'
-      and confdeltype = 'r'
+      and confdeltype = 'c'
   ),
-  'exercise tags restrict exercise updates and deletes'
+  'exercise tags restrict exercise updates and go with a deleted exercise'
 );
 select ok(
   exists (

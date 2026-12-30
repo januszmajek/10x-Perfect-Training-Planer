@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAiWorkoutPreferences } from "@/components/hooks/useAiWorkoutPreferences";
 import { useRerollSelection } from "@/components/hooks/useRerollSelection";
+import { useWorkoutCatalogue } from "@/components/hooks/useWorkoutCatalogue";
 import PlanReplacementDialog from "@/components/workouts/PlanReplacementDialog";
 import ReducedWorkoutConfirmationDialog from "@/components/workouts/ReducedWorkoutConfirmationDialog";
 import WorkoutDraftEditor from "@/components/workouts/WorkoutDraftEditor";
@@ -122,12 +123,13 @@ function responseFailure(response: AiWorkoutGenerationResponse | null): AiWorkou
 }
 
 export default function WorkoutBuilder({
-  catalogue,
+  catalogue: initialCatalogue,
   initialCurrentPlan,
   credentialConfigured,
   initialPreferences,
   initialCatalogueNavigation,
 }: Props) {
+  const { catalogue, addExercise } = useWorkoutCatalogue(initialCatalogue);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>([]);
   const [draftOrigin, setDraftOrigin] = useState<DraftOrigin>("manual");
   const [currentPlan, setCurrentPlan] = useState(initialCurrentPlan);
@@ -450,6 +452,7 @@ export default function WorkoutBuilder({
             ...interaction,
           });
         }}
+        onExerciseCreated={addExercise}
         onSave={startSave}
         onCancel={() => {
           if (!operationsPending) void openDashboard();

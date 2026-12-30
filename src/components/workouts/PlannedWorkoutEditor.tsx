@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useWorkoutCatalogue } from "@/components/hooks/useWorkoutCatalogue";
 import WorkoutDraftEditor from "@/components/workouts/WorkoutDraftEditor";
 import {
   areDraftsEqual,
@@ -59,7 +60,12 @@ async function readApiFailure(response: Response): Promise<ApiFailureEnvelope | 
   }
 }
 
-export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCatalogueNavigation }: Props) {
+export default function PlannedWorkoutEditor({
+  catalogue: initialCatalogue,
+  initialPlan,
+  initialCatalogueNavigation,
+}: Props) {
+  const { catalogue, addExercise } = useWorkoutCatalogue(initialCatalogue);
   const initialDraft = useMemo(() => createDraftFromCurrentPlan(initialPlan.exercises), [initialPlan.exercises]);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>(initialDraft);
   const [baseline, setBaseline] = useState<ManualWorkoutDraftItem[]>(initialDraft);
@@ -214,6 +220,7 @@ export default function PlannedWorkoutEditor({ catalogue, initialPlan, initialCa
           setError(null);
           setRequestId(null);
         }}
+        onExerciseCreated={addExercise}
         onSave={() => {
           if (conflictPlan) setConflictDialogOpen(true);
           else handleSave();

@@ -1,8 +1,9 @@
 ---
 project: "Perfect Training Planner"
-version: 2
+version: 3
 status: locked
 created: 2026-05-30
+updated: 2026-12-29
 context_type: greenfield
 product_type: web_app
 target_scale:
@@ -84,6 +85,25 @@ The end-to-end planning loop works:
 - **When** I click "Mark done"
 - **Then** the workout moves out of "planned" into history, and the next AI proposal takes this session into account
 
+### US-05: Create and use a custom exercise (post-MVP, M-02)
+
+- **Given** I am logged in and an exercise that I do is not in the preset catalogue
+- **When** I create a custom exercise with a name, equipment, and at least one primary muscle group
+- **Then** only I can see it, and I can add it to a manually planned workout
+- **And** after I mark that workout done, the exercise appears in my history and its muscle groups count toward recovery
+
+### US-06: Edit or delete a custom exercise (post-MVP, M-02)
+
+- **Given** I have a custom exercise that is part of a completed workout
+- **When** I delete the custom exercise
+- **Then** I can no longer pick it for a workout, and my history still shows it
+
+### US-07: AI proposal with custom exercises (post-MVP, M-02)
+
+- **Given** I am logged in and have a recovery-compatible custom exercise
+- **When** I click "Propose workout"
+- **Then** the AI proposer can select that exercise under the same recovery and preference rules as a preset exercise
+
 ## Functional Requirements
 
 ### Authentication
@@ -100,6 +120,13 @@ The end-to-end planning loop works:
 - FR-003: User can browse the seeded preset exercise catalogue with search and filter (multi-select muscle groups, equipment). Priority: must-have
   > Socrates: stands as written. Multi-select on muscle groups is required
   > because most compound lifts hit 2–3 groups.
+
+### Custom exercises (post-MVP, M-02)
+
+- FR-019: User can create a custom exercise with a name, equipment, and primary and optional secondary muscle groups. Only its owner can see it. Priority: must-have
+- FR-020: User can use their custom exercises in the manual builder and in planned workouts. Search, filters, recovery windows, and history treat them the same as preset exercises. Priority: must-have
+- FR-021: User can edit and delete their own custom exercises. A deleted exercise is no longer available for new selections, but workouts that already contain it stay complete. Preset exercises stay read-only. Priority: must-have
+- FR-022: The AI proposer can select the user's custom exercises under the same recovery, preference, and size rules as preset exercises. Until this requirement is delivered, AI proposals select only preset exercises. Priority: must-have
 
 ### Workout planning — AI proposer
 
@@ -165,7 +192,7 @@ The end-to-end planning loop works:
 
 ## Non-Functional Requirements
 
-- **Privacy**: a user's workouts, history, exercise preferences, proposal events, and API key are never visible to any other user. The API key is stored encrypted at rest. Explicit exercise preferences are removed with the account; raw proposal events are automatically deleted after at most 90 days.
+- **Privacy**: a user's workouts, history, custom exercises, exercise preferences, proposal events, and API key are never visible to any other user. The API key is stored encrypted at rest. Explicit exercise preferences are removed with the account; raw proposal events are automatically deleted after at most 90 days.
 - **AI responsiveness**: the application does not impose an artificial generation deadline. It records only sanitized elapsed duration for diagnostics; provider or runtime interruptions remain retryable and preserve the user's current draft.
 - **Data durability**: once a workout is saved as planned or marked done, it is never silently lost.
 - **Browser support**: works on the last 2 versions of Chrome, Firefox, Safari, and Edge.
@@ -181,7 +208,7 @@ History-aware AI proposals normally contain 5–7 exercises. A reduced 3–4 exe
 **Inputs the rule consumes (user-facing)**:
 
 - The user's recent completed workouts (which exercises, when, which muscle groups they target).
-- The user's preset exercise catalogue (with canonical muscle-group tags per exercise).
+- The preset exercise catalogue (with canonical muscle-group tags per exercise) and, from M-02, the user's own custom exercises (with muscle-group tags set by the user).
 - The recovery-window policy (per-muscle-group hours; a default constant in MVP, may become user-tunable later).
 
 **Output**: a candidate set of exercises (and sets/reps in the AI flow) the user can accept, edit, or reject before saving as a planned workout.
@@ -208,7 +235,8 @@ History-aware AI proposals normally contain 5–7 exercises. A reduced 3–4 exe
 - **No analytics dashboards** (volume curves, PR tracking, progress trends). History is a list, not a chart.
 - **No in-gym real-time exercise substitution** when equipment is busy. This is a _planning_ tool, not an in-session companion.
 - **No hosted/paid AI** — BYOK only. The app does not pay for or proxy any AI inference.
-- **No custom exercise CRUD in MVP** — deferred to v1.1. MVP uses the seeded preset catalogue only.
+- **No custom exercises in the MVP (M-01)** — the MVP used the seeded preset catalogue only. Milestone M-02 adds them through FR-019 to FR-022.
+- **No sharing of custom exercises between users** — each custom exercise stays private to its owner.
 - **No favorites in MVP** — deferred to v1.1.
 - **No online-learning recommender or contextual bandit in MVP** — proposal events support evaluation and later learning, while current ranking remains deterministic and explainable.
 - **No CSV export in MVP** — deferred to v1.1.

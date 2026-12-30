@@ -29,6 +29,10 @@ of truth; generated TypeScript types expose that schema to application code.
 22. `supabase/migrations/20260909120000_deduplicate_ai_workout_exposure.sql`
 23. `supabase/migrations/20260909130000_allow_ai_workout_proposal_lineage_rerolls.sql`
 24. `supabase/migrations/20260910130000_remove_ai_provider_key_metadata.sql`
+25. `supabase/migrations/20261225120000_index_workout_history_order.sql`
+26. `supabase/migrations/20261225150000_index_ai_proposal_event_cascade.sql`
+27. `supabase/migrations/20261226100000_find_completed_workouts.sql`
+28. `supabase/migrations/20261230100000_add_custom_exercises.sql`
 
 Production catalogue data belongs in the second migration. `supabase/seed.sql` is only for non-sensitive local
 fixtures and must not contain data required by production.
@@ -52,8 +56,8 @@ fixtures and must not contain data required by production.
 | Table                                 | Primary key                                | Load-bearing columns and relationships                                                              |
 | ------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | `muscle_groups`                       | `code`                                     | `name`, `category`, `recovery_hours`                                                                |
-| `exercises`                           | `id`                                       | unique `slug`, unique `name`, `equipment`, nullable curated `movement_pattern`                      |
-| `exercise_muscle_groups`              | `exercise_id`, `muscle_group_code`, `role` | restrictive references to `exercises.id` and `muscle_groups.code`                                   |
+| `exercises`                           | `id`                                       | nullable `owner_id`, nullable `slug`, `name`, `equipment`, nullable curated `movement_pattern`      |
+| `exercise_muscle_groups`              | `exercise_id`, `muscle_group_code`, `role` | cascading reference to `exercises.id`, restrictive reference to `muscle_groups.code`                |
 | `workouts`                            | `id`                                       | `user_id` → `auth.users.id`, `status`, immutable `origin`, `revision`, `created_at`, `completed_at` |
 | `workout_exercises`                   | `id`                                       | `workout_id`, `exercise_id`, `position`, `sets`, `reps`                                             |
 | `ai_provider_keys`                    | `user_id`                                  | `provider`, `ciphertext`, `iv`, `encryption_key_version`, timestamps                                |
@@ -75,7 +79,40 @@ Recovery is 72 hours for `lats`, `upper_back`, `lower_back`, `quads`, `hamstring
 
 `exercises.movement_pattern` is curated only for qualifying upper-body compound movements: `push` and `pull` are
 database taxonomy, not names or model inference. Lower-body, core, isolation, and unclassified movements remain null.
-Authenticated users may read this field but cannot mutate it with the rest of the catalogue.
+Authenticated users may read this field on the exercises that they can see, but cannot mutate it with the rest of
+the catalogue. It is always null for a custom exercise.
+
+## Exercise ownership and custom exercises
+
+- `exercises.owner_id` null marks a preset. A non-null value references `auth.users.id` (cascade on account deletion)
+  and marks a private custom exercise. A check requires a `slug` for a preset and no `slug` for a custom exercise.
+- Names are unique without regard to letter case among presets, and separately for each owner. Two users can use the
+  same custom name. A custom name has 1–80 characters, single spaces, no spaces at the ends, and no control
+  characters. The create function also rejects the name of a preset. Nothing checks a later preset against custom
+  names, so a new preset can have the same name as an existing custom exercise.
+- Read access: presets and the caller's own exercises, and the muscle tags of exactly those exercises. Catalogue
+  tables stay `select` only for clients.
+- Foreign keys ignore RLS, so every write path that receives an exercise ID must require a visible exercise. The
+  `workout_exercises` insert and update policies do this for direct writes and the `SECURITY INVOKER` save functions.
+  The `SECURITY DEFINER` preference, proposal-recording, and proposal-event functions check it themselves and raise
+  `AR003`.
+- Account deletion removes the owner's custom exercises and their tags. `workout_exercises.exercise_id` stays
+  restrictive. The `clear_deleted_owner_exercise_references` trigger on `public.exercises` first removes the workouts,
+  proposals, and preferences of the deleted owner, because Postgres does not guarantee the order of the cascades.
+- `public.create_custom_exercise(p_exercise_id uuid, p_name text, p_equipment public.equipment_type,
+p_primary_muscles text[], p_secondary_muscles text[])` returns the exercise UUID. It is a `SECURITY INVOKER` wrapper
+  of a private `SECURITY DEFINER` function with an empty `search_path`, and only `authenticated` may execute it. It
+  writes the exercise and its tags in one transaction and derives the owner from `auth.uid()`.
+- It needs at least one primary muscle; every code must exist and occur once across both lists. Errors are `CE001`
+  (`name_taken`), `CE003` (`validation_failed`), and `CE004` (`unauthenticated`).
+- A repeated call with the same ID, owner, and name returns the ID and changes nothing, also when the equipment or
+  muscles differ. A client must use a new ID when any value changes. An ID that exists in any other form raises
+  `CE003`.
+- `POST /api/exercises/custom` is the application write path. It accepts exactly `version` (1), `exerciseId`, `name`,
+  `equipment`, `primaryMuscles`, and `secondaryMuscles`, answers 201 with `{ exercise }`, and maps `name_taken` to 409.
+- AI candidates are presets only, in cold start and in history-aware generation. Custom exercises still count as
+  completed history for recovery, and a partial re-roll can keep them. The name of a kept custom exercise goes to the
+  AI provider as data.
 
 ## Recovery-aware manual builder
 
@@ -103,7 +140,8 @@ Authenticated users may read this field but cannot mutate it with the rest of th
   permitted direct assignment into exactly `OLD.revision + 1`. RLS limits direct advances to the owner's planned row.
 - `workout_exercises.position`, `(workout_id, position)`, and `(workout_id, exercise_id)` enforce ordered,
   non-duplicated prescriptions; `sets` and `reps` are positive integers.
-- Authenticated users can read the catalogue but cannot mutate it. Anonymous users have no catalogue access.
+- Authenticated users can read preset exercises and their own custom exercises, but cannot write the catalogue tables
+  directly. Anonymous users have no catalogue access.
 - RLS restricts workout and workout-exercise reads and writes to the owning authenticated user; child writes also
   require a `planned` parent.
 
@@ -291,6 +329,7 @@ p_expected_workout_id uuid, p_expected_revision integer)` is the distinct, non-o
 - Generated database types: `src/types/database.types.ts`
 - Typed SSR client: `src/lib/supabase.ts`
 - Catalogue pgTAP contract: `supabase/tests/database/catalogue.test.sql`
+- Custom exercise ownership and RPC pgTAP contract: `supabase/tests/database/custom_exercises.test.sql`
 - Workout/RLS pgTAP contract: `supabase/tests/database/workout_lifecycle.test.sql`
 - Workout lifecycle concurrency contract: `supabase/tests/database/workout_lifecycle_concurrency.test.sh`
 - Manual-workout RPC pgTAP contract: `supabase/tests/database/manual_workout_mutation.test.sql`

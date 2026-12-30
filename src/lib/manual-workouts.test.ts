@@ -22,6 +22,10 @@ function query(result: unknown, actions: unknown[]) {
       actions.push(["limit", value]);
       return chain;
     },
+    range(from: number, to: number) {
+      actions.push(["range", from, to]);
+      return chain;
+    },
     maybeSingle() {
       actions.push(["maybeSingle"]);
       return Promise.resolve(result);
@@ -53,6 +57,7 @@ void test("loads only the authenticated owner's bounded completed recovery histo
                     name: "Bench Press",
                     equipment: "barbell",
                     movement_pattern: "push",
+                    owner_id: null,
                     exercise_muscle_groups: [
                       {
                         muscle_group_code: "chest",
@@ -122,6 +127,7 @@ function catalogueRow(recoveryHours: number) {
     name: "Bench Press",
     equipment: "barbell",
     movement_pattern: "push",
+    owner_id: null,
     exercise_muscle_groups: [
       {
         muscle_group_code: "chest",
@@ -161,7 +167,7 @@ void test("starts the catalogue, plan, and recovery reads before any of them fin
 
   void loadWorkoutBuilderData(client as never, USER_ID);
 
-  assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["limit", 200])));
+  assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["range", 0, 499])));
   assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["eq", "status", "planned"])));
   assert.ok(actions.some((action) => JSON.stringify(action) === JSON.stringify(["eq", "status", "completed"])));
 });

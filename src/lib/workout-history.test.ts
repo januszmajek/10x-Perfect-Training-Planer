@@ -29,7 +29,7 @@ void test("builds one required inner membership path per selected muscle", () =>
   );
 });
 
-const MUSCLES = [{ muscle_groups: { code: "chest", name: "Chest" } }];
+const MUSCLES = [{ code: "chest", name: "Chest" }];
 
 function historyClient(options: unknown, membership: unknown) {
   const started: string[] = [];
@@ -54,7 +54,7 @@ void test("starts the muscle options and the history query together", () => {
   const pending = new Promise(() => undefined);
   const { client, started } = historyClient(pending, pending);
   void loadHistoryWithMuscleOptions(client, "user", new URLSearchParams("muscle=chest"), false);
-  assert.deepEqual(started.sort(), ["exercise_muscle_groups", "workouts"]);
+  assert.deepEqual(started.sort(), ["muscle_groups", "workouts"]);
 });
 
 void test("returns the options without waiting for a history query that the caller may reject", async () => {
@@ -72,6 +72,16 @@ void test("does not query history for a URL that no set of muscle options can ma
     const { client, started } = historyClient({ data: MUSCLES, error: null }, null);
     const result = await loadHistoryWithMuscleOptions(client, "user", new URLSearchParams(search), rejectUnknown);
     assert.equal(result.history, null);
-    assert.deepEqual(started, ["exercise_muscle_groups"]);
+    assert.deepEqual(started, ["muscle_groups"]);
   }
+});
+
+void test("reads the muscle options from the muscle groups, sorted by name", async () => {
+  const rows = [
+    { code: "triceps", name: "Triceps" },
+    { code: "chest", name: "Chest" },
+  ];
+  const { client } = historyClient({ data: rows, error: null }, { data: [], error: null });
+  const result = await loadHistoryWithMuscleOptions(client, "user", new URLSearchParams(), false);
+  assert.deepEqual(result.options, { ok: true, data: [rows[1], rows[0]] });
 });

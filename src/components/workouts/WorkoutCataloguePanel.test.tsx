@@ -21,6 +21,7 @@ function renderPanel(overrides: Partial<ComponentProps<typeof WorkoutCataloguePa
       onOpenFilters={callbacks.onOpenFilters}
       onOrderChange={callbacks.onOrderChange}
       onSelectExercise={callbacks.onSelectExercise}
+      onCreateExercise={callbacks.onCreateExercise}
       order="ready-first"
       pending={false}
       replacingIndex={null}

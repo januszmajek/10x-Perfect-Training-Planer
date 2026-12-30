@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import CustomExerciseDialog from "@/components/workouts/CustomExerciseDialog";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
 import WorkoutCataloguePanel from "@/components/workouts/WorkoutCataloguePanel";
 import WorkoutDraftPanel, { type RerollSelectionControls } from "@/components/workouts/WorkoutDraftPanel";
@@ -6,6 +7,7 @@ import { getAiWorkoutDraftInteraction, type AiWorkoutDraftInteraction } from "@/
 import {
   addDraftItem,
   filterCatalogue,
+  MAX_WORKOUT_EXERCISES,
   moveDraftItem,
   removeDraftItem,
   replaceDraftItem,
@@ -35,6 +37,8 @@ interface Props<T extends CatalogueExercise> {
   onInteraction?: (interaction: AiWorkoutDraftInteraction) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** The parent adds the exercise to `catalogue` in the same update as the draft change. */
+  onExerciseCreated: (exercise: CatalogueExercise) => void;
 }
 
 export default function WorkoutDraftEditor<T extends CatalogueExercise>({
@@ -52,11 +56,19 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   onInteraction,
   onSave,
   onCancel,
+  onExerciseCreated,
 }: Props<T>) {
   const [catalogueNavigation, setCatalogueNavigation] = useState(initialCatalogueNavigation);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const [createRequest, setCreateRequest] = useState<{ initialName: string } | null>(null);
+  const [listOnlyName, setListOnlyName] = useState<string | null>(null);
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
+  const createOpenerRef = useRef<HTMLElement | null>(null);
+  // Outlives the dialog, so a retry after the user closed and opened it again sends the same ID.
+  const createAttemptIdsRef = useRef(new Map<string, string>());
+  const unansweredCreatesRef = useRef(new Map<string, string>());
   const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
   const exercisesById = useMemo(() => new Map(catalogue.map((exercise) => [exercise.id, exercise])), [catalogue]);
   const filteredCatalogue = useMemo(
@@ -135,6 +147,39 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
     onChange(addDraftItem(draft, exerciseId));
   }
 
+  useEffect(() => {
+    const opener = createOpenerRef.current;
+    if (createRequest || !opener) return;
+    createOpenerRef.current = null;
+    // The button of the empty state goes away when the new exercise matches the search.
+    (opener.isConnected ? opener : createTriggerRef.current)?.focus();
+  }, [createRequest]);
+
+  function openCreateDialog(initialName: string, opener: HTMLElement) {
+    createOpenerRef.current = opener;
+    setListOnlyName(null);
+    setCreateRequest({ initialName });
+  }
+
+  function addCreatedExercise(exercise: CatalogueExercise) {
+    // The next create with the same values is a new exercise, so the server must report the name as taken.
+    // The other attempts keep their IDs, because the server can have saved one whose answer was lost.
+    for (const [values, id] of createAttemptIdsRef.current) {
+      if (id === exercise.id) createAttemptIdsRef.current.delete(values);
+    }
+    unansweredCreatesRef.current.delete(exercise.id);
+    onExerciseCreated(exercise);
+    if (replacingIndex === null && draft.length >= MAX_WORKOUT_EXERCISES) setListOnlyName(exercise.name);
+    else selectExercise(exercise.id);
+    setCreateRequest(null);
+  }
+
+  function getAttemptId(values: string): string {
+    const exerciseId = createAttemptIdsRef.current.get(values) ?? crypto.randomUUID();
+    createAttemptIdsRef.current.set(values, exerciseId);
+    return exerciseId;
+  }
+
   function removeItem(index: number, exerciseId: string) {
     const interaction = getAiWorkoutDraftInteraction(originalProposalExerciseIdSet, { type: "remove", exerciseId });
     if (interaction) onInteraction?.(interaction);
@@ -206,6 +251,14 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
             setCatalogueNavigation((current) => ({ ...current, recoveryOrder }));
           }}
           onSelectExercise={selectExercise}
+          createTriggerRef={createTriggerRef}
+          onCreateExercise={openCreateDialog}
+          search={catalogueNavigation.search}
+          createNotice={
+            listOnlyName !== null && draft.length >= MAX_WORKOUT_EXERCISES
+              ? `Your workout already has ${MAX_WORKOUT_EXERCISES} exercises, so “${listOnlyName}” was only added to the exercise list.`
+              : null
+          }
         />
         <WorkoutDraftPanel
           draft={draft}
@@ -233,6 +286,18 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           onCancel={onCancel}
         />
       </div>
+      {createRequest && (
+        <CustomExerciseDialog
+          initialName={createRequest.initialName}
+          muscles={muscleOptions}
+          getAttemptId={getAttemptId}
+          unansweredAttemptsRef={unansweredCreatesRef}
+          onCreated={addCreatedExercise}
+          onClose={() => {
+            setCreateRequest(null);
+          }}
+        />
+      )}
     </div>
   );
 }

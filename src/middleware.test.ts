@@ -174,6 +174,7 @@ test.each(PAGES)("starts only the reads of %s before Auth answers, and runs the 
 test.each([
   ["/api/workouts/planned", "PUT"],
   ["/api/workouts/history", "GET"],
+  ["/api/exercises/custom", "POST"],
   ["/api/account/ai-key", "POST"],
   ["/dashboard", "POST"],
   ["/dashboard", "HEAD"],
@@ -332,6 +333,14 @@ test("opens at most 6 connections, and a lower limit changes only the time", asy
     "/history": 3,
     "/history?muscle=chest": 3,
   });
+});
+
+test("lets the JSON routes answer a request without a session", async () => {
+  for (const pathname of ["/api/workouts/planned", "/api/exercises/custom"]) {
+    const { body, location } = await request(pathname, "", "POST");
+    expect(location).toBeNull();
+    expect(body).toBe("no user");
+  }
 });
 
 test("does not check the session on routes that do not use the user", async () => {

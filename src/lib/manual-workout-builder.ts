@@ -31,6 +31,8 @@ export interface CatalogueExercise {
   equipment: EquipmentType;
   movementPattern: ExerciseMovementPattern | null;
   muscles: CatalogueMuscleTag[];
+  /** True for an exercise that the signed-in user created. AI flows never select it. */
+  isCustom: boolean;
 }
 
 export interface ManualWorkoutDraftItem {
