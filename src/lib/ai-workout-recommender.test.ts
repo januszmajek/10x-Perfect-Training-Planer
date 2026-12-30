@@ -333,26 +333,110 @@ void test("a completed custom exercise makes a preset for the same muscle recove
   assert.equal(result.readyCandidates.length, catalogue.length - 1);
 });
 
-void test("a ready and liked custom exercise is never a candidate and does not count as ready", () => {
+void test("a custom exercise follows the preset rules for ready counts, Like and Don't recommend", () => {
   const customs = [customExercise(20), customExercise(21), customExercise(22)];
-  const customIds = customs.map((custom) => custom.id);
-  const result = recommendHistoryAwareWorkout({
-    catalogue: [...catalogue.slice(0, 4), ...customs],
-    completions: [completion(id(1)), ...customIds.map((customId) => completion(customId, 96, 20))],
-    preferences: new Map(customIds.map((customId) => [customId, "liked" as const])),
+  const input = {
+    catalogue: [...catalogue.slice(0, 2), ...customs],
+    completions: [completion(id(1)), completion(id(2))],
     now: NOW,
+  };
+  const liked = recommendHistoryAwareWorkout({ ...input, preferences: new Map([[id(21), "liked" as const]]) });
+  assert.equal(liked.accountReadyCount, 5);
+  assert.deepEqual(liked.decision, { kind: "normal", requestedExerciseCount: { min: 5, max: 7 } });
+  assert.deepEqual(liked.shortlist.find((candidate) => candidate.id === id(21))?.reasons, ["liked"]);
+
+  const rejected = recommendHistoryAwareWorkout({
+    ...input,
+    preferences: new Map([[id(21), "dont_suggest" as const]]),
   });
-  for (const list of [result.readyCandidates, result.shortlist]) {
-    assert.equal(
-      list.some((candidate) => candidate.isCustom),
-      false,
-    );
-  }
-  assert.equal(result.accountReadyCount, 4);
-  assert.deepEqual(result.decision, { kind: "reduced_confirmation_required", availableExerciseCount: 4 });
+  assert.equal(
+    rejected.readyCandidates.some((candidate) => candidate.id === id(21)),
+    false,
+  );
+  assert.deepEqual(rejected.decision, { kind: "reduced_confirmation_required", availableExerciseCount: 4 });
 });
 
-void test("a history of only custom exercises still gives preset picks and keeps familiarity", () => {
+void test("a liked custom exercise gets the preset boost", () => {
+  const custom = customExercise(20);
+  const result = recommendHistoryAwareWorkout({
+    catalogue: [...catalogue, custom],
+    completions: [completion(id(1)), completion(custom.id)],
+    preferences: new Map([[custom.id, "liked"]]),
+    now: NOW,
+  });
+  assert.equal(result.readyCandidates[0].id, custom.id);
+});
+
+void test("a recovering custom exercise is not a candidate", () => {
+  const custom = customExercise(20);
+  const result = recommendHistoryAwareWorkout({
+    catalogue: [...catalogue, custom],
+    completions: [completion(custom.id, 1)],
+    preferences: new Map([[custom.id, "liked"]]),
+    now: NOW,
+  });
+  assert.equal(
+    result.readyCandidates.some((candidate) => candidate.id === custom.id),
+    false,
+  );
+});
+
+void test("a custom push or pull fills its coverage alone, and one without a direction does not", () => {
+  const lower = [catalogue[2], catalogue[3]];
+  for (const movementPattern of ["push", "pull", "neither", null] as const) {
+    const custom = { ...customExercise(20), movementPattern };
+    const result = recommendHistoryAwareWorkout({
+      catalogue: [...lower, custom],
+      completions: [completion(custom.id)],
+      preferences: new Map(),
+      now: NOW,
+    });
+    assert.ok(result.shortlist.some((candidate) => candidate.id === custom.id));
+    const directed = movementPattern === "push" || movementPattern === "pull";
+    assert.deepEqual(result.feasibleCoverage, [
+      "lower_body",
+      "core",
+      ...(directed ? [`upper_body_${movementPattern}`] : []),
+    ]);
+  }
+});
+
+void test('"neither" and null give no movement similarity', () => {
+  const similarityTo = (movementPattern: CatalogueExercise["movementPattern"]) => {
+    const completed = { ...customExercise(20), movementPattern };
+    const unseen = { ...customExercise(21), movementPattern };
+    const result = recommendHistoryAwareWorkout({
+      catalogue: [completed, unseen],
+      completions: [completion(completed.id)],
+      preferences: new Map(),
+      now: NOW,
+    });
+    return result.readyCandidates.find((candidate) => candidate.id === unseen.id)?.similarityScore;
+  };
+  assert.equal(similarityTo("neither"), similarityTo(null));
+  assert.equal(similarityTo("neither"), 0.15);
+  assert.equal(similarityTo("push"), 0.35);
+});
+
+void test("one custom exercise that is the only source of two coverages is selected once", () => {
+  const custom: CatalogueExercise = {
+    ...customExercise(20),
+    muscles: [
+      { code: "quads", name: "Quads", category: "lower_body", role: "primary", recoveryHours: 72 },
+      { code: "abs", name: "Abs", category: "core", role: "primary", recoveryHours: 48 },
+    ],
+  };
+  const result = recommendHistoryAwareWorkout({
+    catalogue: [catalogue[0], catalogue[1], custom],
+    completions: [completion(id(1))],
+    preferences: new Map(),
+    now: NOW,
+  });
+  assert.deepEqual(result.feasibleCoverage, ["lower_body", "core", "upper_body_push", "upper_body_pull"]);
+  assert.deepEqual(result.shortlist.map((candidate) => candidate.id).sort(), [id(1), id(2), custom.id]);
+});
+
+void test("a history of only custom exercises offers them and presets", () => {
   const customs = [customExercise(20), customExercise(21), customExercise(22)];
   const result = recommendHistoryAwareWorkout({
     catalogue: [...catalogue, ...customs],
@@ -361,19 +445,14 @@ void test("a history of only custom exercises still gives preset picks and keeps
     now: NOW,
   });
   assert.equal(result.decision.kind, "normal");
-  assert.ok(result.shortlist.length >= 5);
-  assert.equal(
-    result.shortlist.some((candidate) => candidate.isCustom),
-    false,
-  );
-  // The barbell that the custom exercises share with each preset is the only similarity.
-  assert.ok(result.readyCandidates.every((candidate) => candidate.similarityScore > 0));
+  assert.equal(result.accountReadyCount, catalogue.length + customs.length);
+  assert.ok(customs.every((custom) => result.shortlist.some((candidate) => candidate.id === custom.id)));
+  assert.ok(result.shortlist.some((candidate) => !candidate.isCustom));
   assert.deepEqual([...result.neverCompletedIds].sort(), catalogue.map((preset) => preset.id).sort());
 });
 
 void test("a deleted exercise is never a candidate and still counts for recovery and familiarity", () => {
-  // Not marked as custom, so only the deleted rule can keep it out.
-  const deleted: CatalogueExercise = { ...customExercise(20, "muscle-1"), isCustom: false, isDeleted: true };
+  const deleted: CatalogueExercise = { ...customExercise(20, "muscle-1"), isDeleted: true };
   const completed = recommendHistoryAwareWorkout({
     catalogue: [...catalogue, deleted],
     completions: [completion(deleted.id, 1)],

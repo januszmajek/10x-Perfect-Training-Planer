@@ -31,7 +31,7 @@ export interface CatalogueExercise {
   equipment: EquipmentType;
   movementPattern: ExerciseMovementPattern | null;
   muscles: CatalogueMuscleTag[];
-  /** True for an exercise that the signed-in user created. AI flows never select it. */
+  /** True for an exercise that the signed-in user created. */
   isCustom: boolean;
   /** True for a deleted custom exercise. Saved workouts keep it, and no new selection can contain it. */
   isDeleted: boolean;
