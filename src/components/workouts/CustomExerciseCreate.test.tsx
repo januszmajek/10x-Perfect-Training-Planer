@@ -20,7 +20,7 @@ const created = (request: CustomExerciseRequest) =>
         id: request.exerciseId,
         name: request.name,
         equipment: request.equipment,
-        movementPattern: null,
+        movementPattern: request.movementPattern,
         isCustom: true,
         isDeleted: false,
         muscles: request.primaryMuscles.map((code) => ({
@@ -96,6 +96,9 @@ const draftNames = () =>
 const primary = () => within(within(dialog()).getByRole("group", { name: "Primary muscles" }));
 const secondary = () => within(within(dialog()).getByRole("group", { name: "Secondary muscles (optional)" }));
 
+const movement = (name: string) =>
+  within(within(dialog()).getByRole("group", { name: "Movement" })).getByRole<HTMLInputElement>("radio", { name });
+
 async function save(user: User) {
   await user.click(within(dialog()).getByRole("button", { name: "Save exercise" }));
   await act(() => new Promise((done) => setTimeout(done, 0)));
@@ -105,6 +108,7 @@ async function fillAndSave(user: User, name: string) {
   await user.type(within(dialog()).getByLabelText("Exercise name"), name);
   await user.selectOptions(within(dialog()).getByLabelText("Equipment"), "machine");
   await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  await user.click(movement("Push"));
   await save(user);
 }
 
@@ -115,12 +119,13 @@ test("adds the new exercise to the list in name order and to the workout", async
 
   expect(requests).toEqual([
     {
-      version: 1,
+      version: 2,
       exerciseId: requests[0].exerciseId,
       name: "Cable Press",
       equipment: "machine",
       primaryMuscles: ["chest"],
       secondaryMuscles: [],
+      movementPattern: "push",
     },
   ]);
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -152,6 +157,45 @@ test("does not offer a primary muscle as secondary and explains missing values",
   const chest = secondary().getByRole<HTMLInputElement>("checkbox", { name: "Chest" });
   expect([chest.checked, chest.disabled]).toEqual([false, true]);
   expect(requests).toEqual([]);
+});
+
+test("asks for the movement only for an upper-body exercise", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  await user.type(within(dialog()).getByLabelText("Exercise name"), "Sled Push");
+  await user.selectOptions(within(dialog()).getByLabelText("Equipment"), "machine");
+  const group = () => within(dialog()).queryByRole("group", { name: "Movement" });
+  expect(group()).toBeNull();
+
+  await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  expect(["Push", "Pull", "Neither"].map((name) => movement(name).checked)).toEqual([false, false, false]);
+  await save(user);
+  expect(within(dialog()).getByRole("alert").textContent).toContain("Choose the movement");
+  expect(requests).toEqual([]);
+
+  // The choice stays while the group is hidden, but the request does not send it.
+  await user.click(movement("Pull"));
+  await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  expect(group()).toBeNull();
+  answers.push(rejected("persistence_failed", 500));
+  await user.click(primary().getByRole("checkbox", { name: "Quads" }));
+  await save(user);
+  expect(requests[0]).toMatchObject({ primaryMuscles: ["quads"], movementPattern: null });
+
+  await user.click(primary().getByRole("checkbox", { name: "Chest" }));
+  expect(movement("Pull").checked).toBe(true);
+});
+
+test("sends a new ID after the movement changes", async () => {
+  const user = renderBuilder();
+  await user.click(openButton());
+  answers.push(lost, lost);
+  await fillAndSave(user, "Hack Press");
+  await user.click(movement("Neither"));
+  await save(user);
+
+  expect(requests.map((request) => request.movementPattern)).toEqual(["push", "neither"]);
+  expect(requests[1].exerciseId).not.toBe(requests[0].exerciseId);
 });
 
 test("replaces the selected exercise in replace mode", async () => {

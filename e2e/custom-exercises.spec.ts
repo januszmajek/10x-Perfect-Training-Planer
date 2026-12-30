@@ -18,6 +18,8 @@ function dialog(page: Page) {
 async function fillAndSave(page: Page, muscle: string) {
   await dialog(page).getByLabel("Equipment").selectOption("machine");
   await dialog(page).getByRole("group", { name: "Primary muscles" }).getByLabel(muscle).check();
+  // Only an upper-body muscle shows this choice.
+  if (muscle === "Chest") await dialog(page).getByRole("radio", { name: "Push" }).check();
   await dialog(page).getByRole("button", { name: "Save exercise" }).click();
   await expect(dialog(page)).toBeHidden();
 }
@@ -149,6 +151,7 @@ test("shows the new name and muscles of an edited exercise in History and for re
   const primary = editor.getByRole("group", { name: "Primary muscles" });
   await primary.getByLabel("Calves").uncheck();
   await primary.getByLabel("Chest").check();
+  await editor.getByRole("radio", { name: "Push" }).check();
   await editor.getByRole("button", { name: "Save exercise" }).click();
   await expect(editor).toBeHidden();
 
@@ -219,6 +222,7 @@ test.describe("on a phone", () => {
     await expect(dialog(page).getByLabel("Equipment")).toHaveValue("barbell");
     const chest = dialog(page).getByRole("group", { name: "Primary muscles" }).getByLabel("Chest");
     await chest.press("Space");
+    await dialog(page).getByRole("radio", { name: "Push" }).press("Space");
     await chest.press("Enter");
     await expect(dialog(page).getByRole("alert")).toContainText("An exercise with this name already exists.");
     await expect(nameField).toHaveValue("barbell  bench press");

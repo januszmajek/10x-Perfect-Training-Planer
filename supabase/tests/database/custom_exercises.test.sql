@@ -36,16 +36,16 @@ insert into auth.users (id, email) values
 select ok(
   (
     select bool_and(not prosecdef) from pg_proc
-    where oid = 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[])'::regprocedure
+    where oid = 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)'::regprocedure
   ) and (
     select prosecdef and proconfig @> array['search_path=""'] from pg_proc
-    where oid = 'private.create_custom_exercise_for_current_user(uuid, text, public.equipment_type, text[], text[])'::regprocedure
+    where oid = 'private.create_custom_exercise_for_current_user(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)'::regprocedure
   ),
   'the public function runs as the caller and the private function has an empty search path'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute')
-    and not has_function_privilege('anon', 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute'),
+  has_function_privilege('authenticated', 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)', 'execute')
+    and not has_function_privilege('anon', 'public.create_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)', 'execute'),
   'only authenticated users can create custom exercises'
 );
 select hasnt_function(
@@ -254,25 +254,25 @@ select ok(
   (
     select count(*) = 2 and bool_and(not prosecdef) from pg_proc
     where oid in (
-      'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])'::regprocedure,
+      'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)'::regprocedure,
       'public.delete_custom_exercise(uuid)'::regprocedure
     )
   ) and (
     select count(*) = 2 and bool_and(prosecdef and proconfig @> array['search_path=""']) from pg_proc
     where oid in (
-      'private.update_custom_exercise_for_current_user(uuid, text, public.equipment_type, text[], text[])'::regprocedure,
+      'private.update_custom_exercise_for_current_user(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)'::regprocedure,
       'private.delete_custom_exercise_for_current_user(uuid)'::regprocedure
     )
   ),
   'edit and delete use public wrappers around private functions with an empty search path'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute')
+  has_function_privilege('authenticated', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)', 'execute')
     and has_function_privilege('authenticated', 'public.delete_custom_exercise(uuid)', 'execute')
-    and not has_function_privilege('anon', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[])', 'execute')
+    and not has_function_privilege('anon', 'public.update_custom_exercise(uuid, text, public.equipment_type, text[], text[], public.exercise_movement_pattern)', 'execute')
     and not has_function_privilege('anon', 'public.delete_custom_exercise(uuid)', 'execute')
     and not has_function_privilege(
-      'authenticated', 'private.validate_custom_exercise(text, public.equipment_type, text[], text[])', 'execute'
+      'authenticated', 'private.validate_custom_exercise(text, public.equipment_type, text[], text[], public.exercise_movement_pattern)', 'execute'
     ),
   'only authenticated users can edit and delete, and clients cannot call the validation'
 );
@@ -483,7 +483,87 @@ select lives_ok($$select pg_temp.remove('a21')$$, 'an exercise in a completed wo
 select pg_temp.act_as('00000000-0000-0000-0000-000000000b01');
 select lives_ok($$select pg_temp.remove('b21')$$, 'the second user deletes an exercise that a workout uses');
 
+-- The third user only tests the movement pattern.
 reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000c01', 'custom-movement@example.test');
+set local role authenticated;
+
+-- The movement pattern.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000c01');
+
+create function pg_temp.movement(p_id text) returns text language sql as $$
+  select coalesce(movement_pattern::text, 'null') from public.exercises
+  where id = ('00000000-0000-0000-0000-000000000' || p_id)::uuid;
+$$;
+
+create function pg_temp.make_moving(
+  p_id text,
+  p_movement public.exercise_movement_pattern,
+  p_primary text[] default '{chest}',
+  p_secondary text[] default '{}'
+) returns uuid language sql as $$
+  select public.create_custom_exercise(
+    ('00000000-0000-0000-0000-000000000' || p_id)::uuid, 'Movement ' || p_id, 'cable', p_primary, p_secondary, p_movement
+  );
+$$;
+
+create function pg_temp.edit_moving(
+  p_id text,
+  p_movement public.exercise_movement_pattern,
+  p_primary text[] default '{chest}',
+  p_secondary text[] default '{}'
+) returns uuid language sql as $$
+  select public.update_custom_exercise(
+    ('00000000-0000-0000-0000-000000000' || p_id)::uuid, 'Movement ' || p_id, 'cable', p_primary, p_secondary, p_movement
+  );
+$$;
+
+select lives_ok($$select pg_temp.make_moving('c01', 'push')$$, 'a create accepts push');
+select lives_ok($$select pg_temp.make_moving('c02', 'pull')$$, 'a create accepts pull');
+select lives_ok($$select pg_temp.make_moving('c03', 'neither')$$, 'a create accepts neither');
+select lives_ok($$select pg_temp.make_moving('c04', 'push', '{quads,chest}')$$, 'one upper-body primary muscle is enough');
+select is(
+  array[pg_temp.movement('c01'), pg_temp.movement('c02'), pg_temp.movement('c03'), pg_temp.movement('c04')],
+  array['push', 'pull', 'neither', 'push'],
+  'a create stores the movement pattern'
+);
+select lives_ok($$select pg_temp.make('c05', 'No movement', '{chest}', '{}')$$, 'a create without the argument works');
+select is(pg_temp.movement('c05'), 'null', 'a create without the argument stores no movement pattern');
+select throws_ok(
+  $$select pg_temp.make_moving('c06', 'push', '{quads}')$$,
+  'CE003', 'validation_failed', 'a create rejects a movement pattern for a lower-body exercise'
+);
+select throws_ok(
+  $$select pg_temp.make_moving('c06', 'neither', '{core}', '{chest}')$$,
+  'CE003', 'validation_failed', 'a secondary upper-body muscle does not allow a movement pattern'
+);
+select is(pg_temp.make_moving('c01', 'pull'), '00000000-0000-0000-0000-000000000c01'::uuid, 'a retry returns the stored ID');
+select is(pg_temp.movement('c01'), 'push', 'a retry keeps the stored movement pattern');
+
+select lives_ok($$select pg_temp.edit_moving('c05', 'push')$$, 'an edit accepts push');
+select is(pg_temp.movement('c05'), 'push', 'an edit stores push');
+select lives_ok($$select pg_temp.edit_moving('c05', 'pull')$$, 'an edit accepts pull');
+select is(pg_temp.movement('c05'), 'pull', 'an edit stores pull');
+select lives_ok($$select pg_temp.edit_moving('c05', 'neither')$$, 'an edit accepts neither');
+select is(pg_temp.movement('c05'), 'neither', 'an edit stores neither');
+select lives_ok(
+  $$select public.update_custom_exercise('00000000-0000-0000-0000-000000000c05', 'Movement c05', 'cable', '{chest}', '{}')$$,
+  'an edit without the argument works'
+);
+select is(pg_temp.movement('c05'), 'null', 'an edit without the argument stores no movement pattern');
+select throws_ok(
+  $$select pg_temp.edit_moving('c01', 'push', '{quads}')$$,
+  'CE003', 'validation_failed', 'an edit rejects a movement pattern without an upper-body primary muscle'
+);
+select is(pg_temp.movement('c01'), 'push', 'a rejected edit keeps the movement pattern');
+select lives_ok($$select pg_temp.edit_moving('c01', null, '{quads}')$$, 'an edit can remove the last upper-body muscle');
+select is(pg_temp.movement('c01'), 'null', 'that edit removes the movement pattern');
+
+reset role;
+select throws_ok(
+  $$update public.exercises set movement_pattern = 'neither' where id = pg_temp.preset('barbell-bench-press')$$,
+  '23514', null, 'a preset cannot have neither'
+);
 
 -- Account deletion.
 select lives_ok(

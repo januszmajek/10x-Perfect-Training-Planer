@@ -443,6 +443,7 @@ export type Database = {
         Args: {
           p_equipment: Database["public"]["Enums"]["equipment_type"];
           p_exercise_id: string;
+          p_movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"];
           p_name: string;
           p_primary_muscles: string[];
           p_secondary_muscles: string[];
@@ -542,6 +543,7 @@ export type Database = {
         Args: {
           p_equipment: Database["public"]["Enums"]["equipment_type"];
           p_exercise_id: string;
+          p_movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"];
           p_name: string;
           p_primary_muscles: string[];
           p_secondary_muscles: string[];
@@ -562,7 +564,7 @@ export type Database = {
       ai_proposal_event_type: "exposure" | "reroll" | "removal" | "swap" | "retention" | "save" | "completion";
       ai_provider: "openrouter";
       equipment_type: "barbell" | "dumbbell" | "cable" | "machine" | "bodyweight" | "kettlebell" | "resistance_band";
-      exercise_movement_pattern: "push" | "pull";
+      exercise_movement_pattern: "push" | "pull" | "neither";
       exercise_muscle_role: "primary" | "secondary";
       muscle_category: "upper_body" | "lower_body" | "core";
       workout_origin: "ai" | "manual";
@@ -690,7 +692,7 @@ export const Constants = {
       ai_proposal_event_type: ["exposure", "reroll", "removal", "swap", "retention", "save", "completion"],
       ai_provider: ["openrouter"],
       equipment_type: ["barbell", "dumbbell", "cable", "machine", "bodyweight", "kettlebell", "resistance_band"],
-      exercise_movement_pattern: ["push", "pull"],
+      exercise_movement_pattern: ["push", "pull", "neither"],
       exercise_muscle_role: ["primary", "secondary"],
       muscle_category: ["upper_body", "lower_body", "core"],
       workout_origin: ["ai", "manual"],

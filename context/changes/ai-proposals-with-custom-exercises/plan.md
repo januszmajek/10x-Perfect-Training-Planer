@@ -245,11 +245,11 @@ rollback, the old code cannot select custom exercises, and it ignores `neither`.
 
 #### Automated
 
-- [ ] 1.1 Migrations apply to the current local data
-- [ ] 1.2 Schema lint, database tests, and the three concurrency scripts pass
-- [ ] 1.3 Generated types match the schema
-- [ ] 1.4 Node tests pass
-- [ ] 1.5 Lint and build pass
+- [x] 1.1 Migrations apply to the current local data
+- [x] 1.2 Schema lint, database tests, and the three concurrency scripts pass
+- [x] 1.3 Generated types match the schema
+- [x] 1.4 Node tests pass
+- [x] 1.5 Lint and build pass
 
 ### Phase 2: AI selection
 

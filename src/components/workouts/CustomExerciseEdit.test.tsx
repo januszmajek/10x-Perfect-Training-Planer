@@ -51,7 +51,7 @@ const updated =
         id: body.exerciseId,
         name: body.name,
         equipment: body.equipment,
-        movementPattern: null,
+        movementPattern: body.movementPattern,
         isCustom: true,
         isDeleted: false,
         muscles: body.primaryMuscles.map((code) => ({
@@ -196,12 +196,13 @@ test("edits an exercise in the list, the draft, and the recovery state of every 
     {
       method: "PUT",
       body: {
-        version: 1,
+        version: 2,
         exerciseId: CUSTOM_ID,
         name: "Zercher Squat",
         equipment: "machine",
         primaryMuscles: ["quads"],
         secondaryMuscles: [],
+        movementPattern: null,
       },
     },
   ]);
@@ -219,6 +220,7 @@ test("changes only the edited card when the server sends no recovery list", asyn
   await user.click(button("Edit Hack Squat"));
   const primary = within(within(editDialog()).getByRole("group", { name: "Primary muscles" }));
   await user.click(primary.getByRole("checkbox", { name: "Chest" }));
+  await user.click(within(editDialog()).getByRole("radio", { name: "Push" }));
   answers.push(updated(null));
   await saveEdit(user);
 
