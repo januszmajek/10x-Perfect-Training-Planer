@@ -360,6 +360,35 @@ test("keeps a deleted exercise in the editor of the saved plan that contains it"
   expect(button("Save changes").disabled).toBe(false);
 });
 
+test("closes the conflict dialog and names a deleted exercise when the overwrite is rejected", async () => {
+  const user = renderPlanEditor([custom, cableRow]);
+  const latestPlan: CurrentPlannedWorkout = {
+    id: "00000000-0000-4000-8000-000000000101",
+    revision: 2,
+    origin: "manual",
+    createdAt: "2026-09-08T09:00:00.000Z",
+    exercises: [{ exerciseId: cableRow.id, name: cableRow.name, position: 0, sets: 3, reps: 10 }],
+  };
+  const planAnswers = [
+    rejected("stale_plan", 409)(),
+    Response.json({ currentPlan: latestPlan }),
+    rejected("validation_failed", 400)(),
+  ];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(planAnswers.shift())),
+  );
+
+  await user.click(button("Move Hack Squat down"));
+  await user.click(button("Save changes"));
+  const overwrite = await screen.findByRole("button", { name: "Overwrite with my changes" });
+  await user.click(overwrite);
+
+  expect(overwrite.closest("dialog")?.open).toBe(false);
+  expect(screen.getByRole("alert").textContent).toContain("If an exercise was deleted elsewhere");
+  expect(draftNames()).toEqual(["1. Cable Row", "2. Hack Squat"]);
+});
+
 test("takes a deleted exercise that is not in the saved plan out of the plan editor draft", async () => {
   const user = renderPlanEditor([cableRow]);
   await user.click(button("Add Hack Squat"));

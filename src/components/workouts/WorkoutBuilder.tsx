@@ -110,7 +110,8 @@ const GENERATION_MESSAGES: Record<AiGenerationErrorCode | "invalid_output", stri
 };
 
 const SAVE_ERROR_MESSAGES: Partial<Record<AiGenerationErrorCode, string>> = {
-  validation_failed: "Fix the highlighted prescriptions before saving. Your draft has not changed.",
+  validation_failed:
+    "The workout could not be validated. Review every sets and reps value. If an exercise was deleted elsewhere, remove it from this workout.",
   unauthenticated: "Your session is no longer available. Sign in again before saving this draft.",
   origin_rejected: "The save request was rejected by the security check. Reload this page before trying again.",
   persistence_failed: "The workout could not be saved. Your draft and existing plan are unchanged; try again.",
