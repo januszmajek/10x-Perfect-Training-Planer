@@ -5,8 +5,8 @@
 - **Plan**: context/changes/ai-proposals-with-custom-exercises/plan.md
 - **Scope**: All 3 phases (`git diff feat/custom-exercise-edit-and-delete...HEAD`)
 - **Date**: 2026-12-30
-- **Verdict**: NEEDS ATTENTION
-- **Findings**: 0 critical, 1 warning (must), 1 observation (optional)
+- **Verdict**: APPROVED (round 2: no complaints)
+- **Findings**: 0 critical, 1 warning (F1), 1 observation (F2), both fixed in 5f01395; 0 open
 
 ## Verdicts
 
@@ -17,7 +17,7 @@
 | Safety & Quality    | PASS    |
 | Architecture        | PASS    |
 | Pattern Consistency | PASS    |
-| Success Criteria    | FAIL    |
+| Success Criteria    | PASS    |
 
 ## Findings
 
@@ -58,7 +58,7 @@
 | `pnpm test:ui`                                     | PASS, 148 tests                     |
 | `pnpm test:e2e` (alone)                            | PASS, 54 tests                      |
 | Database lint, three concurrency scripts, types    | PASS                                |
-| Database tests, local database                     | FAIL, 1 of 414 (F1)                 |
+| Database tests, local database (round 1)           | FAIL, 1 of 414 (F1)                 |
 | Database tests, fresh separate database            | PASS, 414 tests                     |
 | All 31 migrations in order on a fresh database     | PASS                                |
 | `supabase db push` of both migrations on S-10 data | PASS, on a local throwaway database |
@@ -91,3 +91,13 @@
 - Behavior of a real model or provider with custom exercises or a long list of allowed IDs (plan item 3.5).
 - The hosted Supabase project.
 - The old Worker itself; only its database calls without the new argument were tested.
+
+## Round 2
+
+Scope: commit 5f01395. It changes one database test query, one sentence in the contract document, this report, and
+the status in `change.md`. No product code changed, so the other checks were not repeated.
+
+- **F1**: Fixed. All 414 database tests pass on the local database, which still has the six custom exercises with a
+  movement choice that caused the failure.
+- **F2**: Fixed. The sentence now agrees with `coldStartCandidates` in `src/lib/ai-workouts.ts`.
+- **New findings**: None.
