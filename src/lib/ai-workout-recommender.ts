@@ -108,7 +108,13 @@ function structuredSimilarity(left: CatalogueExercise, right: CatalogueExercise)
   const rightPrimary = right.muscles.filter((muscle) => muscle.role === "primary").map((muscle) => muscle.code);
   const leftSecondary = left.muscles.filter((muscle) => muscle.role === "secondary").map((muscle) => muscle.code);
   const rightSecondary = right.muscles.filter((muscle) => muscle.role === "secondary").map((muscle) => muscle.code);
-  const movement = left.movementPattern !== null && left.movementPattern === right.movementPattern ? 1 : 0;
+  // Null and "neither" both say that there is no movement to compare.
+  const movement =
+    left.movementPattern !== null &&
+    left.movementPattern !== "neither" &&
+    left.movementPattern === right.movementPattern
+      ? 1
+      : 0;
   const equipment = left.equipment === right.equipment ? 1 : 0;
 
   return (
@@ -223,10 +229,10 @@ export function recommendHistoryAwareWorkout({
     }
   }
 
+  const familiarExercises = catalogue.filter((candidate) => profile.has(candidate.id));
   const hardEligible: Candidate[] = catalogue.flatMap((exercise) => {
-    // A custom or deleted exercise counts for recovery and familiarity, but it is never a candidate.
-    if (exercise.isDeleted) return [];
-    if (exercise.isCustom || preferences.get(exercise.id) === "dont_suggest") return [];
+    // A deleted exercise counts for recovery and familiarity, but it is never a candidate.
+    if (exercise.isDeleted || preferences.get(exercise.id) === "dont_suggest") return [];
     const recoveringUntil = Math.max(
       0,
       ...exercise.muscles
@@ -236,7 +242,6 @@ export function recommendHistoryAwareWorkout({
     if (recoveringUntil > now.getTime()) return [];
 
     const completion = profile.get(exercise.id);
-    const familiarExercises = catalogue.filter((candidate) => profile.has(candidate.id));
     const similarityScore = completion
       ? 1
       : Math.max(0, ...familiarExercises.map((candidate) => structuredSimilarity(exercise, candidate)));
@@ -319,14 +324,15 @@ export function recommendHistoryAwareWorkout({
   } else {
     for (const coverage of feasibleCoverage) {
       if (selected.length >= maximum) break;
+      // A custom exercise can have primary muscles in two areas, so an earlier pick can be the only source.
       const choice = ordered(
         ranked.filter(
           (candidate) => candidate.coverage.includes(coverage) && !selected.some((item) => item.id === candidate.id),
         ),
         (candidate) => candidate.rankScore,
         seed,
-      )[0];
-      selected.push(choice);
+      ).at(0);
+      if (choice) selected.push(choice);
     }
   }
   const selectedUnseen = selected.filter(isUnseen).length;

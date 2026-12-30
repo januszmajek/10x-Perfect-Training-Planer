@@ -3,10 +3,13 @@ import {
   CUSTOM_EXERCISE_API_PATH,
   CUSTOM_EXERCISE_REQUEST_VERSION,
   MAX_CUSTOM_EXERCISE_NAME_LENGTH,
+  MOVEMENT_PATTERN_OPTIONS,
+  needsMovementPattern,
   normalizeCustomExerciseName,
   parseCustomExerciseResponse,
   parseCustomExerciseUpdateResponse,
   type CustomExerciseErrorCode,
+  type CustomExerciseMovementPattern,
   type CustomExerciseRequest,
   type CustomExerciseUpdate,
 } from "@/lib/custom-exercises";
@@ -125,6 +128,43 @@ function MuscleGroupField({
   );
 }
 
+function MovementField({
+  selected,
+  firstOptionRef,
+  onSelect,
+}: {
+  firstOptionRef: RefObject<HTMLInputElement | null>;
+  selected: CustomExerciseMovementPattern | null;
+  onSelect: (value: CustomExerciseMovementPattern) => void;
+}) {
+  return (
+    <fieldset aria-describedby="custom-exercise-movement-help">
+      <legend className="text-sm font-semibold text-white">Movement</legend>
+      <p id="custom-exercise-movement-help" className="mt-1 text-xs text-blue-100/70">
+        Push: bench press. Pull: row. Neither: biceps curl.
+      </p>
+      <div className="mt-1 grid grid-cols-3 gap-x-3">
+        {MOVEMENT_PATTERN_OPTIONS.map((option, index) => (
+          <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-blue-100/85">
+            <input
+              ref={index === 0 ? firstOptionRef : undefined}
+              type="radio"
+              name="movementPattern"
+              required
+              checked={selected === option}
+              onChange={() => {
+                onSelect(option);
+              }}
+              className="size-5 shrink-0 accent-purple-500"
+            />
+            {formatLabel(option)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function toggle(codes: string[], code: string): string[] {
   return codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code];
 }
@@ -138,10 +178,14 @@ export default function CustomExerciseDialog(props: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const submitFocusRef = useRef<HTMLElement | null>(null);
+  const movementRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(props.exercise ? props.exercise.name : props.initialName);
   const [equipment, setEquipment] = useState<EquipmentType | "">(exercise?.equipment ?? "");
   const [primary, setPrimary] = useState(() => muscleCodes(exercise, "primary"));
   const [secondary, setSecondary] = useState(() => muscleCodes(exercise, "secondary"));
+  // The choice stays while the group is hidden. The request sends it only when the muscles need it.
+  const [movement, setMovement] = useState(exercise?.movementPattern ?? null);
+  const movementNeeded = needsMovementPattern(primary);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -230,9 +274,13 @@ export default function CustomExerciseDialog(props: Props) {
           ? "Choose the equipment."
           : primary.length === 0
             ? "Choose at least one primary muscle group."
-            : null;
+            : movementNeeded && movement === null
+              ? "Choose the movement: push, pull, or neither."
+              : null;
     if (problem !== null || normalizedName === null || equipment === "") {
       setFailure({ message: problem ?? RETRY_MESSAGE, requestId: null });
+      // This group can be out of view, so the focus goes to it. The message is last in the list of checks.
+      if (normalizedName !== null && equipment !== "" && primary.length > 0) movementRef.current?.focus();
       return;
     }
 
@@ -241,6 +289,7 @@ export default function CustomExerciseDialog(props: Props) {
       equipment,
       primaryMuscles: [...primary].sort(),
       secondaryMuscles: [...secondary].sort(),
+      movementPattern: movementNeeded ? movement : null,
     };
     submitFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSavingState(true);
@@ -317,6 +366,7 @@ export default function CustomExerciseDialog(props: Props) {
               setSecondary((current) => current.filter((item) => item !== code));
             }}
           />
+          {movementNeeded && <MovementField selected={movement} firstOptionRef={movementRef} onSelect={setMovement} />}
           <MuscleGroupField
             legend="Secondary muscles (optional)"
             muscles={muscles}

@@ -8,6 +8,7 @@ import {
   buildColdStartWorkoutPrompt,
   buildHistoryAwareWorkoutPrompt,
   buildPartialRerollPrompt,
+  fitColdStartCandidates,
 } from "./ai-workout-prompt.ts";
 import { requestOpenRouterWorkout, type OpenRouterFailureCode } from "./openrouter-client.ts";
 import type { CatalogueExercise } from "./manual-workout-builder.ts";
@@ -217,14 +218,32 @@ function historyAwareProviderFailure(code: OpenRouterFailureCode): AiGenerationF
   return failure(code === "timeout" ? "timeout" : "provider_unavailable", "service", `PROVIDER_${code.toUpperCase()}`);
 }
 
-/** AI selects only preset exercises. A custom exercise can stay in a draft as a kept exercise. */
-function presetExercises(catalogue: readonly CatalogueExercise[]): CatalogueExercise[] {
-  return catalogue.filter(({ isCustom }) => !isCustom);
-}
-
 /** A deleted exercise is history and never a selection, whoever owns it. */
 function existingExercises(catalogue: readonly CatalogueExercise[]): CatalogueExercise[] {
   return catalogue.filter(({ isDeleted }) => !isDeleted);
+}
+
+/**
+ * Cold-start candidates: every preset, and the custom exercises that are not marked "Don't recommend". The preferences
+ * matter only for custom exercises, so a user without them does not depend on that read.
+ */
+async function coldStartCandidates(
+  client: WorkoutClient,
+  userId: string | null,
+  catalogue: readonly CatalogueExercise[],
+  dependencies: AiWorkoutGenerationDependencies,
+): Promise<{ ok: true; candidates: CatalogueExercise[]; likedIds: Set<string> } | AiGenerationFailure> {
+  const existing = existingExercises(catalogue);
+  const likedIds = new Set<string>();
+  if (!existing.some(({ isCustom }) => isCustom)) return { ok: true, candidates: existing, likedIds };
+  if (!dependencies.loadHistoryAwareAiProfile)
+    return failure("persistence_failed", "service", "HISTORY_AWARE_DEPENDENCY_MISSING");
+  const profile = await dependencies.loadHistoryAwareAiProfile(client, userId);
+  if (!profile.ok) return mapWorkoutFailure(profile);
+  const { preferences } = profile.data;
+  for (const [id, preference] of preferences) if (preference === "liked") likedIds.add(id);
+  const candidates = existing.filter(({ id, isCustom }) => !isCustom || preferences.get(id) !== "dont_suggest");
+  return { ok: true, candidates, likedIds };
 }
 
 /**
@@ -245,14 +264,22 @@ function validateRerollCatalogue(
 
 /**
  * Cold-start Mark-all variety: drop the on-screen exercises from the prompt, provider enum and validator catalogue when
- * the remaining catalogue still offers every coverage category and a normal-size workout; otherwise keep it whole.
+ * the remaining candidates still offer every coverage category and a normal-size workout; otherwise keep them all. The
+ * byte limit applies first, so that the check sees the list that the model gets.
  */
-function coldStartVarietyCatalogue(catalogue: CatalogueExercise[], reroll: AiWorkoutReroll): CatalogueExercise[] {
+function coldStartVarietyCatalogue(
+  candidates: readonly CatalogueExercise[],
+  likedIds: ReadonlySet<string>,
+  reroll: AiWorkoutReroll,
+): CatalogueExercise[] {
   const onScreen = new Set(reroll.exercises.map(({ exerciseId }) => exerciseId));
-  const remaining = catalogue.filter(({ id }) => !onScreen.has(id));
+  const remaining = fitColdStartCandidates(
+    candidates.filter(({ id }) => !onScreen.has(id)),
+    likedIds,
+  );
   const feasible =
     remaining.length >= MIN_COLD_START_EXERCISES && coverageAvailable(RECOMMENDATION_COVERAGES, remaining);
-  return feasible ? remaining : catalogue;
+  return feasible ? remaining : fitColdStartCandidates(candidates, likedIds);
 }
 
 function isPartialReroll(reroll: AiWorkoutReroll): boolean {
@@ -450,9 +477,12 @@ export async function generateColdStartAiWorkout(
     if (!catalogue.ok) return mapWorkoutFailure(catalogue);
     catalogueData = catalogue.data;
   }
-  catalogueData = presetExercises(existingExercises(catalogueData));
-  // A Mark-all re-roll avoids the exercises on screen whenever the rest of the catalogue can still form a workout.
-  if (command.reroll) catalogueData = coldStartVarietyCatalogue(catalogueData, command.reroll);
+  const selection = await coldStartCandidates(client, userId, catalogueData, dependencies);
+  if (!selection.ok) return selection;
+  // A Mark-all re-roll avoids the exercises on screen whenever the other candidates can still form a workout.
+  catalogueData = command.reroll
+    ? coldStartVarietyCatalogue(selection.candidates, selection.likedIds, command.reroll)
+    : fitColdStartCandidates(selection.candidates, selection.likedIds);
 
   const prompt = dependencies.buildColdStartWorkoutPrompt(catalogueData);
   if (!prompt.ok) return failure("catalogue_context_too_large", "service", "CATALOGUE_CONTEXT_TOO_LARGE");
@@ -486,10 +516,16 @@ async function generateColdStartPartialReroll(
 ): Promise<AiGenerationResult<GeneratedAiWorkout>> {
   const context = partialRerollContext(reroll, catalogue);
   const removed = new Set([...context.keptIds, ...context.markedIds, ...context.excludedIds]);
-  const pool = presetExercises(existingExercises(catalogue)).filter(({ id }) => !removed.has(id));
+  const selection = await coldStartCandidates(client, userId, catalogue, dependencies);
+  if (!selection.ok) return selection;
   const requiredCoverage = [...RECOMMENDATION_COVERAGES];
   const keptCoverage = [...new Set(context.keptExercises.flatMap(coverageOf))];
   const missingCoverage = coverageMissing(requiredCoverage, keptCoverage);
+  const pool = fitColdStartCandidates(
+    selection.candidates.filter(({ id }) => !removed.has(id)),
+    selection.likedIds,
+    { kept: context.keptExercises, missingCoverage },
+  );
   const plan = planPartialReroll({
     mode: "cold_start",
     keptCount: context.kept.length,

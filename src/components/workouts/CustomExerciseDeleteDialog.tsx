@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CUSTOM_EXERCISE_API_PATH,
-  CUSTOM_EXERCISE_REQUEST_VERSION,
+  CUSTOM_EXERCISE_DELETE_REQUEST_VERSION,
   parseCustomExerciseDeleteResponse,
   type CustomExerciseDeleteRequest,
   type CustomExerciseErrorCode,
@@ -60,7 +60,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
     setDeleting(true);
     setFailure(null);
     const request: CustomExerciseDeleteRequest = {
-      version: CUSTOM_EXERCISE_REQUEST_VERSION,
+      version: CUSTOM_EXERCISE_DELETE_REQUEST_VERSION,
       exerciseId: exercise.id,
     };
     let next: Failure = { message: RETRY_MESSAGE, requestId: null };

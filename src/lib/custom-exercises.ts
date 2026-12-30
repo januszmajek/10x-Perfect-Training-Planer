@@ -11,16 +11,26 @@ import {
 } from "./planned-workouts.ts";
 import type { RecoveryMuscleContext } from "./recovery-aware-catalogue.ts";
 import { HISTORY_EQUIPMENT_OPTIONS } from "./workout-history-client.ts";
-import type { Database } from "@/types/database.types";
+import type { Database, Enums } from "@/types/database.types";
 
 // The browser also imports this module, so it must not import server-only modules.
 
-export const CUSTOM_EXERCISE_REQUEST_VERSION = 1 as const;
+/** The version of the create body and of the edit body. */
+export const CUSTOM_EXERCISE_REQUEST_VERSION = 2 as const;
+export const CUSTOM_EXERCISE_DELETE_REQUEST_VERSION = 1 as const;
 export const CUSTOM_EXERCISE_API_PATH = "/api/exercises/custom";
 /** Counted in code points, the same as in the database. */
 export const MAX_CUSTOM_EXERCISE_NAME_LENGTH = 80;
 
-const REQUEST_KEYS = ["equipment", "exerciseId", "name", "primaryMuscles", "secondaryMuscles", "version"];
+const REQUEST_KEYS = [
+  "equipment",
+  "exerciseId",
+  "movementPattern",
+  "name",
+  "primaryMuscles",
+  "secondaryMuscles",
+  "version",
+];
 const DELETE_REQUEST_KEYS = ["exerciseId", "version"];
 const MUSCLE_CODE_PATTERN = /^[a-z]+(?:_[a-z]+)*$/;
 // Control, format (zero-width and bidi), lone surrogate, and other invisible characters. Variation selectors stay,
@@ -29,6 +39,32 @@ const REJECTED_NAME_CHARACTER = /(?!\p{Variation_Selector})[\p{Cc}\p{Cf}\p{Cs}\p
 /** A name of only marks and spaces shows nothing. */
 const VISIBLE_NAME_CHARACTER = /[^\p{M}\p{White_Space}]/u;
 
+export type CustomExerciseMovementPattern = Enums<"exercise_movement_pattern">;
+export const MOVEMENT_PATTERN_OPTIONS = [
+  "push",
+  "pull",
+  "neither",
+] as const satisfies readonly CustomExerciseMovementPattern[];
+
+/** The muscle groups of the category upper_body. A test compares this list with the seed. */
+export const UPPER_BODY_MUSCLE_CODES: readonly string[] = [
+  "chest",
+  "lats",
+  "upper_back",
+  "lower_back",
+  "front_delts",
+  "side_delts",
+  "rear_delts",
+  "biceps",
+  "triceps",
+  "forearms",
+];
+
+/** An exercise with an upper-body primary muscle needs a movement pattern. All other exercises have none. */
+export function needsMovementPattern(primaryMuscles: readonly string[]): boolean {
+  return primaryMuscles.some((code) => UPPER_BODY_MUSCLE_CODES.includes(code));
+}
+
 export interface CustomExerciseRequest {
   version: typeof CUSTOM_EXERCISE_REQUEST_VERSION;
   exerciseId: string;
@@ -36,12 +72,14 @@ export interface CustomExerciseRequest {
   equipment: EquipmentType;
   primaryMuscles: string[];
   secondaryMuscles: string[];
+  /** Null exactly when no primary muscle is in the upper body. */
+  movementPattern: CustomExerciseMovementPattern | null;
 }
 
 export type CustomExerciseRequestValidation = { valid: true; value: CustomExerciseRequest } | { valid: false };
 
 export interface CustomExerciseDeleteRequest {
-  version: typeof CUSTOM_EXERCISE_REQUEST_VERSION;
+  version: typeof CUSTOM_EXERCISE_DELETE_REQUEST_VERSION;
   exerciseId: string;
 }
 
@@ -104,12 +142,17 @@ export function parseCustomExerciseRequest(input: unknown): CustomExerciseReques
   const { version, exerciseId, equipment, primaryMuscles, secondaryMuscles } = record;
   const name = typeof record.name === "string" ? normalizeCustomExerciseName(record.name) : null;
   const knownEquipment = HISTORY_EQUIPMENT_OPTIONS.find((option) => option === equipment);
+  const movementPattern =
+    record.movementPattern === null
+      ? null
+      : MOVEMENT_PATTERN_OPTIONS.find((option) => option === record.movementPattern);
 
   if (
     version !== CUSTOM_EXERCISE_REQUEST_VERSION ||
     !isCanonicalUuid(exerciseId) ||
     name === null ||
     knownEquipment === undefined ||
+    movementPattern === undefined ||
     !isMuscleCodeList(primaryMuscles) ||
     !isMuscleCodeList(secondaryMuscles) ||
     primaryMuscles.length === 0
@@ -119,6 +162,7 @@ export function parseCustomExerciseRequest(input: unknown): CustomExerciseReques
 
   const muscles = [...primaryMuscles, ...secondaryMuscles];
   if (new Set(muscles).size !== muscles.length) return { valid: false };
+  if (needsMovementPattern(primaryMuscles) !== (movementPattern !== null)) return { valid: false };
 
   return {
     valid: true,
@@ -129,6 +173,7 @@ export function parseCustomExerciseRequest(input: unknown): CustomExerciseReques
       equipment: knownEquipment,
       primaryMuscles: [...primaryMuscles],
       secondaryMuscles: [...secondaryMuscles],
+      movementPattern,
     },
   };
 }
@@ -141,13 +186,13 @@ export function parseCustomExerciseDeleteRequest(input: unknown): CustomExercise
   // The delete function answers not_found for a null ID, so the ID is checked here.
   if (
     !hasExactKeys(record, DELETE_REQUEST_KEYS) ||
-    version !== CUSTOM_EXERCISE_REQUEST_VERSION ||
+    version !== CUSTOM_EXERCISE_DELETE_REQUEST_VERSION ||
     !isCanonicalUuid(exerciseId)
   ) {
     return { valid: false };
   }
 
-  return { valid: true, value: { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId } };
+  return { valid: true, value: { version: CUSTOM_EXERCISE_DELETE_REQUEST_VERSION, exerciseId } };
 }
 
 function isMuscleTag(value: unknown): boolean {
@@ -237,6 +282,8 @@ function exerciseArguments(request: CustomExerciseRequest) {
     p_equipment: request.equipment,
     p_primary_muscles: request.primaryMuscles,
     p_secondary_muscles: request.secondaryMuscles,
+    // The argument has the default null, so no value means null.
+    p_movement_pattern: request.movementPattern ?? undefined,
   };
 }
 

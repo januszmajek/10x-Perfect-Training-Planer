@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   createCustomExercise,
   deleteCustomExercise,
+  MOVEMENT_PATTERN_OPTIONS,
+  needsMovementPattern,
   normalizeCustomExerciseName,
   parseCustomExerciseDeleteRequest,
   parseCustomExerciseDeleteResponse,
@@ -10,6 +13,7 @@ import {
   parseCustomExerciseResponse,
   parseCustomExerciseUpdateResponse,
   updateCustomExercise,
+  UPPER_BODY_MUSCLE_CODES,
 } from "./custom-exercises.ts";
 import { failureResponse } from "./workout-api.ts";
 
@@ -18,12 +22,13 @@ const EXERCISE_ID = "00000000-0000-4000-8000-000000000002";
 const NAME = "Private Landmine Press";
 
 const REQUEST = {
-  version: 1,
+  version: 2,
   exerciseId: EXERCISE_ID,
   name: NAME,
   equipment: "barbell",
   primaryMuscles: ["chest"],
   secondaryMuscles: [] as string[],
+  movementPattern: "push",
 } as const;
 
 const ROW = {
@@ -132,7 +137,7 @@ void test("limits the name to 80 code points after normalization", () => {
   assert.equal(parse({ name: `  ${"a".repeat(80)}  ` }).valid, true);
 });
 
-void test("accepts only the exact version 1 request", () => {
+void test("accepts only the exact version 2 request", () => {
   assert.deepEqual(parse({ name: "  Landmine   Press ", secondaryMuscles: ["triceps"] }), {
     valid: true,
     value: { ...REQUEST, name: "Landmine Press", secondaryMuscles: ["triceps"] },
@@ -145,8 +150,8 @@ void test("accepts only the exact version 1 request", () => {
   }
 
   for (const changes of [
-    { version: 2 },
-    { version: "1" },
+    { version: 1 },
+    { version: "2" },
     { exerciseId: "not-a-uuid" },
     { exerciseId: EXERCISE_ID.replace("4000", "ABCD") },
     { name: 7 },
@@ -163,6 +168,45 @@ void test("accepts only the exact version 1 request", () => {
   ]) {
     assert.equal(parse(changes).valid, false, JSON.stringify(changes));
   }
+});
+
+void test("requires a movement pattern exactly for an upper-body primary muscle", () => {
+  for (const movementPattern of MOVEMENT_PATTERN_OPTIONS) {
+    assert.equal(parse({ movementPattern }).valid, true);
+    assert.equal(parse({ primaryMuscles: ["quads", "chest"], movementPattern }).valid, true);
+    assert.equal(parse({ primaryMuscles: ["quads"], movementPattern }).valid, false);
+    assert.equal(parse({ primaryMuscles: ["core"], secondaryMuscles: ["chest"], movementPattern }).valid, false);
+  }
+  assert.equal(parse({ movementPattern: null }).valid, false);
+  assert.equal(parse({ primaryMuscles: ["quads"], movementPattern: null }).valid, true);
+  for (const movementPattern of [undefined, "", "Push", "both", 1]) {
+    assert.equal(parse({ movementPattern }).valid, false, JSON.stringify(movementPattern));
+  }
+
+  const { movementPattern, ...withoutKey } = REQUEST;
+  assert.equal(movementPattern, "push");
+  assert.equal(parseCustomExerciseRequest(withoutKey).valid, false);
+});
+
+void test("sends no movement pattern argument for an exercise without an upper-body muscle", async () => {
+  const request = parse({ primaryMuscles: ["quads"], movementPattern: null });
+  assert.ok(request.valid);
+  const { client, calls } = fakeClient({ data: EXERCISE_ID, error: null });
+  await createCustomExercise(client, USER_ID, request.value);
+
+  const [, , args] = calls[0] as [string, string, Record<string, unknown>];
+  assert.equal(args.p_movement_pattern, undefined);
+});
+
+void test("lists the upper-body muscles of the seed", () => {
+  const seed = readFileSync(
+    new URL("../../supabase/migrations/20260820090000_create_exercise_catalogue.sql", import.meta.url),
+    "utf8",
+  );
+  const codes = [...seed.matchAll(/\('([a-z_]+)', '[^']+', 'upper_body', \d+\)/g)].map(([, code]) => code);
+
+  assert.deepEqual([...UPPER_BODY_MUSCLE_CODES], codes);
+  assert.equal(needsMovementPattern(["calves"]), false);
 });
 
 void test("creates the exercise and returns it in catalogue form without the owner", async () => {
@@ -191,6 +235,7 @@ void test("creates the exercise and returns it in catalogue form without the own
         p_equipment: "barbell",
         p_primary_muscles: ["chest"],
         p_secondary_muscles: [],
+        p_movement_pattern: "push",
       },
     ],
     ["read", "exercises", "id", EXERCISE_ID],

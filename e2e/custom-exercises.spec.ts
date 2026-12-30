@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, signUp, test } from "./fixtures";
+import { configureAiProviderKey, expect, loadWorkoutFixture, signUp, test } from "./fixtures";
 
 async function waitForHydration(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -18,6 +18,8 @@ function dialog(page: Page) {
 async function fillAndSave(page: Page, muscle: string) {
   await dialog(page).getByLabel("Equipment").selectOption("machine");
   await dialog(page).getByRole("group", { name: "Primary muscles" }).getByLabel(muscle).check();
+  // Only an upper-body muscle shows this choice.
+  if (muscle === "Chest") await dialog(page).getByRole("radio", { name: "Push" }).check();
   await dialog(page).getByRole("button", { name: "Save exercise" }).click();
   await expect(dialog(page)).toBeHidden();
 }
@@ -149,6 +151,7 @@ test("shows the new name and muscles of an edited exercise in History and for re
   const primary = editor.getByRole("group", { name: "Primary muscles" });
   await primary.getByLabel("Calves").uncheck();
   await primary.getByLabel("Chest").check();
+  await editor.getByRole("radio", { name: "Push" }).check();
   await editor.getByRole("button", { name: "Save exercise" }).click();
   await expect(editor).toBeHidden();
 
@@ -196,6 +199,61 @@ test("keeps workouts complete when exercises are deleted", async ({ page, authen
   await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
 });
 
+test("saves an AI proposal with a custom exercise, marks it done, and keeps the movement choice", async ({
+  page,
+  authenticatedPage,
+}) => {
+  const name = "Corner Press";
+  await openPage(page, "/workouts/new");
+  const createRequest = page.waitForRequest("**/api/exercises/custom");
+  await createExercise(page, name, "Chest");
+  const { exerciseId } = (await createRequest).postDataJSON() as { exerciseId: string };
+
+  // Each load reads the stored choice from the database.
+  const editor = page.getByRole("dialog", { name: "Edit exercise" });
+  const openEditor = async () => {
+    await openPage(page, "/workouts/new");
+    await page.getByRole("button", { name: `Edit ${name}` }).click();
+  };
+  await openEditor();
+  await expect(editor.getByRole("radio", { name: "Push" })).toBeChecked();
+  await editor.getByRole("radio", { name: "Neither" }).check();
+  await editor.getByRole("button", { name: "Save exercise" }).click();
+  await expect(editor).toBeHidden();
+  await openEditor();
+  await expect(editor.getByRole("radio", { name: "Neither" })).toBeChecked();
+
+  // The stub replaces the whole generation route, so no provider is called. Node tests cover the server selection.
+  const ids = [
+    exerciseId,
+    ...loadWorkoutFixture()
+      .slice(0, 4)
+      .map(({ id }) => id),
+  ];
+  await page.route("**/api/workouts/ai/generate", async (route) => {
+    await route.fulfill({
+      json: {
+        proposal: { exercises: ids.map((id) => ({ exerciseId: id, sets: 3, reps: 10 })) },
+        metadata: { kind: "cold_start", exerciseCount: ids.length },
+        requestId: "e2e-custom-ai-proposal",
+      },
+    });
+  });
+  await configureAiProviderKey(authenticatedPage.email);
+  await openPage(page, "/workouts/new");
+  await page.getByRole("button", { name: "Generate workout" }).click();
+  await expect(draft(page)).toContainText(name);
+  await saveWorkout(page);
+  await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
+  await markDone(page);
+
+  await openPage(page, "/history?muscle=chest");
+  const workout = page.getByRole("listitem").filter({ hasText: "AI workout" });
+  await expect(workout).toHaveCount(1);
+  await workout.getByRole("button", { name: "Show details" }).click();
+  await expect(workout).toContainText(name);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 720 } });
 
@@ -219,6 +277,7 @@ test.describe("on a phone", () => {
     await expect(dialog(page).getByLabel("Equipment")).toHaveValue("barbell");
     const chest = dialog(page).getByRole("group", { name: "Primary muscles" }).getByLabel("Chest");
     await chest.press("Space");
+    await dialog(page).getByRole("radio", { name: "Push" }).press("Space");
     await chest.press("Enter");
     await expect(dialog(page).getByRole("alert")).toContainText("An exercise with this name already exists.");
     await expect(nameField).toHaveValue("barbell  bench press");
