@@ -1,12 +1,33 @@
 ---
 import Welcome from "@/components/Welcome.astro";
 import Layout from "@/layouts/Layout.astro";
+import { landingMessages } from "@/lib/i18n/messages/landing";
 
 // This page is the same for every visitor, so Cloudflare serves it as a static file without a Worker run.
 // Do not read cookies, the session or the URL here.
 export const prerender = true;
 ---
 
-<Layout>
-  <Welcome />
+<Layout title="Perfect Training Planner" description={landingMessages.en.description} locale="en">
+  {
+    /*
+     * In the head, so that a Polish visitor does not see the English page first. `/pl/` never redirects.
+     * The script has the same rule as resolveLocale in src/lib/i18n/locale.ts, without an account. Keep them equal.
+     */
+  }
+  <script is:inline slot="head">
+    (() => {
+      let language;
+      try {
+        language = /(?:^|; )ptp-language=(en|pl)(?:;|$)/.exec(document.cookie)?.[1];
+      } catch {
+        // Cookies are blocked.
+      }
+      language ||= Array.from(navigator.languages || [], (tag) => tag.toLowerCase().split("-")[0]).find(
+        (code) => code === "en" || code === "pl",
+      );
+      if (language === "pl") location.replace("/pl/" + location.search + location.hash);
+    })();
+  </script>
+  <Welcome locale="en" />
 </Layout>

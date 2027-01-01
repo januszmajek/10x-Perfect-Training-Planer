@@ -74,7 +74,7 @@ test("saves Polish with the account and uses it in a second browser", async ({
   await second.getByLabel("Password", { exact: true }).fill(authenticatedPage.password);
   await second.getByRole("button", { name: "Sign in" }).click();
   await expect(second).toHaveURL("/dashboard");
-  // The sign-in remembers the account language for the pages after sign-out.
+  // The first page remembers the account language for the pages after sign-out.
   expect(await languageCookie(second)).toBe("pl");
   await second.getByRole("link", { name: "Konto" }).click();
   await expectPolishAccount(second);

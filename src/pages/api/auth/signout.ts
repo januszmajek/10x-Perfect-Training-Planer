@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { landingPath } from "@/lib/i18n/locale";
 import { createClient } from "@/lib/supabase";
 
 export const POST: APIRoute = async (context) => {
@@ -6,5 +7,5 @@ export const POST: APIRoute = async (context) => {
   if (supabase) {
     await supabase.auth.signOut();
   }
-  return context.redirect("/");
+  return context.redirect(landingPath(context.locals.locale));
 };

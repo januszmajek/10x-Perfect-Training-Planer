@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from "react";
 import { Dumbbell, History, LayoutDashboard, UserRound } from "lucide-react";
-import type { Locale } from "@/lib/i18n/locale";
+import { landingPath, type Locale } from "@/lib/i18n/locale";
 import { navigationMessages } from "@/lib/i18n/messages/navigation";
 import type { NavigationMessages } from "@/lib/i18n/messages/en/navigation";
 
@@ -102,7 +102,7 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
         }}
       >
         <a
-          href="/"
+          href={landingPath(locale)}
           className="mt-8 block w-full rounded-sm pr-2 pl-3 text-left text-lg font-semibold tracking-tight whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-purple-300"
         >
           Perfect Training Planner
@@ -124,7 +124,7 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
       >
         <span className="pt-6 pl-1">
           <a
-            href="/"
+            href={landingPath(locale)}
             aria-label="Perfect Training Planner"
             className="inline-flex size-11 items-center justify-center self-center rounded-xl bg-purple-500/20 text-xs font-extrabold tracking-tight text-purple-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
           >

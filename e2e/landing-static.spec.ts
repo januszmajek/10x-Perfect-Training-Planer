@@ -28,3 +28,41 @@ test("the landing page is the same with and without a session and works after si
 
   expect(authenticatedPage.email).toContain("@example.test");
 });
+
+for (const { language, path, choice } of [
+  { language: "pl", path: "/pl/", choice: "Polski" },
+  { language: "en", path: "/", choice: "English" },
+]) {
+  test(`the product link and sign-out open the landing page of the account language: ${language}`, async ({
+    page,
+    authenticatedPage,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.goto("/account");
+    await page.getByRole("radio", { name: choice }).check();
+    await page.getByRole("button", { name: "Save language" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    const productLink = page.getByRole("link", { name: "Perfect Training Planner" }).first();
+    await expect(productLink).toHaveAttribute("href", path);
+    await productLink.click();
+    await expect(page).toHaveURL(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+
+    // An old choice on this device does not win over the account.
+    const other = language === "pl" ? "en" : "pl";
+    await page.context().addCookies([{ name: "ptp-language", value: other, domain: "127.0.0.1", path: "/" }]);
+    await page.goto("/account");
+    const signOut = page.waitForResponse((response) => response.url().endsWith("/api/auth/signout"));
+    await page.getByRole("button", { name: language === "pl" ? "Wyloguj się" : "Sign out" }).click();
+    expect((await signOut).headers().location).toBe(path);
+    await expect(page).toHaveURL(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    expect(errors).toEqual([]);
+    expect(authenticatedPage.email).toContain("@example.test");
+  });
+}

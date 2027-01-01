@@ -118,6 +118,9 @@ const translatedFiles = [
   "src/components/workouts/WorkoutHistory.tsx",
   "src/components/workouts/WorkoutHistoryEntry.tsx",
   "src/pages/history.astro",
+  "src/components/Welcome.astro",
+  "src/pages/index.astro",
+  "src/pages/pl/index.astro",
 ];
 const productNames = ["Perfect Training Planner", "PTP", "OpenRouter"];
 const textAttribute = "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|pendingText|retryLabel)$/]";
@@ -134,7 +137,7 @@ const translatedTextConfig = tseslint.config({
       {
         noStrings: true,
         ignoreProps: true,
-        allowedStrings: [...productNames, "Polski", "English", ".", "(", ")", "×", "·"],
+        allowedStrings: [...productNames, "Polski", "English", ".", "(", ")", "×", "·", "+", "✓", "50+"],
       },
     ],
     "no-restricted-syntax": [

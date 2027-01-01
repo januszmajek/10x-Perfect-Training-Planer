@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isLocale, LANGUAGE_COOKIE, LOCALES, resolveLocale } from "./locale.ts";
+import { isLocale, LANGUAGE_COOKIE, LOCALES, landingPath, resolveLocale } from "./locale.ts";
 
 void test("accepts only the two languages", () => {
   assert.deepEqual(LOCALES, ["en", "pl"]);
@@ -34,4 +34,9 @@ void test("selects the supported browser language with the highest quality", () 
   for (const [acceptLanguage, expected] of cases) {
     assert.equal(resolveLocale({ acceptLanguage }), expected, acceptLanguage);
   }
+});
+
+void test("gives the landing page of each language", () => {
+  assert.equal(landingPath("en"), "/");
+  assert.equal(landingPath("pl"), "/pl/");
 });

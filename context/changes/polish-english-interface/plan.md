@@ -529,9 +529,9 @@ value and the cookie.
 
 #### Automated
 
-- [x] 4.1 History tests pass: `pnpm test:node` and `pnpm test:ui`
-- [x] 4.2 Lint and build pass: `pnpm lint` and `pnpm build`
-- [x] 4.3 A Polish browser test filters the history and opens an entry without console errors: `pnpm test:e2e`
+- [x] 4.1 History tests pass: `pnpm test:node` and `pnpm test:ui` — 06d0c52
+- [x] 4.2 Lint and build pass: `pnpm lint` and `pnpm build` — 06d0c52
+- [x] 4.3 A Polish browser test filters the history and opens an entry without console errors: `pnpm test:e2e` — 06d0c52
 
 #### Manual
 
@@ -541,8 +541,8 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 5.1 The build makes both static files, and lint passes: `pnpm build` and `pnpm lint`
-- [ ] 5.2 Browser tests cover a Polish browser, an English browser, the saved choice, and both links. The test that both visitors get the same file still passes: `pnpm test:e2e`
+- [x] 5.1 The build makes both static files, and lint passes: `pnpm build` and `pnpm lint`
+- [x] 5.2 Browser tests cover a Polish browser, an English browser, the saved choice, and both links. The test that both visitors get the same file still passes: `pnpm test:e2e`
 
 #### Manual
 

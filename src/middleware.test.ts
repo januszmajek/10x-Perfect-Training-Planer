@@ -400,6 +400,15 @@ test("takes the language of the account before the device cookie, with no extra 
   expect(names().filter((name) => name.startsWith("user"))).toEqual(["user:current"]);
 });
 
+test("keeps the device cookie equal to the account language", async () => {
+  userMetadata = { language: "pl" };
+  expect((await request("/account", `${sessionCookie()}; ptp-language=en`)).cookies.get("ptp-language")).toBe("pl");
+  expect((await request("/account", sessionCookie())).cookies.get("ptp-language")).toBe("pl");
+  expect((await request("/account", `${sessionCookie()}; ptp-language=pl`)).cookies.has("ptp-language")).toBe(false);
+  userMetadata = {};
+  expect((await request("/account", `${sessionCookie()}; ptp-language=en`)).cookies.has("ptp-language")).toBe(false);
+});
+
 test("ignores an invalid account language", async () => {
   userMetadata = { language: "<script>" };
   expect((await request("/account", `${sessionCookie()}; ptp-language=pl`)).locals.locale).toBe("pl");

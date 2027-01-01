@@ -2,9 +2,15 @@ export const LOCALES = ["en", "pl"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LANGUAGE_COOKIE = "ptp-language";
+export const LANGUAGE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export function isLocale(value: unknown): value is Locale {
   return LOCALES.some((locale) => locale === value);
+}
+
+/** The landing page has one static file for each language. */
+export function landingPath(locale: Locale): "/" | "/pl/" {
+  return locale === "pl" ? "/pl/" : "/";
 }
 
 interface LocaleSources {

@@ -1,8 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { APIContext } from "astro";
-import { isLocale, LANGUAGE_COOKIE, type Locale } from "./i18n/locale.ts";
-
-const LANGUAGE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+import { isLocale, LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE_SECONDS, type Locale } from "./i18n/locale.ts";
 
 export function parseLanguageForm(entries: Iterable<[string, unknown]>): Locale | null {
   const values = [...entries];

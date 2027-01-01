@@ -9,10 +9,11 @@ import { commonMessages } from "@/lib/i18n/messages/common";
 
 interface Props {
   title?: string;
+  description?: string;
   locale?: Locale;
 }
 
-const { title = "10x Astro Starter", locale = Astro.locals.locale } = Astro.props;
+const { title = "10x Astro Starter", description, locale = Astro.locals.locale } = Astro.props;
 const warning = commonMessages[locale].configWarning;
 
 // A static page is made at build time, where the Supabase secrets can be missing. Without this check, a build without
@@ -24,11 +25,13 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
 <html lang={locale} transition:animate="none">
   <head>
     <meta charset="UTF-8" />
+    <slot name="head" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href={sonnerStylesheet} />
     <link rel="stylesheet" href={appStylesheet} />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>{title}</title>
+    {description && <meta name="description" content={description} />}
     <ClientRouter fallback="swap" />
   </head>
   <body>
