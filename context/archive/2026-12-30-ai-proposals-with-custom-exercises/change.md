@@ -1,10 +1,10 @@
 ---
 change_id: ai-proposals-with-custom-exercises
 title: AI proposals that can include custom exercises
-status: impl_reviewed
+status: archived
 created: 2026-12-30
-updated: 2026-12-30
-archived_at: null
+updated: 2027-01-01
+archived_at: 2027-01-01T17:11:06Z
 ---
 
 ## Notes
