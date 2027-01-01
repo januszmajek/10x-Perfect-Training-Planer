@@ -553,8 +553,8 @@ value and the cookie.
 
 #### Automated
 
-- [x] 6.1 All checks pass: `pnpm lint`, `pnpm test:node`, `pnpm test:ui`, `pnpm build`, and `pnpm test:e2e`
-- [x] 6.2 A search finds no fixed date language and no English message table outside `src/lib/i18n`
+- [x] 6.1 All checks pass: `pnpm lint`, `pnpm test:node`, `pnpm test:ui`, `pnpm build`, and `pnpm test:e2e` — 77a844d
+- [x] 6.2 A search finds no fixed date language and no English message table outside `src/lib/i18n` — 77a844d
 
 #### Manual
 
