@@ -32,7 +32,9 @@ function isVerifiedDashboardStatus(status: ToastStatus | null): status is ToastS
   }
 }
 
-const notification = isVerifiedDashboardStatus(toastStatus) ? getToastNotification(toastStatus) : null;
+const notification = isVerifiedDashboardStatus(toastStatus)
+  ? getToastNotification(toastStatus, Astro.locals.locale)
+  : null;
 ---
 
 <AuthenticatedLayout title="Dashboard | Perfect Training Planner" notification={notification}>

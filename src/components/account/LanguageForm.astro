@@ -1,0 +1,34 @@
+---
+import { accountMessages } from "@/lib/i18n/messages/account";
+
+const { locale } = Astro.locals;
+const text = accountMessages[locale].language;
+
+const optionClass =
+  "flex min-h-11 flex-1 cursor-pointer items-center gap-3 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-blue-50 hover:bg-white/10 has-checked:border-purple-300/60 has-checked:bg-purple-500/20";
+const radioClass = "size-4 accent-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2";
+---
+
+<form method="POST" action="/api/account/language">
+  <h2 class="text-lg font-semibold text-white">{text.heading}</h2>
+  <p id="language-description" class="mt-2 text-sm leading-6 text-blue-100/65">{text.description}</p>
+  <div class="mt-4 flex flex-col gap-3 min-[540px]:flex-row min-[540px]:items-center">
+    <fieldset aria-describedby="language-description" class="flex gap-3 min-[540px]:w-80">
+      <legend class="sr-only">{text.heading}</legend>
+      <label class:list={[optionClass]} lang="pl">
+        <input type="radio" name="language" value="pl" checked={locale === "pl"} class:list={[radioClass]} />
+        Polski
+      </label>
+      <label class:list={[optionClass]} lang="en">
+        <input type="radio" name="language" value="en" checked={locale === "en"} class:list={[radioClass]} />
+        English
+      </label>
+    </fieldset>
+    <button
+      type="submit"
+      class="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 min-[540px]:ml-auto"
+    >
+      {text.save}
+    </button>
+  </div>
+</form>

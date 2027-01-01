@@ -1,99 +1,52 @@
 import type { APIContext } from "astro";
+import type { Locale } from "./i18n/locale.ts";
+import { notificationsMessages } from "./i18n/messages/notifications.ts";
 
 const TOAST_COOKIE_NAME = "ptp-toast-status";
 const TOAST_COOKIE_MAX_AGE_SECONDS = 60;
 
 export type ToastKind = "error" | "info" | "success" | "warning";
 
+/** The text of each status is in the `notifications` messages. */
+const TOAST_KINDS = {
+  "account-created": "success",
+  "workout-saved": "success",
+  "ai-workout-saved": "success",
+  "workout-updated": "success",
+  "workout-deleted": "success",
+  "workout-completed": "success",
+  "workout-changed": "warning",
+  saved: "success",
+  removed: "success",
+  invalid: "error",
+  rejected: "error",
+  retry: "error",
+  unavailable: "error",
+  error: "error",
+  "language-saved": "success",
+  "language-failed": "error",
+} as const satisfies Record<string, ToastKind>;
+
+export type ToastStatus = keyof typeof TOAST_KINDS;
+
+export const TOAST_STATUSES = Object.keys(TOAST_KINDS) as ToastStatus[];
+
 export interface ToastNotification {
+  status: ToastStatus;
   kind: ToastKind;
   title: string;
   message: string;
 }
 
-export const TOAST_NOTIFICATIONS = {
-  "account-created": {
-    kind: "success",
-    title: "Account created",
-    message: "Your account was created successfully.",
-  },
-  "workout-saved": {
-    kind: "success",
-    title: "Workout saved",
-    message: "Your manual workout was saved successfully.",
-  },
-  "ai-workout-saved": {
-    kind: "success",
-    title: "AI workout saved",
-    message: "Your AI-generated workout was saved successfully.",
-  },
-  "workout-updated": {
-    kind: "success",
-    title: "Workout updated",
-    message: "Your planned workout was updated successfully.",
-  },
-  "workout-deleted": {
-    kind: "success",
-    title: "Workout deleted",
-    message: "Your planned workout was deleted.",
-  },
-  "workout-completed": {
-    kind: "success",
-    title: "Workout completed",
-    message: "Your workout was marked done and moved to completed history.",
-  },
-  "workout-changed": {
-    kind: "warning",
-    title: "Workout changed",
-    message: "Your planned workout changed elsewhere.",
-  },
-  saved: {
-    kind: "success",
-    title: "API key saved",
-    message: "Your OpenRouter key was saved.",
-  },
-  removed: {
-    kind: "success",
-    title: "API key removed",
-    message: "Your OpenRouter key was removed.",
-  },
-  invalid: {
-    kind: "error",
-    title: "Invalid API key",
-    message: "Enter an API key and try again.",
-  },
-  rejected: {
-    kind: "error",
-    title: "API key rejected",
-    message: "The key could not be verified. Check it and try again.",
-  },
-  retry: {
-    kind: "error",
-    title: "Verification unavailable",
-    message: "Key verification is temporarily unavailable. Your existing key was not changed.",
-  },
-  unavailable: {
-    kind: "error",
-    title: "Encryption unavailable",
-    message: "Key encryption is unavailable. Your existing key was not changed.",
-  },
-  error: {
-    kind: "error",
-    title: "Account update failed",
-    message: "The account update could not be completed. Please try again.",
-  },
-} as const satisfies Record<string, ToastNotification>;
-
-export type ToastStatus = keyof typeof TOAST_NOTIFICATIONS;
-
 type CookieStore = Pick<APIContext["cookies"], "delete" | "get" | "set">;
 
 export function isToastStatus(value: string | undefined): value is ToastStatus {
-  return value !== undefined && value in TOAST_NOTIFICATIONS;
+  return value !== undefined && value in TOAST_KINDS;
 }
 
-export function getToastNotification(status: ToastStatus | null): ToastNotification | null {
-  return status ? TOAST_NOTIFICATIONS[status] : null;
+export function getToastNotification(status: ToastStatus | null, locale: Locale): ToastNotification | null {
+  if (!status) return null;
+  return { status, kind: TOAST_KINDS[status], ...notificationsMessages[locale].toasts[status] };
 }
 
 export function setToastStatus(cookies: CookieStore, status: ToastStatus, secure: boolean): void {

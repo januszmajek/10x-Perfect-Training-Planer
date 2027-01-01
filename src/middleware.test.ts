@@ -32,6 +32,7 @@ let refreshFails: boolean;
 let calls: Call[];
 let authAnswer: Promise<undefined>;
 let refreshAnswer: Promise<undefined>;
+let userMetadata: Record<string, unknown> | null;
 
 function base64Url(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -99,7 +100,7 @@ const fakeSupabase: typeof fetch = async (input, init) => {
     if (authMode === "bad_signature") return Response.json({ error_code: "bad_jwt" }, { status: 403 });
     if (authMode === "revoked") return Response.json({ error_code: "session_not_found" }, { status: 403 });
     const id = authMode === "other_user" ? "00000000-0000-4000-8000-000000000009" : USER_ID;
-    return Response.json({ id, email: "verified@example.test" });
+    return Response.json({ id, email: "verified@example.test", user_metadata: userMetadata });
   }
   calls.push({ name: `read:${token}`, ...call });
   if (readMode === "never") await new Promise(() => undefined);
@@ -115,22 +116,41 @@ beforeEach(() => {
   calls = [];
   authAnswer = Promise.resolve(undefined);
   refreshAnswer = Promise.resolve(undefined);
+  userMetadata = {};
   vi.stubGlobal("fetch", fakeSupabase);
 });
 
 const names = () => calls.map(({ name }) => name);
 const reads = () => calls.filter(({ name }) => name.startsWith("read"));
+interface RequestExtra {
+  acceptLanguage?: string;
+  isPrerendered?: boolean;
+}
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-async function request(path: string, cookie = "", method = "GET") {
+async function request(path: string, cookie = "", method = "GET", extra: RequestExtra = {}) {
   const url = new URL(path, "http://app.test");
   const cookies = new Map<string, string>();
   const locals = {} as App.Locals;
   const context = {
-    request: new Request(url, { method, headers: { Cookie: cookie } }),
+    request: new Request(url, {
+      method,
+      headers: { Cookie: cookie, "Accept-Language": extra.acceptLanguage ?? "" },
+    }),
+    isPrerendered: extra.isPrerendered ?? false,
     url,
     locals,
-    cookies: { set: (name: string, value: string) => cookies.set(name, value) },
+    cookies: {
+      get: (name: string) => {
+        const value = cookie
+          .split("; ")
+          .find((entry) => entry.startsWith(`${name}=`))
+          ?.slice(name.length + 1);
+        return value === undefined ? undefined : { value };
+      },
+      set: (name: string, value: string) => cookies.set(name, value),
+    },
     redirect: (location: string) => new Response(null, { status: 302, headers: { Location: location } }),
   };
   // Stands in for a page. It sends a cookie, a header, and user data.
@@ -371,4 +391,34 @@ test("blocks a request without a usable session", async () => {
   expect(location).toBe("/auth/signin");
   expect(next).not.toHaveBeenCalled();
   expect(names()).toEqual(["user:unknown"]);
+});
+
+test("takes the language of the account before the device cookie, with no extra Auth call", async () => {
+  userMetadata = { language: "pl" };
+  const cookie = `${sessionCookie()}; ptp-language=en`;
+  expect((await request("/account", cookie, "GET", { acceptLanguage: "en" })).locals.locale).toBe("pl");
+  expect(names().filter((name) => name.startsWith("user"))).toEqual(["user:current"]);
+});
+
+test("ignores an invalid account language", async () => {
+  userMetadata = { language: "<script>" };
+  expect((await request("/account", `${sessionCookie()}; ptp-language=pl`)).locals.locale).toBe("pl");
+  expect((await request("/account", sessionCookie(), "GET", { acceptLanguage: "pl" })).locals.locale).toBe("pl");
+  expect((await request("/account", sessionCookie())).locals.locale).toBe("en");
+});
+
+test("accepts a user without metadata", async () => {
+  userMetadata = null;
+  expect((await request("/account", `${sessionCookie()}; ptp-language=pl`)).locals.locale).toBe("pl");
+});
+
+test("takes the cookie and then the browser language without a user", async () => {
+  expect((await request("/", "ptp-language=pl", "GET", { acceptLanguage: "en" })).locals.locale).toBe("pl");
+  expect((await request("/auth/signin", "", "GET", { acceptLanguage: "pl-PL" })).locals.locale).toBe("pl");
+  expect(calls).toEqual([]);
+});
+
+test("reads no cookie or header for a static page", async () => {
+  const { locals } = await request("/", "ptp-language=pl", "GET", { acceptLanguage: "pl", isPrerendered: true });
+  expect(locals.locale).toBe("en");
 });

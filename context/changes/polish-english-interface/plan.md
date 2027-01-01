@@ -487,11 +487,11 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 1.1 Language, message, and plural tests pass: `pnpm test:node`
-- [ ] 1.2 Middleware and UI tests pass: `pnpm test:ui`
-- [ ] 1.3 Type check reports no new errors: `pnpm astro check`
-- [ ] 1.4 Lint and build pass: `pnpm lint` and `pnpm build`
-- [ ] 1.5 A new browser test saves Polish, sees the account page in Polish, and sees it in a second browser context after sign-in: `pnpm test:e2e`
+- [x] 1.1 Language, message, and plural tests pass: `pnpm test:node`
+- [x] 1.2 Middleware and UI tests pass: `pnpm test:ui`
+- [x] 1.3 Type check reports no new errors: `pnpm astro check`
+- [x] 1.4 Lint and build pass: `pnpm lint` and `pnpm build`
+- [x] 1.5 A new browser test saves Polish, sees the account page in Polish, and sees it in a second browser context after sign-in: `pnpm test:e2e`
 
 #### Manual
 

@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+import { LANGUAGE_COOKIE, resolveLocale } from "@/lib/i18n/locale";
 import { hasPageRead, startPageRead, type StartedPageRead } from "@/lib/page-reads";
 import { createClient } from "@/lib/supabase";
 
@@ -76,6 +77,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.user = user;
     context.locals.pageRead = pageRead;
   }
+
+  // Supabase returns null for a user that was created without metadata.
+  const metadata = context.locals.user?.user_metadata as { language?: unknown } | null | undefined;
+  // A static page is made at build time, without a request from a visitor.
+  context.locals.locale = context.isPrerendered
+    ? "en"
+    : resolveLocale({
+        account: metadata?.language,
+        cookie: context.cookies.get(LANGUAGE_COOKIE)?.value,
+        acceptLanguage: context.request.headers.get("Accept-Language"),
+      });
 
   if (isProtectedPath(context.url.pathname)) {
     if (!context.locals.user && !isJsonApiPath(context.url.pathname)) {

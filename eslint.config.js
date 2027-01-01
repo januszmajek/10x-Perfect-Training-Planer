@@ -80,6 +80,40 @@ const generatedDatabaseTypesConfig = tseslint.config({
   },
 });
 
+// Text for users belongs in src/lib/i18n/messages. Each translated screen adds its files here.
+const translatedFiles = [
+  "src/components/i18n.tsx",
+  "src/components/account/AiKeyForm.tsx",
+  "src/components/account/LanguageForm.astro",
+  "src/components/MobileNavigation.tsx",
+  "src/components/SidebarNavigation.tsx",
+  "src/components/StatusToast.tsx",
+  "src/layouts/AuthenticatedLayout.astro",
+  "src/layouts/Layout.astro",
+  "src/pages/account.astro",
+];
+const productNames = ["Perfect Training Planner", "PTP", "OpenRouter"];
+const textAttribute = "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|pendingText|retryLabel)$/]";
+const notProductName = `[value!=/^(${productNames.join("|")})$/]`;
+const textInAttribute = "Put this text in src/lib/i18n/messages.";
+
+const translatedTextConfig = tseslint.config({
+  files: translatedFiles,
+  plugins: { react: pluginReact },
+  rules: {
+    "react/jsx-no-literals": [
+      "error",
+      // "Polski" and "English" name each language in that language.
+      { noStrings: true, ignoreProps: true, allowedStrings: [...productNames, "Polski", "English", "."] },
+    ],
+    "no-restricted-syntax": [
+      "error",
+      { selector: `${textAttribute} Literal[value=/[A-Za-z]{2}/]${notProductName}`, message: textInAttribute },
+      { selector: `${textAttribute} TemplateElement[value.raw=/[A-Za-z]{2}/]`, message: textInAttribute },
+    ],
+  },
+});
+
 export default tseslint.config(
   includeIgnoreFile(gitignorePath),
   baseConfig,
@@ -88,5 +122,6 @@ export default tseslint.config(
   ...eslintPluginAstro.configs["flat/jsx-a11y-recommended"],
   astroConfig,
   generatedDatabaseTypesConfig,
+  translatedTextConfig,
   eslintPluginPrettier,
 );

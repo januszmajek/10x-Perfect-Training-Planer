@@ -1,19 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LOCALES } from "./i18n/locale.ts";
 import {
   consumeToastStatus,
   getToastNotification,
   isToastStatus,
   setToastStatus,
-  TOAST_NOTIFICATIONS,
+  TOAST_STATUSES,
 } from "./toast-notifications.ts";
 
-void test("every supported status resolves to a specific toast notification", () => {
-  for (const status of Object.keys(TOAST_NOTIFICATIONS) as (keyof typeof TOAST_NOTIFICATIONS)[]) {
+void test("every supported status resolves to a specific toast notification in both languages", () => {
+  for (const status of TOAST_STATUSES) {
     assert.equal(isToastStatus(status), true);
-    assert.equal(getToastNotification(status), TOAST_NOTIFICATIONS[status]);
+    for (const locale of LOCALES) {
+      const notification = getToastNotification(status, locale);
+      assert.equal(notification?.status, status);
+      assert.ok(notification.title && notification.message);
+    }
   }
 
+  assert.deepEqual(getToastNotification("workout-changed", "en"), {
+    status: "workout-changed",
+    kind: "warning",
+    title: "Workout changed",
+    message: "Your planned workout changed elsewhere.",
+  });
+  assert.equal(getToastNotification("saved", "pl")?.message, "Twój klucz OpenRouter został zapisany.");
+  assert.equal(getToastNotification(null, "pl"), null);
   assert.equal(isToastStatus("unknown"), false);
 });
 
