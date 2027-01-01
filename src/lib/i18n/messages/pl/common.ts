@@ -20,11 +20,6 @@ export const common = {
     adductors: "Przywodziciele",
     core: "Brzuch i tułów",
   },
-  muscleCategories: {
-    upper_body: "Górna część ciała",
-    lower_body: "Dolna część ciała",
-    core: "Brzuch i tułów",
-  },
   muscleRoles: {
     primary: "główny",
     secondary: "pomocniczy",

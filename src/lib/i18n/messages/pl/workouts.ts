@@ -260,9 +260,9 @@ export const workouts = {
     replaceUnknown: "Wymień ćwiczenie",
     replace: "Wymień",
     cancelReplacement: "Anuluj wymianę",
-    removeExercise: (name: string) => `Usuń ${name}`,
-    removeUnknown: "Usuń ćwiczenie",
-    remove: "Usuń",
+    removeExercise: (name: string) => `Usuń z treningu: ${name}`,
+    removeUnknown: "Usuń ćwiczenie z treningu",
+    remove: "Usuń z treningu",
   },
   customExercise: {
     createTitle: "Utwórz ćwiczenie",

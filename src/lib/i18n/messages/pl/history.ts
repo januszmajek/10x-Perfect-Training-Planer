@@ -28,7 +28,7 @@ export const history = {
     open: "Filtry",
     date: "Data",
     dateRange: "Zakres dat",
-    presets: { all: "Cały czas", "7d": "Ostatnie 7 dni", "30d": "Ostatnie 30 dni", "90d": "Ostatnie 90 dni" },
+    presets: { all: "Cały okres", "7d": "Ostatnie 7 dni", "30d": "Ostatnie 30 dni", "90d": "Ostatnie 90 dni" },
     startDate: "Data początkowa",
     endDate: "Data końcowa",
     openStartDatePicker: "Otwórz kalendarz daty początkowej",

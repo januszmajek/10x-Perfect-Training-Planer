@@ -18,11 +18,6 @@ export const common = {
     adductors: "Adductors",
     core: "Core",
   },
-  muscleCategories: {
-    upper_body: "Upper Body",
-    lower_body: "Lower Body",
-    core: "Core",
-  },
   muscleRoles: {
     primary: "primary",
     secondary: "secondary",

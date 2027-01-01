@@ -104,7 +104,7 @@ The end-to-end planning loop works:
 - **When** I click "Propose workout"
 - **Then** the AI proposer can select that exercise under the same recovery and preference rules as a preset exercise
 
-### US-08: Use the app in Polish or English (post-MVP, planned for M-03)
+### US-08: Use the app in Polish or English (post-MVP, M-03)
 
 - **Given** I am logged in and the app is in English
 - **When** I select Polish in my account settings
@@ -141,7 +141,7 @@ The end-to-end planning loop works:
 - FR-021: User can edit and delete their own custom exercises. A deleted exercise is no longer available for new selections, but workouts that already contain it stay complete. Preset exercises stay read-only. Priority: must-have
 - FR-022: The AI proposer can select the user's custom exercises under the same recovery, preference, and size rules as preset exercises. Priority: must-have
 
-### Language versions (post-MVP, planned for M-03)
+### Language versions (post-MVP, M-03)
 
 - FR-023: User can select Polish or English as the app language in account settings. The choice is saved with the account and applies on every device. Priority: must-have
 - FR-024: All interface text is available in Polish and English. This includes validation and error messages, notifications, accessibility labels, muscle group names, equipment names, and the format of dates and numbers. Priority: must-have

@@ -479,6 +479,15 @@ value and the cookie.
 - Roadmap: `context/foundation/roadmap.md` (S-12)
 - Similar endpoint: `src/pages/api/account/ai-key.ts`
 
+## Deviations
+
+- The middleware writes the `ptp-language` cookie when the account value differs from it. The sign-in endpoint does not
+  write it. This covers every signed-in page, and the sign-out needs no extra Auth call.
+- `/dashboard` has its own message area, `plan`, so it does not load the text of the builder.
+- `formatNumber` and the muscle category labels do not exist, because no screen uses them.
+- `test:node` includes `src/lib/i18n/*.test.ts`. Without this, the message tests did not run.
+- The header of the plan card wraps, so the longer Polish buttons go below the title.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

@@ -65,7 +65,7 @@ test("the editor shows Polish text", () => {
   expect(screen.getByRole("list", { name: "Ćwiczenia w szkicu treningu" })).toBeTruthy();
   expect(screen.getByLabelText("Serie")).toBeTruthy();
   expect(screen.getByLabelText("Powtórzenia")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Usuń Barbell Bench Press" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Usuń z treningu: Barbell Bench Press" })).toBeTruthy();
 });
 
 test("the plan summary shows Polish text, plural forms, and the date", () => {

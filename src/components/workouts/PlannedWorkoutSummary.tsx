@@ -440,7 +440,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
 
       <div className={`planned-workout-transition ${completionState.kind !== "idle" ? "is-collapsed" : ""}`}>
         <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-7">
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
             <div>
               <h2 className="text-2xl font-bold tracking-tight text-white">{text.origin[plan.origin]}</h2>
               <p className="mt-2 text-sm text-blue-100/60">
@@ -448,7 +448,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
               <button
                 ref={markDoneRef}
                 type="button"
