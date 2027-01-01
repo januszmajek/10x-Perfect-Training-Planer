@@ -383,3 +383,28 @@ After a clean local reset, regenerate types with Supabase CLI 2.102.0 and format
 pnpm exec supabase gen types typescript --local --schema public > src/types/database.types.ts
 pnpm exec prettier --config .prettierrc.json --write src/types/database.types.ts
 ```
+
+## Interface language
+
+- The languages are `en` and `pl`. `src/lib/i18n/locale.ts` defines them and `resolveLocale`.
+- `auth.users.raw_user_meta_data.language` (`user_metadata.language`) holds the account choice. The user can write any
+  value there through the Auth API, so only `en` and `pl` count, and the value only selects text. There is no table or
+  migration for it.
+- `POST /api/account/language` takes one form field, `language`. It writes only this metadata key and answers 303 to
+  `/account`.
+- The cookie `ptp-language` holds `en` or `pl` for this device: path `/`, one year, `SameSite=Lax`, `Secure` on HTTPS,
+  and readable by scripts. Three writers set it: the language form after a successful save, the middleware when the
+  account value differs from the cookie, and the language link on the landing page.
+- Order of the sources for a server-rendered request: account value, `ptp-language`, `Accept-Language`, English. The
+  account value is known only where the middleware resolves the user: protected routes, `/auth/signin`, and
+  `/auth/signup`. Other routes start at the cookie.
+- `/` is the static English landing page and `/pl/` is the static Polish one. A script on `/` opens `/pl/` when the
+  cookie is `pl`, or when there is no cookie and the first supported language in `navigator.languages` is Polish. `/pl/`
+  never redirects. Sign-out redirects to the landing page of the request language.
+
+## Auth error codes in the URL
+
+- The sign-in and sign-up API routes send a failure as `?error=<code>` to their page, never as a message.
+- The codes are `invalid_credentials`, `account_exists`, `weak_password`, `invalid_input`, `invalid_email`,
+  `rate_limited`, `not_configured`, `signup_unavailable`, and `unknown` (`src/lib/auth-errors.ts`). The page treats any
+  other value as `unknown`.

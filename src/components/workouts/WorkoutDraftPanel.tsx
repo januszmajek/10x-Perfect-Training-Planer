@@ -1,4 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Replace, Trash2, X } from "lucide-react";
+import { useLocale } from "@/components/i18n";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import { cn } from "@/lib/utils";
 import {
   MAX_REPS,
@@ -50,13 +53,17 @@ export default function WorkoutDraftPanel({
   onSave,
   onCancel,
 }: Props) {
+  const locale = useLocale();
+  const text = workoutsMessages[locale].draft;
+  const saving = workoutsMessages[locale].saving;
+
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-6">
-      <h2 className="text-2xl font-bold text-white">Your Exercise Order</h2>
+      <h2 className="text-2xl font-bold text-white">{text.heading}</h2>
       {replacingIndex !== null && (
         <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-amber-100" role="status">
-            Replacing {replacingExerciseName ?? "this exercise"}. Choose an available catalogue exercise.
+            {replacingExerciseName === null ? text.replacingUnnamed : text.replacing(replacingExerciseName)}
           </p>
           <button
             type="button"
@@ -64,20 +71,18 @@ export default function WorkoutDraftPanel({
             onClick={onCancelReplace}
             className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-100/25 px-3 py-2 text-sm font-medium text-amber-50 disabled:opacity-45"
           >
-            <X aria-hidden="true" className="size-4" /> Cancel replace
+            <X aria-hidden="true" className="size-4" /> {text.cancelReplace}
           </button>
         </div>
       )}
-      <p className="mt-2 text-sm text-blue-100/60">
-        {draft.length} of {MAX_WORKOUT_EXERCISES} exercises selected
-      </p>
+      <p className="mt-2 text-sm text-blue-100/60">{text.selected(draft.length, MAX_WORKOUT_EXERCISES)}</p>
       {draft.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
           <Plus aria-hidden="true" className="mx-auto size-8 text-white/30" />
-          <p className="mt-3 font-semibold text-white">Your draft is empty</p>
+          <p className="mt-3 font-semibold text-white">{text.empty}</p>
         </div>
       ) : (
-        <ol className="mt-5 space-y-3" aria-label="Workout draft exercises">
+        <ol className="mt-5 space-y-3" aria-label={text.listLabel}>
           {draft.map((item, index) => {
             const exercise = exercisesById.get(item.exerciseId);
             const valid =
@@ -87,7 +92,7 @@ export default function WorkoutDraftPanel({
               Number.isSafeInteger(item.reps) &&
               item.reps >= MIN_REPS &&
               item.reps <= MAX_REPS;
-            const exerciseName = exercise?.name ?? "Unknown exercise";
+            const exerciseName = exercise?.name ?? text.unknownExercise;
             const marked = rerollSelection?.selectedIds.has(item.exerciseId) ?? false;
             return (
               <li
@@ -112,19 +117,19 @@ export default function WorkoutDraftPanel({
                         type="checkbox"
                         checked={marked}
                         disabled={pending}
-                        aria-label={`Replace with AI: ${exerciseName}`}
+                        aria-label={text.replaceWithAiFor(exerciseName)}
                         onChange={() => {
                           rerollSelection.onToggle(item.exerciseId);
                         }}
                         className="size-5 cursor-pointer accent-purple-500 disabled:cursor-not-allowed"
                       />
-                      Replace with AI
+                      {text.replaceWithAi}
                     </label>
                   )}
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <label className="text-sm font-medium text-blue-50">
-                    Sets
+                    {text.sets}
                     <input
                       type="number"
                       min={MIN_SETS}
@@ -139,7 +144,7 @@ export default function WorkoutDraftPanel({
                     />
                   </label>
                   <label className="text-sm font-medium text-blue-50">
-                    Reps
+                    {text.reps}
                     <input
                       type="number"
                       min={MIN_REPS}
@@ -154,7 +159,7 @@ export default function WorkoutDraftPanel({
                     />
                   </label>
                 </div>
-                {!valid && <p className="mt-2 text-xs text-red-200">Use whole values: sets 1–99 and reps 1–999.</p>}
+                {!valid && <p className="mt-2 text-xs text-red-200">{text.invalidPrescription(MAX_SETS, MAX_REPS)}</p>}
                 <div className="mt-4 flex w-full items-center justify-between gap-4">
                   <div className="flex gap-2">
                     <button
@@ -164,8 +169,8 @@ export default function WorkoutDraftPanel({
                         onMoveItem(index, "up");
                       }}
                       className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/20 text-white disabled:cursor-not-allowed disabled:opacity-35"
-                      aria-label={`Move ${exercise?.name ?? "exercise"} up`}
-                      title="Move up"
+                      aria-label={exercise ? text.moveExerciseUp(exercise.name) : text.moveUnknownUp}
+                      title={text.moveUp}
                     >
                       <ArrowUp aria-hidden="true" className="size-4" />
                     </button>
@@ -176,8 +181,8 @@ export default function WorkoutDraftPanel({
                         onMoveItem(index, "down");
                       }}
                       className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/20 text-white disabled:cursor-not-allowed disabled:opacity-35"
-                      aria-label={`Move ${exercise?.name ?? "exercise"} down`}
-                      title="Move down"
+                      aria-label={exercise ? text.moveExerciseDown(exercise.name) : text.moveUnknownDown}
+                      title={text.moveDown}
                     >
                       <ArrowDown aria-hidden="true" className="size-4" />
                     </button>
@@ -193,9 +198,9 @@ export default function WorkoutDraftPanel({
                         "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/20 text-white disabled:cursor-not-allowed disabled:opacity-35",
                         replacingIndex === index && "bg-white/10",
                       )}
-                      aria-label={`Replace ${exercise?.name ?? "exercise"}`}
+                      aria-label={exercise ? text.replaceExercise(exercise.name) : text.replaceUnknown}
                       aria-pressed={replacingIndex === index}
-                      title={replacingIndex === index ? "Cancel replacement" : "Replace"}
+                      title={replacingIndex === index ? text.cancelReplacement : text.replace}
                     >
                       <Replace aria-hidden="true" className="size-4" />
                     </button>
@@ -206,8 +211,8 @@ export default function WorkoutDraftPanel({
                         onRemoveItem(index, item.exerciseId);
                       }}
                       className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-white/20 text-white disabled:cursor-not-allowed disabled:opacity-35"
-                      aria-label={`Remove ${exercise?.name ?? "exercise"}`}
-                      title="Remove"
+                      aria-label={exercise ? text.removeExercise(exercise.name) : text.removeUnknown}
+                      title={text.remove}
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                     </button>
@@ -225,7 +230,7 @@ export default function WorkoutDraftPanel({
           onClick={onSave}
           className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {pending ? "Saving…" : saveLabel}
+          {pending ? saving : saveLabel}
         </button>
         <button
           type="button"
@@ -233,7 +238,7 @@ export default function WorkoutDraftPanel({
           onClick={onCancel}
           className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          Cancel
+          {commonMessages[locale].cancel}
         </button>
       </div>
     </section>

@@ -1,4 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
+import { setLanguageCookie } from "@/lib/account-language";
+import { isLocale, LANGUAGE_COOKIE, resolveLocale } from "@/lib/i18n/locale";
 import { hasPageRead, startPageRead, type StartedPageRead } from "@/lib/page-reads";
 import { createClient } from "@/lib/supabase";
 
@@ -75,6 +77,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const { user, pageRead } = await resolveUser(supabase, context.request, context.url);
     context.locals.user = user;
     context.locals.pageRead = pageRead;
+  }
+
+  // Supabase returns null for a user that was created without metadata.
+  const metadata = context.locals.user?.user_metadata as { language?: unknown } | null | undefined;
+  const account = metadata?.language;
+  // A static page is made at build time, without a request from a visitor.
+  if (context.isPrerendered) {
+    context.locals.locale = "en";
+  } else {
+    const cookie = context.cookies.get(LANGUAGE_COOKIE)?.value;
+    context.locals.locale = resolveLocale({
+      account,
+      cookie,
+      acceptLanguage: context.request.headers.get("Accept-Language"),
+    });
+    // The sign-out, the sign-in page, and the landing page do not know the account, so the device remembers its language.
+    if (isLocale(account) && account !== cookie) {
+      setLanguageCookie(context.cookies, account, context.url.protocol === "https:");
+    }
   }
 
   if (isProtectedPath(context.url.pathname)) {

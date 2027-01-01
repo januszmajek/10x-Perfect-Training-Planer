@@ -1,5 +1,6 @@
 import { useMemo, type RefObject } from "react";
 import { Dumbbell, Plus, SlidersHorizontal } from "lucide-react";
+import { useLocale } from "@/components/i18n";
 import WorkoutCatalogueExerciseCard from "@/components/workouts/WorkoutCatalogueExerciseCard";
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
 import {
@@ -8,13 +9,13 @@ import {
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
 import {
-  RECOVERY_ORDER_LABELS,
   nextRecoveryOrder,
   orderRecoveryAwareCatalogue,
   type RecoveryAwareCatalogueExercise,
   type RecoveryOrder,
   type RecoveryState,
 } from "@/lib/recovery-aware-catalogue";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 
 interface Props {
   catalogue: CatalogueExercise[];
@@ -36,12 +37,6 @@ interface Props {
   /** The search text, which becomes the first name of an exercise that the search did not find. */
   search?: string;
 }
-
-const BUTTON_LABELS: Record<RecoveryOrder, string> = {
-  "not-sorted": "Default",
-  "ready-first": "Ready first",
-  "recovering-first": "Recovery first",
-};
 
 function isRecoveryAware(exercise: CatalogueExercise): exercise is RecoveryAwareCatalogueExercise {
   return "recovery" in exercise;
@@ -66,6 +61,7 @@ export default function WorkoutCataloguePanel({
   onCreateExercise,
   search = "",
 }: Props) {
+  const text = workoutsMessages[useLocale()].catalogue;
   const selectedIds = useMemo(() => new Set(draft.map(({ exerciseId }) => exerciseId)), [draft]);
   const recoveryAvailable = catalogue.length > 0 && catalogue.every(isRecoveryAware);
   const recoveryCatalogue = useMemo(() => filteredCatalogue.filter(isRecoveryAware), [filteredCatalogue]);
@@ -80,7 +76,7 @@ export default function WorkoutCataloguePanel({
 
   return (
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-6">
-      <h2 className="text-2xl font-bold text-white">Find Exercises</h2>
+      <h2 className="text-2xl font-bold text-white">{text.heading}</h2>
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           ref={filterTriggerRef}
@@ -88,18 +84,18 @@ export default function WorkoutCataloguePanel({
           onClick={onOpenFilters}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 lg:hidden"
         >
-          <SlidersHorizontal aria-hidden="true" className="size-4" /> Filters
+          <SlidersHorizontal aria-hidden="true" className="size-4" /> {text.openFilters}
         </button>
         {recoveryAvailable && (
           <button
             type="button"
-            aria-label={`Recovery order: ${RECOVERY_ORDER_LABELS[order]}. Activate to show ${RECOVERY_ORDER_LABELS[nextRecoveryOrder(order)]}.`}
+            aria-label={text.sortHint[order]}
             onClick={() => {
               onOrderChange(nextRecoveryOrder(order));
             }}
             className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10"
           >
-            Sort: {BUTTON_LABELS[order]}
+            {text.sort[order]}
           </button>
         )}
         <button
@@ -111,11 +107,11 @@ export default function WorkoutCataloguePanel({
           }}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <Plus aria-hidden="true" className="size-4" /> Create exercise
+          <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
         </button>
       </div>
       <p className="mt-3 text-sm text-blue-100/60" role="status">
-        {filteredCatalogue.length} of {catalogue.length} exercises shown
+        {text.shown(filteredCatalogue.length, catalogue.length)}
       </p>
       {createNotice && (
         <p
@@ -125,12 +121,12 @@ export default function WorkoutCataloguePanel({
           {createNotice}
         </p>
       )}
-      <div className="mt-4 space-y-5" aria-label="Filtered exercise catalogue">
+      <div className="mt-4 space-y-5" aria-label={text.listLabel}>
         {groups.map(({ state, exercises }) => (
           <div key={state ?? "all"}>
             {state && (
               <h3 className="mb-3 text-sm font-semibold tracking-wide text-emerald-200 uppercase">
-                {state === "ready" ? "Ready to go" : "Muscles need recovery"}
+                {text.groups[state]}
               </h3>
             )}
             <ul className="space-y-3">
@@ -179,7 +175,7 @@ export default function WorkoutCataloguePanel({
       {filteredCatalogue.length === 0 && (
         <div className="mt-4 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
           <Dumbbell aria-hidden="true" className="mx-auto size-8 text-white/30" />
-          <p className="mt-3 font-semibold text-white">No exercises match these filters</p>
+          <p className="mt-3 font-semibold text-white">{text.noMatches}</p>
           <button
             type="button"
             disabled={pending}
@@ -188,7 +184,7 @@ export default function WorkoutCataloguePanel({
             }}
             className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Plus aria-hidden="true" className="size-4" /> Create exercise
+            <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
           </button>
         </div>
       )}

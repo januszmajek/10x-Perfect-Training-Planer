@@ -37,8 +37,8 @@ function wait(milliseconds: number) {
 
 /** Sonner mounts its toast list apart from the card, as on the real page. */
 function renderDashboard() {
-  render(<StatusToast />);
-  return render(<PlannedWorkoutSummary plan={plan} />);
+  render(<StatusToast locale="en" />);
+  return render(<PlannedWorkoutSummary locale="en" plan={plan} />);
 }
 
 function markDone() {

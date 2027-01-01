@@ -1,30 +1,34 @@
 import type { ComponentType, SVGProps } from "react";
 import { Dumbbell, History, LayoutDashboard, UserRound } from "lucide-react";
+import { landingPath, type Locale } from "@/lib/i18n/locale";
+import { navigationMessages } from "@/lib/i18n/messages/navigation";
+import type { NavigationMessages } from "@/lib/i18n/messages/en/navigation";
 
 interface NavigationItem {
   href: string;
-  label: string;
+  label: "dashboard" | "workout" | "history";
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 interface Props {
   currentPath: string;
+  locale: Locale;
 }
 
 const navigation: NavigationItem[] = [
   {
     href: "/dashboard",
-    label: "Dashboard",
+    label: "dashboard",
     Icon: LayoutDashboard,
   },
   {
     href: "/workouts/new",
-    label: "Workout",
+    label: "workout",
     Icon: Dumbbell,
   },
   {
     href: "/history",
-    label: "History",
+    label: "history",
     Icon: History,
   },
 ];
@@ -37,11 +41,11 @@ function isActivePath(href: string, currentPath: string): boolean {
   return currentPath === href || currentPath.startsWith(`${href}/`);
 }
 
-function accountLink(compact: boolean) {
+function accountLink(text: NavigationMessages, compact: boolean) {
   return (
     <a
       href="/account"
-      aria-label={compact ? "Account" : undefined}
+      aria-label={compact ? text.account : undefined}
       className={
         compact
           ? "group relative inline-flex size-11 items-center justify-center rounded-xl text-blue-100/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
@@ -52,12 +56,12 @@ function accountLink(compact: boolean) {
         <UserRound aria-hidden="true" className="size-4" />
       </span>
 
-      {!compact && <span>Account</span>}
+      {!compact && <span>{text.account}</span>}
     </a>
   );
 }
 
-function primaryLinks(currentPath: string, compact: boolean) {
+function primaryLinks(text: NavigationMessages, currentPath: string, compact: boolean) {
   return navigation.map(({ href, label, Icon }) => {
     const active = isActivePath(href, currentPath);
 
@@ -66,7 +70,7 @@ function primaryLinks(currentPath: string, compact: boolean) {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        aria-label={compact ? label : undefined}
+        aria-label={compact ? text[label] : undefined}
         className={
           compact
             ? `group relative inline-flex size-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 ${
@@ -79,13 +83,15 @@ function primaryLinks(currentPath: string, compact: boolean) {
       >
         <Icon aria-hidden="true" className="size-5" />
 
-        {!compact && <span>{label}</span>}
+        {!compact && <span>{text[label]}</span>}
       </a>
     );
   });
 }
 
-export default function SidebarNavigation({ currentPath }: Props) {
+export default function SidebarNavigation({ currentPath, locale }: Props) {
+  const text = navigationMessages[locale];
+
   return (
     <>
       {/* Expanded desktop sidebar */}
@@ -96,17 +102,17 @@ export default function SidebarNavigation({ currentPath }: Props) {
         }}
       >
         <a
-          href="/"
+          href={landingPath(locale)}
           className="mt-8 block w-full rounded-sm pr-2 pl-3 text-left text-lg font-semibold tracking-tight whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-purple-300"
         >
           Perfect Training Planner
         </a>
 
-        <nav className="mt-8 flex flex-col gap-1" aria-label="Private workspace">
-          {primaryLinks(currentPath, false)}
+        <nav className="mt-8 flex flex-col gap-1" aria-label={text.privateWorkspace}>
+          {primaryLinks(text, currentPath, false)}
         </nav>
 
-        <div className="mt-auto border-t border-white/10 pt-4">{accountLink(false)}</div>
+        <div className="mt-auto border-t border-white/10 pt-4">{accountLink(text, false)}</div>
       </aside>
 
       {/* Compact tablet sidebar */}
@@ -118,7 +124,7 @@ export default function SidebarNavigation({ currentPath }: Props) {
       >
         <span className="pt-6 pl-1">
           <a
-            href="/"
+            href={landingPath(locale)}
             aria-label="Perfect Training Planner"
             className="inline-flex size-11 items-center justify-center self-center rounded-xl bg-purple-500/20 text-xs font-extrabold tracking-tight text-purple-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
           >
@@ -126,11 +132,11 @@ export default function SidebarNavigation({ currentPath }: Props) {
           </a>
         </span>
 
-        <nav className="mt-8 flex flex-col items-center gap-2" aria-label="Private workspace">
-          {primaryLinks(currentPath, true)}
+        <nav className="mt-8 flex flex-col items-center gap-2" aria-label={text.privateWorkspace}>
+          {primaryLinks(text, currentPath, true)}
         </nav>
 
-        <div className="mt-auto flex justify-center border-t border-white/10 pt-4">{accountLink(true)}</div>
+        <div className="mt-auto flex justify-center border-t border-white/10 pt-4">{accountLink(text, true)}</div>
       </aside>
     </>
   );

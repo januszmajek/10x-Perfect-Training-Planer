@@ -22,12 +22,6 @@ export interface RecoveryAwareCatalogueExercise extends CatalogueExercise {
   };
 }
 
-export const RECOVERY_ORDER_LABELS: Record<RecoveryOrder, string> = {
-  "not-sorted": "Not sorted",
-  "ready-first": "Ready to go first",
-  "recovering-first": "Muscles need recovery first",
-};
-
 export function nextRecoveryOrder(order: RecoveryOrder): RecoveryOrder {
   if (order === "not-sorted") return "ready-first";
   if (order === "ready-first") return "recovering-first";

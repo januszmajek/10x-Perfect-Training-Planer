@@ -3,18 +3,17 @@ import { SUPABASE_URL, SUPABASE_KEY } from "astro:env/server";
 export interface ConfigStatus {
   name: string;
   configured: boolean;
-  message: string;
+  /** Selects the warning text in the `common` messages. */
+  key: "supabase";
   docsUrl?: string;
-  docsLabel?: string;
 }
 
 export const configStatuses: ConfigStatus[] = [
   {
     name: "Supabase",
     configured: Boolean(SUPABASE_URL && SUPABASE_KEY),
-    message: "Supabase nie jest skonfigurowany — funkcje uwierzytelniania są wyłączone.",
+    key: "supabase",
     docsUrl: "https://github.com/przeprogramowani/10x-astro-starter#supabase-configuration",
-    docsLabel: "Zobacz instrukcję konfiguracji",
   },
 ];
 

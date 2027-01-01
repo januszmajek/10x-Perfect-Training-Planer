@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "@/components/i18n";
 import {
   CUSTOM_EXERCISE_API_PATH,
   CUSTOM_EXERCISE_DELETE_REQUEST_VERSION,
@@ -6,6 +7,8 @@ import {
   type CustomExerciseDeleteRequest,
   type CustomExerciseErrorCode,
 } from "@/lib/custom-exercises";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import type { CatalogueExercise } from "@/lib/manual-workout-builder";
 
 interface Props {
@@ -17,27 +20,18 @@ interface Props {
 }
 
 interface Failure {
-  message: string;
+  key: keyof (typeof workoutsMessages)["en"]["deleteExercise"]["errors"];
   requestId: string | null;
 }
-
-const RETRY_MESSAGE = "The exercise could not be deleted. Try again.";
 
 /** Without a limit, a request that never ends would lock the dialog and the unsaved workout behind it. */
 const DELETE_TIMEOUT_MS = 15_000;
 
-const ERROR_MESSAGES: Partial<Record<CustomExerciseErrorCode, string>> = {
-  unauthenticated: "Your session is no longer available. Sign in again before deleting an exercise.",
-  origin_rejected: "The request was rejected by the security check. Reload this page before trying again.",
-};
-
-const DRAFT_MESSAGES: Record<Props["draftEffect"], string | null> = {
-  kept: "It stays in this workout, because your saved plan contains it. If you remove it, you cannot add it again.",
-  removed: "It also goes out of your unsaved workout.",
-  none: null,
-};
-
 export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDeleted, onClose }: Props) {
+  const locale = useLocale();
+  const messages = workoutsMessages[locale];
+  const text = messages.deleteExercise;
+  const draftMessage = { kept: text.draftKept, removed: text.draftRemoved, none: null }[draftEffect];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const deletingRef = useRef(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +57,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
       version: CUSTOM_EXERCISE_DELETE_REQUEST_VERSION,
       exerciseId: exercise.id,
     };
-    let next: Failure = { message: RETRY_MESSAGE, requestId: null };
+    let next: Failure = { key: "retry", requestId: null };
     try {
       const response = await fetch(CUSTOM_EXERCISE_API_PATH, {
         method: "DELETE",
@@ -81,7 +75,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
         return;
       }
       next = {
-        message: (code && ERROR_MESSAGES[code]) ?? RETRY_MESSAGE,
+        key: code === "unauthenticated" || code === "origin_rejected" ? code : "retry",
         requestId: typeof requestId === "string" ? requestId : null,
       };
     } catch {
@@ -112,16 +106,20 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
       }}
     >
       <h2 id="delete-exercise-title" className="text-xl font-bold wrap-break-word">
-        Delete “{exercise.name}”?
+        {text.title(exercise.name)}
       </h2>
       <div id="delete-exercise-description" className="mt-3 space-y-2 text-sm leading-6 text-blue-100/70">
-        <p>You cannot add it to a workout again. Saved workouts and history keep it.</p>
-        {DRAFT_MESSAGES[draftEffect] && <p>{DRAFT_MESSAGES[draftEffect]}</p>}
+        <p>{text.description}</p>
+        {draftMessage && <p>{draftMessage}</p>}
       </div>
       {failure && (
         <div role="alert" className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm">
-          <p className="text-red-100">{failure.message}</p>
-          {failure.requestId && <p className="mt-1 text-xs text-red-100/70">Support request ID: {failure.requestId}</p>}
+          <p className="text-red-100">{text.errors[failure.key]}</p>
+          {failure.requestId && (
+            <p className="mt-1 text-xs text-red-100/70">
+              {messages.supportRequestId} {failure.requestId}
+            </p>
+          )}
         </div>
       )}
       {/* Cancel comes first, so the dialog opens with the focus on the safe choice. */}
@@ -132,7 +130,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
           onClick={onClose}
           className="min-h-11 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45"
         >
-          Cancel
+          {commonMessages[locale].cancel}
         </button>
         <button
           ref={confirmRef}
@@ -141,7 +139,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
           onClick={() => void confirm()}
           className="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
         >
-          {deleting ? "Deleting…" : "Delete exercise"}
+          {deleting ? text.deleting : text.confirm}
         </button>
       </div>
     </dialog>

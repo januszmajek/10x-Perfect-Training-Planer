@@ -2,6 +2,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
 import { CheckCircle2, LoaderCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { LocaleProvider } from "@/components/i18n";
+import { formatDate } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/locale";
+import { planMessages } from "@/lib/i18n/messages/plan";
 import {
   forgetPendingCompletion,
   readPendingCompletion,
@@ -27,6 +31,7 @@ import { setClientToastStatus } from "@/lib/toast-notifications";
 
 interface Props {
   plan: CurrentPlannedWorkout;
+  locale: Locale;
 }
 
 interface ApiFailureEnvelope {
@@ -34,24 +39,11 @@ interface ApiFailureEnvelope {
   requestId: string;
 }
 
-const COMPLETION_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
-  validation_failed: "The completion request could not be validated. Reload the dashboard before trying again.",
-  confirmation_required: "This completion request could not be confirmed. Reload the dashboard before trying again.",
-  stale_plan: "This planned workout changed before it could be marked done. The dashboard has been refreshed.",
-  unauthenticated: "Your session is no longer available. Sign in again before marking this workout done.",
-  origin_rejected:
-    "The completion request was rejected by the security check. Reload the dashboard before trying again.",
-  persistence_failed: "The workout could not be marked done. Your planned workout is unchanged; try again.",
-};
-
-const DELETE_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
-  validation_failed: "The deletion request could not be validated. Reload the dashboard before trying again.",
-  confirmation_required: "This operation requires confirmation. Reopen the deletion dialog and try again.",
-  stale_plan: "This planned workout changed before it could be deleted. The dashboard has been refreshed.",
-  unauthenticated: "Your session is no longer available. Sign in again before deleting this workout.",
-  origin_rejected: "The deletion request was rejected by the security check. Reload the dashboard before trying again.",
-  persistence_failed: "The workout could not be deleted. Your planned workout is unchanged; try again.",
-};
+type PlanTexts = (typeof planMessages)["en"];
+/** A key, so that the text follows the language. */
+type PlanError =
+  | { action: "completion"; key: keyof PlanTexts["completion"]["errors"] }
+  | { action: "delete"; key: keyof PlanTexts["deleteDialog"]["errors"] };
 
 const COMPLETION_TOAST_ID = "workout-completion";
 // Sonner removes a closed toast by its ID after the exit animation, so the next toast needs a different ID.
@@ -73,17 +65,17 @@ async function readApiFailure(response: Response): Promise<ApiFailureEnvelope | 
   try {
     const value: unknown = await response.json();
     if (!isRecord(value) || typeof value.code !== "string" || typeof value.requestId !== "string") return null;
-    if (!(value.code in COMPLETION_ERROR_MESSAGES)) return null;
+    if (!Object.hasOwn(planMessages.en.completion.errors, value.code)) return null;
     return { code: value.code as WorkoutErrorCode, requestId: value.requestId };
   } catch {
     return null;
   }
 }
 
-function formatCreatedAt(value: string): string {
+function formatCreatedAt(value: string, locale: Locale): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Creation time unavailable";
-  return new Intl.DateTimeFormat("en", {
+  if (Number.isNaN(date.getTime())) return planMessages[locale].creationTimeUnavailable;
+  return formatDate(locale, date, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -91,14 +83,15 @@ function formatCreatedAt(value: string): string {
     minute: "2-digit",
     timeZone: "UTC",
     timeZoneName: "short",
-  }).format(date);
+  });
 }
 
-export default function PlannedWorkoutSummary({ plan }: Props) {
+export default function PlannedWorkoutSummary({ plan, locale }: Props) {
+  const text = planMessages[locale];
   const [completionState, setCompletionState] = useState<CompletionState>(IDLE_COMPLETION_STATE);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PlanError | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const completionStateRef = useRef<CompletionState>(IDLE_COMPLETION_STATE);
   const timerRef = useRef<number | null>(null);
@@ -109,7 +102,8 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   const markDoneRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const mutationsLocked = completionState.kind !== "idle" || deleting;
-  const originLabel = plan.origin === "manual" ? "Manual plan" : "AI-generated plan";
+  const errorText =
+    error && (error.action === "completion" ? text.completion.errors[error.key] : text.deleteDialog.errors[error.key]);
 
   function clearCompletionTimer() {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -122,14 +116,14 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     window.requestAnimationFrame(() => markDoneRef.current?.focus());
   }
 
-  function resetCompletion(errorMessage?: string, nextRequestId?: string | null) {
+  function resetCompletion(errorKey?: keyof PlanTexts["completion"]["errors"], nextRequestId?: string | null) {
     clearCompletionTimer();
     dismissCompletionToasts();
     forgetPendingCompletion();
     completionStateRef.current = IDLE_COMPLETION_STATE;
     setCompletionState(IDLE_COMPLETION_STATE);
-    if (errorMessage) {
-      setError(errorMessage);
+    if (errorKey) {
+      setError({ action: "completion", key: errorKey });
       setRequestId(nextRequestId ?? null);
       window.requestAnimationFrame(() => markDoneRef.current?.focus());
     }
@@ -155,7 +149,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
       if (event.type === "start") {
         toast(
           <span>
-            Workout will be marked done in five seconds.
+            {text.completion.scheduled}
             <span aria-hidden="true" className="completion-action-toast-progress" />
           </span>,
           {
@@ -165,13 +159,13 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
             duration: COMPLETION_GRACE_PERIOD_MS,
             // The buttons are in the "cancel" and "action" places of Sonner. Neither one calls onDismiss.
             cancel: {
-              label: "Finish now",
+              label: text.completion.finishNow,
               onClick: () => {
                 dispatchCompletion({ type: "undo-declined" });
               },
             },
             action: {
-              label: "Undo",
+              label: text.completion.undo,
               onClick: (clickEvent) => {
                 clickEvent.preventDefault();
                 dispatchCompletion({ type: "undo", now: Date.now() });
@@ -185,7 +179,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
     if (transition.effect.type === "submit") {
       clearCompletionTimer();
       if (event.type === "undo-declined") toast.dismiss(COMPLETION_TOAST_ID);
-      toast("Marking workout done…", {
+      toast(text.completion.marking, {
         id: event.type === "undo-declined" ? COMMITTING_TOAST_ID : COMPLETION_TOAST_ID,
         closeButton: true,
         duration: Infinity,
@@ -341,20 +335,14 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
           void openDashboard();
           return;
         case "unchanged":
-          resetCompletion(
-            "The completion did not finish. Your planned workout is still available to retry.",
-            reconciliationRequestId,
-          );
+          resetCompletion("unchanged", reconciliationRequestId);
           return;
         case "indeterminate":
-          resetCompletion(
-            "Completion could not be confirmed. Reload the dashboard before trying again.",
-            reconciliationRequestId,
-          );
+          resetCompletion("unconfirmed", reconciliationRequestId);
       }
     } catch {
       if (isLeaving()) return;
-      resetCompletion("Completion could not be confirmed. Reload the dashboard before trying again.");
+      resetCompletion("unconfirmed");
     }
   }
 
@@ -394,7 +382,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         void openDashboard();
         return;
       }
-      resetCompletion(COMPLETION_ERROR_MESSAGES[failure.code], failure.requestId);
+      resetCompletion(failure.code, failure.requestId);
     } catch {
       await reconcileCompletion();
     }
@@ -430,10 +418,10 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         void openDashboard();
         return;
       }
-      setError(DELETE_ERROR_MESSAGES[failure.code]);
+      setError({ action: "delete", key: failure.code });
       setRequestId(failure.requestId);
     } catch {
-      setError("The network request did not complete. Your planned workout is unchanged; try again.");
+      setError({ action: "delete", key: "network" });
     } finally {
       // Stay locked until the new dashboard replaces this one, so a second tap cannot delete again.
       if (!leaving) setDeleting(false);
@@ -441,26 +429,26 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
   }
 
   return (
-    <>
+    <LocaleProvider locale={locale}>
       <p aria-atomic="true" aria-live="polite" className="sr-only">
         {completionState.kind === "grace-period"
-          ? "Workout will be marked done in five seconds, or when you leave this page. Undo and Finish now are available."
+          ? text.completion.announcement
           : completionState.kind === "committing"
-            ? "Marking workout done."
+            ? text.completion.markingAnnouncement
             : ""}
       </p>
 
       <div className={`planned-workout-transition ${completionState.kind !== "idle" ? "is-collapsed" : ""}`}>
         <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-7">
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-white">{originLabel}</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-white">{text.origin[plan.origin]}</h2>
               <p className="mt-2 text-sm text-blue-100/60">
-                Created <time dateTime={plan.createdAt}>{formatCreatedAt(plan.createdAt)}</time>
+                {text.created} <time dateTime={plan.createdAt}>{formatCreatedAt(plan.createdAt, locale)}</time>
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
               <button
                 ref={markDoneRef}
                 type="button"
@@ -473,7 +461,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <CheckCircle2 aria-hidden="true" className="size-4" />
-                Mark done
+                {text.markDone}
               </button>
               <a
                 href="/workouts/edit"
@@ -484,7 +472,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
                 }}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
               >
-                Edit workout
+                {text.editWorkout}
               </a>
               <a
                 href="/workouts/new"
@@ -495,7 +483,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
                 }}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
               >
-                Build replacement
+                {text.buildReplacement}
               </a>
               <button
                 type="button"
@@ -508,22 +496,26 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Trash2 aria-hidden="true" className="size-4" />
-                Delete workout
+                {text.deleteWorkout}
               </button>
             </div>
           </div>
 
-          {error && (
+          {errorText && (
             <div
               role="alert"
               className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
             >
-              {error}
-              {requestId && <span className="mt-1 block text-xs text-red-100/70">Support request ID: {requestId}</span>}
+              {errorText}
+              {requestId && (
+                <span className="mt-1 block text-xs text-red-100/70">
+                  {text.supportRequestId} {requestId}
+                </span>
+              )}
             </div>
           )}
 
-          <ol className="mt-5 space-y-3" aria-label="Planned workout exercises">
+          <ol className="mt-5 space-y-3" aria-label={text.exerciseListLabel}>
             {plan.exercises.map((exercise, index) => (
               <li
                 key={exercise.exerciseId}
@@ -537,10 +529,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
                 </span>
                 <div className="min-w-0">
                   <p className="font-semibold break-words text-white">{exercise.name}</p>
-                  <p className="mt-1 text-sm text-blue-100/65">
-                    {exercise.sets} {exercise.sets === 1 ? "set" : "sets"} × {exercise.reps}{" "}
-                    {exercise.reps === 1 ? "rep" : "reps"}
-                  </p>
+                  <p className="mt-1 text-sm text-blue-100/65">{text.prescription(exercise.sets, exercise.reps)}</p>
                 </div>
               </li>
             ))}
@@ -561,21 +550,24 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
         }}
         className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
       >
-        <p className="text-sm font-medium tracking-wide text-red-200 uppercase">Delete planned workout</p>
+        <p className="text-sm font-medium tracking-wide text-red-200 uppercase">{text.deleteDialog.eyebrow}</p>
         <h2 id="delete-workout-title" className="mt-2 text-2xl font-bold">
-          Permanently delete this {originLabel.toLocaleLowerCase()}?
+          {text.deleteDialog.title[plan.origin]}
         </h2>
         <p id="delete-workout-description" className="mt-3 text-sm leading-6 text-blue-100/70">
-          This removes all {plan.exercises.length} {plan.exercises.length === 1 ? "exercise" : "exercises"} from this
-          planned workout. This cannot be undone.
+          {text.deleteDialog.description(plan.exercises.length)}
         </p>
-        {error && (
+        {errorText && (
           <div
             role="alert"
             className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
           >
-            {error}
-            {requestId && <span className="mt-1 block text-xs text-red-100/70">Support request ID: {requestId}</span>}
+            {errorText}
+            {requestId && (
+              <span className="mt-1 block text-xs text-red-100/70">
+                {text.supportRequestId} {requestId}
+              </span>
+            )}
           </div>
         )}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
@@ -588,7 +580,7 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
           >
             {deleting && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
-            {deleting ? "Deleting…" : "Delete permanently"}
+            {deleting ? text.deleteDialog.deleting : text.deleteDialog.confirm}
           </button>
           <button
             type="button"
@@ -598,10 +590,10 @@ export default function PlannedWorkoutSummary({ plan }: Props) {
             }}
             className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
           >
-            Cancel
+            {text.deleteDialog.cancel}
           </button>
         </div>
       </dialog>
-    </>
+    </LocaleProvider>
   );
 }

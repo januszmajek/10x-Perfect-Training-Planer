@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect } from "react";
 import { toast } from "sonner";
+import { LocaleProvider } from "@/components/i18n";
 import { Toaster } from "@/components/ui/sonner";
+import type { Locale } from "@/lib/i18n/locale";
+import { notificationsMessages } from "@/lib/i18n/messages/notifications";
 import type { ToastNotification } from "@/lib/toast-notifications";
 
 interface Props {
   notification?: ToastNotification | null;
+  locale: Locale;
 }
 
 /** The same key as in pending-completion.ts. An import would make every page load more files. */
@@ -18,7 +22,8 @@ function hasPendingCompletion(): boolean {
   }
 }
 
-export default function StatusToast({ notification = null }: Props) {
+export default function StatusToast({ notification = null, locale }: Props) {
+  const text = notificationsMessages[locale];
   // Sonner outlives a client-side page change and shows its open toasts again on the next page. A layout effect
   // cleans up at once, so it cannot remove a toast of the next page.
   useLayoutEffect(
@@ -41,7 +46,7 @@ export default function StatusToast({ notification = null }: Props) {
     let stop: (() => void) | undefined;
     import("@/lib/left-completion").then(
       ({ followLeftCompletion }) => {
-        if (active) stop = followLeftCompletion(notification);
+        if (active) stop = followLeftCompletion(notification, locale);
       },
       () => undefined, // The next page tries again.
     );
@@ -49,7 +54,18 @@ export default function StatusToast({ notification = null }: Props) {
       active = false;
       stop?.();
     };
-  }, [notification]);
+  }, [notification, locale]);
 
-  return <Toaster closeButton duration={5_000} position="top-right" theme="dark" />;
+  return (
+    <LocaleProvider locale={locale}>
+      <Toaster
+        closeButton
+        duration={5_000}
+        position="top-right"
+        theme="dark"
+        containerAriaLabel={text.region}
+        closeButtonAriaLabel={text.close}
+      />
+    </LocaleProvider>
+  );
 }

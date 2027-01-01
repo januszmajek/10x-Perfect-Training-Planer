@@ -6,11 +6,11 @@ import {
   getAiButtonState,
   getAiPlannerRecoveryAction,
   getAiWorkoutDraftInteraction,
-  getGenerationFailureHeadline,
   nextRerollExclusions,
   pruneRerollExclusions,
   pruneRerollSelection,
 } from "./ai-workout-planner-state.ts";
+import { workouts } from "./i18n/messages/en/workouts.ts";
 import { parseAiWorkoutGenerationCommand } from "./ai-workout-client.ts";
 
 const existingDraft = [
@@ -135,7 +135,8 @@ const selectFirst = (draft: { exerciseId: string }[], count: number) =>
 void test("AI button generates on an empty draft and requires a configured key", () => {
   assert.deepEqual(getAiButtonState({ draft: [], selectedIds: new Set(), credentialConfigured: true }), {
     mode: "initial",
-    label: "Generate workout",
+    labelKey: "generate",
+    markedCount: 0,
     enabled: true,
     hint: null,
     keptCount: 0,
@@ -148,20 +149,28 @@ void test("AI button replaces selected exercises on a non-empty draft and is dis
   const none = getAiButtonState({ draft, selectedIds: new Set(), credentialConfigured: true });
   assert.deepEqual(none, {
     mode: "replace",
-    label: "Replace selected",
+    labelKey: "replaceSelected",
+    markedCount: 0,
     enabled: false,
     hint: "mark_to_replace",
     keptCount: 5,
   });
   const two = getAiButtonState({ draft, selectedIds: selectFirst(draft, 2), credentialConfigured: true });
-  assert.deepEqual(two, { mode: "replace", label: "Replace selected (2)", enabled: true, hint: null, keptCount: 3 });
+  assert.deepEqual(two, {
+    mode: "replace",
+    labelKey: "replaceSelected",
+    markedCount: 2,
+    enabled: true,
+    hint: null,
+    keptCount: 3,
+  });
   const noKey = getAiButtonState({ draft, selectedIds: selectFirst(draft, 2), credentialConfigured: false });
   assert.equal(noKey.enabled, false);
   assert.equal(noKey.hint, null);
   // Ids that are not in the draft do not count.
   assert.equal(
-    getAiButtonState({ draft, selectedIds: new Set([uuid(99)]), credentialConfigured: true }).label,
-    "Replace selected",
+    getAiButtonState({ draft, selectedIds: new Set([uuid(99)]), credentialConfigured: true }).markedCount,
+    0,
   );
 });
 
@@ -172,7 +181,7 @@ void test("AI button enforces kept and slot limits on partial replacement but no
     "too_many_kept",
   );
   const all = getAiButtonState({ draft: eight, selectedIds: selectFirst(eight, 8), credentialConfigured: true });
-  assert.deepEqual([all.enabled, all.hint, all.label], [true, null, "Replace selected (8)"]);
+  assert.deepEqual([all.enabled, all.hint, all.markedCount], [true, null, 8]);
 
   const seven = draftOf(7);
   assert.equal(
@@ -324,7 +333,7 @@ void test("selection and exclusions are pruned against the draft and exclusions 
 });
 
 void test("failure headlines are short and code-specific", () => {
-  assert.equal(getGenerationFailureHeadline("invalid_output"), "The AI returned an unbalanced workout");
-  assert.equal(getGenerationFailureHeadline("replacement_not_feasible"), "No eligible replacements");
-  assert.equal(getGenerationFailureHeadline("persistence_failed"), "Workout generation failed");
+  assert.equal(workouts.ai.headlines.invalid_output, "The AI returned an unbalanced workout");
+  assert.equal(workouts.ai.headlines.replacement_not_feasible, "No eligible replacements");
+  assert.equal(workouts.ai.headlines.persistence_failed, "Workout generation failed");
 });

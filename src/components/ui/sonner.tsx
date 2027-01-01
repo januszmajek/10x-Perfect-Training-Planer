@@ -1,7 +1,9 @@
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-const Toaster = ({ ...props }: ToasterProps) => {
+type Props = ToasterProps & { closeButtonAriaLabel?: string };
+
+const Toaster = ({ closeButtonAriaLabel, ...props }: Props) => {
   return (
     <Sonner
       className="toaster group"
@@ -22,6 +24,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        closeButtonAriaLabel,
         classNames: {
           toast:
             "group/toast !w-fit !max-w-full !gap-3 !px-4 !py-3.5 !shadow-[0_16px_40px_rgb(0_0_0/0.35)] !backdrop-blur-xl",

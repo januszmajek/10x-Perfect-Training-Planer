@@ -4,12 +4,17 @@ import sonnerStylesheet from "sonner/dist/styles.css?url";
 import { ClientRouter } from "astro:transitions";
 import Banner from "@/components/Banner.astro";
 import { missingConfigs } from "@/lib/config-status";
+import type { Locale } from "@/lib/i18n/locale";
+import { commonMessages } from "@/lib/i18n/messages/common";
 
 interface Props {
   title?: string;
+  description?: string;
+  locale?: Locale;
 }
 
-const { title = "10x Astro Starter" } = Astro.props;
+const { title = "Perfect Training Planner", description, locale = Astro.locals.locale } = Astro.props;
+const warning = commonMessages[locale].configWarning;
 
 // A static page is made at build time, where the Supabase secrets can be missing. Without this check, a build without
 // secrets would show the warning to every visitor.
@@ -17,26 +22,28 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
 ---
 
 <!doctype html>
-<html lang="en" transition:animate="none">
+<html lang={locale} transition:animate="none">
   <head>
     <meta charset="UTF-8" />
+    <slot name="head" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="stylesheet" href={sonnerStylesheet} />
     <link rel="stylesheet" href={appStylesheet} />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>{title}</title>
+    {description && <meta name="description" content={description} />}
     <ClientRouter fallback="swap" />
   </head>
   <body>
     {
       visibleMissingConfigs.map((cfg) => (
         <Banner variant="error">
-          <strong>Uwaga:</strong> {cfg.message}
+          <strong>{warning.attention}</strong> {warning[cfg.key].message}
           {cfg.docsUrl && (
             <>
               {" "}
               <a href={cfg.docsUrl} target="_blank" rel="noopener noreferrer">
-                {cfg.docsLabel ?? "Dokumentacja"}
+                {warning[cfg.key].docsLabel}
               </a>
               .
             </>

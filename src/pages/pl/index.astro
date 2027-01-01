@@ -1,0 +1,12 @@
+---
+import Welcome from "@/components/Welcome.astro";
+import Layout from "@/layouts/Layout.astro";
+import { landingMessages } from "@/lib/i18n/messages/landing";
+
+// A static file, like `/`. It never redirects, so the two pages cannot send a visitor in a loop.
+export const prerender = true;
+---
+
+<Layout title="Perfect Training Planner" description={landingMessages.pl.description} locale="pl">
+  <Welcome locale="pl" />
+</Layout>

@@ -70,6 +70,7 @@ test("shows completed workout summaries and toggles each complete saved prescrip
   const user = userEvent.setup();
   render(
     <WorkoutHistory
+      locale="en"
       initialFilters={{ muscles: [], equipment: [] }}
       initialPage={historyPage}
       muscleOptions={[
@@ -141,6 +142,7 @@ test("does not render the other entries again when one entry or the filters open
   };
   render(
     <WorkoutHistory
+      locale="en"
       initialFilters={{ muscles: [], equipment: [] }}
       initialPage={{ entries: [manualEntry, watchedEntry], nextCursor: null }}
       muscleOptions={[]}
@@ -168,7 +170,12 @@ test("does not render the other entries again when one entry or the filters open
 
 test("removes stale workouts as soon as a single-day filter is selected", () => {
   render(
-    <WorkoutHistory initialFilters={{ muscles: [], equipment: [] }} initialPage={historyPage} muscleOptions={[]} />,
+    <WorkoutHistory
+      locale="en"
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={historyPage}
+      muscleOptions={[]}
+    />,
   );
 
   fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-09-14" } });
@@ -180,7 +187,12 @@ test("removes stale workouts as soon as a single-day filter is selected", () => 
 
 test("opens the native picker from both the date input and its visible calendar button", () => {
   render(
-    <WorkoutHistory initialFilters={{ muscles: [], equipment: [] }} initialPage={historyPage} muscleOptions={[]} />,
+    <WorkoutHistory
+      locale="en"
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={historyPage}
+      muscleOptions={[]}
+    />,
   );
   const startDate = screen.getByLabelText("Start date");
   const showPicker = vi.fn();
@@ -194,7 +206,12 @@ test("opens the native picker from both the date input and its visible calendar 
 
 test("focuses the date input when its picker cannot be opened programmatically", () => {
   render(
-    <WorkoutHistory initialFilters={{ muscles: [], equipment: [] }} initialPage={historyPage} muscleOptions={[]} />,
+    <WorkoutHistory
+      locale="en"
+      initialFilters={{ muscles: [], equipment: [] }}
+      initialPage={historyPage}
+      muscleOptions={[]}
+    />,
   );
   const startDate = screen.getByLabelText("Start date");
   startDate.showPicker = vi.fn(() => {
@@ -261,6 +278,7 @@ test("loads the next page well before the end, once, and only after the user scr
   vi.stubGlobal("fetch", fetchPage);
   render(
     <WorkoutHistory
+      locale="en"
       initialFilters={{ muscles: [], equipment: [] }}
       initialPage={{ ...historyPage, nextCursor }}
       muscleOptions={[]}
@@ -287,6 +305,7 @@ test("waits until the end is near before it retries a failed page", async () => 
   vi.stubGlobal("fetch", fetchPage);
   render(
     <WorkoutHistory
+      locale="en"
       initialFilters={{ muscles: [], equipment: [] }}
       initialPage={{ ...historyPage, nextCursor }}
       muscleOptions={[]}

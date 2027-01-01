@@ -5,6 +5,16 @@ import history from "@/assets/landing/history.webp";
 import historySmall from "@/assets/landing/history-800.webp";
 import workoutBuilder from "@/assets/landing/workout-builder.webp";
 import workoutBuilderSmall from "@/assets/landing/workout-builder-800.webp";
+import { landingPath, type Locale } from "@/lib/i18n/locale";
+import { landingMessages } from "@/lib/i18n/messages/landing";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const text = landingMessages[locale];
+const otherLocale: Locale = locale === "en" ? "pl" : "en";
 
 // The WebP files are ready-made in two widths. Astro's <Image /> would call the Cloudflare IMAGES binding at runtime.
 const screenshot = (full: ImageMetadata, small: ImageMetadata) => ({
@@ -36,6 +46,19 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
   </div>
 
   <div class="relative z-10">
+    <div class="absolute inset-x-0 top-0 mx-auto flex max-w-360 justify-end px-6 pt-4 lg:px-10">
+      <a
+        href={landingPath(otherLocale)}
+        lang={otherLocale}
+        hreflang={otherLocale}
+        data-language-link
+        data-astro-reload
+        class="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+      >
+        {otherLocale === "pl" ? "Polski" : "English"}
+      </a>
+    </div>
+
     <!-- HERO -->
     <section
       class="mx-auto grid min-h-205 max-w-360 items-center gap-16 px-6 py-20 lg:grid-cols-[1.15fr_0.85fr] lg:px-10"
@@ -43,18 +66,17 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
       <div class="min-w-0">
         <h1 class="text-[clamp(2.5rem,4.5vw,4.5rem)] leading-[0.97] font-bold tracking-tighter">
           <span class="block whitespace-nowrap">
-            Train with
+            {text.hero.lead}
             <span class="bg-linear-to-r from-purple-300 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-              a plan.
+              {text.hero.accent}
             </span>
           </span>
 
-          <span class="mt-2 block whitespace-nowrap"> Not a guess. </span>
+          <span class="mt-2 block whitespace-nowrap"> {text.hero.secondLine} </span>
         </h1>
 
         <p class="mt-8 max-w-lg text-lg leading-8 text-slate-400">
-          Generate balanced workouts with AI, build your own routines and keep your training history in one simple
-          place.
+          {text.description}
         </p>
 
         <div class="mt-10 flex flex-wrap gap-3">
@@ -62,7 +84,7 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
             href="/auth/signup"
             class="inline-flex items-center gap-3 rounded-xl bg-purple-600 px-6 py-3.5 font-semibold shadow-lg shadow-purple-900/30 transition hover:bg-purple-500"
           >
-            Start planning
+            {text.hero.action}
 
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4" stroke-width="2">
               <path d="M5 12h14M13 6l6 6-6 6"></path>
@@ -78,19 +100,19 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
         <div
           class="relative translate-x-12 rotate-[4deg] overflow-hidden rounded-2xl border border-white/10 bg-[#111728] shadow-2xl shadow-black/50"
         >
-          <img {...screenshots.history} sizes={heroSizes} alt="Workout history" class="w-full" />
+          <img {...screenshots.history} sizes={heroSizes} alt={text.screenshots.history} class="w-full" />
         </div>
 
         <div
           class="absolute top-12 -left-8 w-[92%] rotate-[-5deg] overflow-hidden rounded-2xl border border-white/10 bg-[#111728] shadow-2xl shadow-black/70"
         >
-          <img {...screenshots.workoutBuilder} sizes={heroSizes} alt="Workout builder" class="w-full" />
+          <img {...screenshots.workoutBuilder} sizes={heroSizes} alt={text.screenshots.builder} class="w-full" />
         </div>
 
         <div
           class="absolute top-24 left-6 w-[94%] rotate-[0.5deg] overflow-hidden rounded-2xl border border-purple-400/20 bg-[#111728] shadow-2xl shadow-black/70"
         >
-          <img {...screenshots.dashboard} sizes={heroSizes} alt="Perfect Training Planner dashboard" class="w-full" />
+          <img {...screenshots.dashboard} sizes={heroSizes} alt={text.screenshots.dashboard} class="w-full" />
         </div>
       </div>
     </section>
@@ -101,25 +123,25 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
         class="grid divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1324]/80 shadow-xl shadow-black/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         <div class="px-8 py-10 sm:px-10">
-          <p class="mb-3 text-lg text-purple-400">Exercises available</p>
+          <p class="mb-3 text-lg text-purple-400">{text.stats.exercises}</p>
 
           <p class="text-5xl font-bold tracking-tight">50+</p>
         </div>
 
         <div class="px-8 py-10 sm:px-10">
-          <p class="mb-3 text-lg text-purple-400">Workout creation</p>
+          <p class="mb-3 text-lg text-purple-400">{text.stats.creation}</p>
 
           <p class="text-5xl font-bold tracking-tight">
-            AI
+            {text.stats.ai}
             <span class="text-purple-400">+</span>
-            Manual
+            {text.stats.manual}
           </p>
         </div>
 
         <div class="px-8 py-10 sm:px-10">
-          <p class="mb-3 text-lg text-purple-400">Training history</p>
+          <p class="mb-3 text-lg text-purple-400">{text.stats.history}</p>
 
-          <p class="text-5xl font-bold tracking-tight">Always yours.</p>
+          <p class="text-5xl font-bold tracking-tight">{text.stats.historyValue}</p>
         </div>
       </div>
     </section>
@@ -127,25 +149,19 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
     <!-- WORKOUT BUILDER -->
     <section class="mx-auto grid max-w-330 items-center gap-16 px-6 py-32 lg:grid-cols-2 lg:px-0 lg:py-40">
       <div>
-        <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">BUILD YOUR WORKOUT</p>
+        <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">{text.builder.eyebrow}</p>
 
         <h2 class="max-w-lg text-4xl leading-tight font-bold tracking-[-0.04em] sm:text-5xl">
-          Your workout.
+          {text.builder.headingStart}
           <br />
-          Your rules.
+          {text.builder.headingEnd}
         </h2>
 
-        <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">
-          Search exercises, filter by muscles and equipment, choose the order and create exactly the workout you want.
-        </p>
+        <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">{text.builder.description}</p>
 
         <div class="mt-10 space-y-5">
           {
-            [
-              "Filter exercises by muscles and equipment",
-              "Create your own exercise order",
-              "Adjust sets and repetitions before saving",
-            ].map((item) => (
+            text.builder.points.map((item) => (
               <div class="flex items-center gap-4">
                 <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-purple-300">
                   ✓
@@ -166,7 +182,7 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
             {...screenshots.workoutBuilder}
             sizes={sectionSizes}
             loading="lazy"
-            alt="Workout builder interface"
+            alt={text.screenshots.builderInterface}
             class="w-full"
           />
         </div>
@@ -184,25 +200,22 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
               {...screenshots.dashboard}
               sizes={sectionSizes}
               loading="lazy"
-              alt="Generated workout dashboard"
+              alt={text.screenshots.generatedDashboard}
               class="w-full"
             />
           </div>
         </div>
 
         <div class="max-sm:order-1 lg:order-2 lg:pl-16">
-          <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">AI WORKOUTS</p>
+          <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">{text.ai.eyebrow}</p>
 
           <h2 class="text-4xl leading-tight font-bold tracking-[-0.04em] sm:text-5xl">
-            Let AI do
+            {text.ai.headingStart}
             <br />
-            the planning.
+            {text.ai.headingEnd}
           </h2>
 
-          <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">
-            Generate a balanced full-body workout from the exercise catalog, then change anything you want before saving
-            it.
-          </p>
+          <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">{text.ai.description}</p>
         </div>
       </div>
     </section>
@@ -210,25 +223,28 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
     <!-- HISTORY -->
     <section class="mx-auto grid max-w-330 items-center gap-16 px-6 py-32 lg:grid-cols-2 lg:px-0 lg:py-40">
       <div>
-        <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">TRAINING HISTORY</p>
+        <p class="mb-5 text-sm font-semibold tracking-wide text-purple-400">{text.history.eyebrow}</p>
 
         <h2 class="text-4xl leading-tight font-bold tracking-[-0.04em] sm:text-5xl">
-          Every workout.
+          {text.history.headingStart}
           <br />
-          Kept in one place.
+          {text.history.headingEnd}
         </h2>
 
-        <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">
-          Complete a workout and it automatically becomes part of your history. Find previous sessions by date, muscles
-          or equipment.
-        </p>
+        <p class="mt-7 max-w-md text-lg leading-8 text-slate-400">{text.history.description}</p>
       </div>
 
       <div class="relative">
         <div class="absolute inset-10 rounded-full bg-purple-700/15 blur-[100px]"></div>
 
         <div class="relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50">
-          <img {...screenshots.history} sizes={sectionSizes} loading="lazy" alt="Workout history" class="w-full" />
+          <img
+            {...screenshots.history}
+            sizes={sectionSizes}
+            loading="lazy"
+            alt={text.screenshots.history}
+            class="w-full"
+          />
         </div>
       </div>
     </section>
@@ -238,35 +254,19 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
       <div class="mx-auto max-w-330 px-6 py-32 lg:px-0">
         <div class="mb-16 max-w-2xl">
           <h2 class="text-4xl font-bold tracking-[-0.04em] sm:text-5xl">
-            Less setup.
+            {text.features.headingStart}
             <br />
-            More training.
+            {text.features.headingEnd}
           </h2>
 
-          <p class="mt-6 text-lg text-slate-400">Everything needed to go from an empty plan to a finished workout.</p>
+          <p class="mt-6 text-lg text-slate-400">{text.features.description}</p>
         </div>
 
         <div
           class="grid divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1324]/80 shadow-xl shadow-black/10 md:grid-cols-3 md:divide-x md:divide-y-0"
         >
           {
-            [
-              {
-                number: "1",
-                title: "Generate",
-                description: "Create a balanced workout automatically using AI.",
-              },
-              {
-                number: "2",
-                title: "Customize",
-                description: "Change exercises, their order, sets and repetitions.",
-              },
-              {
-                number: "3",
-                title: "Complete",
-                description: "Finish the session and keep it permanently in your history.",
-              },
-            ].map((feature) => (
+            text.features.steps.map((feature) => (
               <div class="px-8 py-10 sm:px-10">
                 <h3 class="mt-1 text-2xl font-semibold">{feature.title}</h3>
 
@@ -284,22 +284,20 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
     >
       <div class="min-w-0">
         <h2 class="text-[clamp(2.5rem,4.5vw,4.5rem)] leading-[0.97] font-bold tracking-tighter sm:whitespace-nowrap">
-          Your next workout
+          {text.final.headingStart}
           <span class="bg-linear-to-r from-purple-300 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-            starts here.
+            {text.final.headingAccent}
           </span>
         </h2>
 
-        <p class="mt-8 max-w-lg text-lg leading-8 text-slate-400">
-          Stop figuring out what to train next. Build it yourself or let AI create the starting point.
-        </p>
+        <p class="mt-8 max-w-lg text-lg leading-8 text-slate-400">{text.final.description}</p>
 
         <div class="mt-10 flex flex-wrap gap-3">
           <a
             href="/auth/signup"
             class="inline-flex items-center gap-3 rounded-xl bg-purple-600 px-6 py-3.5 font-semibold shadow-lg shadow-purple-900/30 transition hover:bg-purple-500"
           >
-            Create your workout
+            {text.final.action}
 
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4" stroke-width="2">
               <path d="M5 12h14M13 6l6 6-6 6"></path>
@@ -310,3 +308,15 @@ const sectionSizes = "(min-width: 1320px) 628px, (min-width: 1024px) calc(50vw -
     </section>
   </div>
 </div>
+
+<script>
+  import { LANGUAGE_COOKIE, LANGUAGE_COOKIE_MAX_AGE_SECONDS } from "@/lib/i18n/locale";
+
+  // The link works without this script. The script only saves the choice, so that `/` respects it later.
+  document.addEventListener("click", ({ target }) => {
+    const link = target instanceof Element ? target.closest<HTMLAnchorElement>("a[data-language-link]") : null;
+    if (!link) return;
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${LANGUAGE_COOKIE}=${link.hreflang}; Path=/; Max-Age=${LANGUAGE_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
+  });
+</script>

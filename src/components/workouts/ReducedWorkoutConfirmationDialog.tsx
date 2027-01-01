@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { useLocale } from "@/components/i18n";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 
 interface Props {
   confirmation: { count: 3 | 4; token: string } | null;
@@ -15,6 +17,8 @@ export default function ReducedWorkoutConfirmationDialog({
   onCancel,
   onConfirm,
 }: Props) {
+  const messages = workoutsMessages[useLocale()];
+  const text = messages.reducedDialog;
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -36,20 +40,11 @@ export default function ReducedWorkoutConfirmationDialog({
     >
       <div className="space-y-4 p-6">
         <h2 id="reduced-confirmation-title" className="text-lg font-semibold">
-          Generate a smaller workout?
+          {text.title}
         </h2>
-        {variant === "partial" ? (
-          <p className="text-sm leading-6 text-blue-100/75">
-            Only {confirmation?.count ?? 0} exercises fit right now, including the ones you kept (exercises you already
-            replaced are not offered again). You can keep planning manually, or generate a workout with exactly that
-            many exercises.
-          </p>
-        ) : (
-          <p className="text-sm leading-6 text-blue-100/75">
-            Only {confirmation?.count ?? 0} recovery-compatible exercises are available right now. You can keep planning
-            manually, or generate a workout with exactly that many exercises.
-          </p>
-        )}
+        <p className="text-sm leading-6 text-blue-100/75">
+          {(variant === "partial" ? text.partial : text.full)(confirmation?.count ?? 0)}
+        </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
@@ -57,7 +52,7 @@ export default function ReducedWorkoutConfirmationDialog({
             onClick={onCancel}
             className="min-h-11 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
-            Keep planning manually
+            {text.keepPlanning}
           </button>
           <button
             type="button"
@@ -67,7 +62,7 @@ export default function ReducedWorkoutConfirmationDialog({
             }}
             className="min-h-11 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
-            {pending ? "Generating…" : "Generate smaller workout"}
+            {pending ? messages.ai.generating : text.generate}
           </button>
         </div>
       </div>

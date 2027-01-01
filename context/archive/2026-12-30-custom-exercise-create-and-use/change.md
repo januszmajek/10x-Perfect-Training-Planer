@@ -1,10 +1,10 @@
 ---
 change_id: custom-exercise-create-and-use
 title: Create a private custom exercise and use it in manual workouts
-status: impl_reviewed
+status: archived
 created: 2026-12-30
-updated: 2026-12-30
-archived_at: null
+updated: 2027-01-01
+archived_at: 2027-01-01T17:11:06Z
 ---
 
 ## Notes
