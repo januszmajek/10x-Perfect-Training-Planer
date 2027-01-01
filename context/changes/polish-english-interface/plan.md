@@ -502,10 +502,10 @@ value and the cookie.
 
 #### Automated
 
-- [x] 2.1 Error code tests pass: `pnpm test:node`
-- [x] 2.2 Form tests pass in both languages: `pnpm test:ui`
-- [x] 2.3 Lint and build pass: `pnpm lint` and `pnpm build`
-- [x] 2.4 Browser tests with the locale `pl-PL` cover a validation error, a wrong password, and sign-up, and the current English tests still pass: `pnpm test:e2e`
+- [x] 2.1 Error code tests pass: `pnpm test:node` — 6255dea
+- [x] 2.2 Form tests pass in both languages: `pnpm test:ui` — 6255dea
+- [x] 2.3 Lint and build pass: `pnpm lint` and `pnpm build` — 6255dea
+- [x] 2.4 Browser tests with the locale `pl-PL` cover a validation error, a wrong password, and sign-up, and the current English tests still pass: `pnpm test:e2e` — 6255dea
 
 #### Manual
 
@@ -515,10 +515,10 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 3.1 Planner and catalogue tests pass: `pnpm test:node`
-- [ ] 3.2 UI tests pass, with one Polish test for the builder, the editor, and the plan summary: `pnpm test:ui`
-- [ ] 3.3 Lint and build pass: `pnpm lint` and `pnpm build`
-- [ ] 3.4 A Polish browser test builds, saves, edits, and completes a workout without console errors: `pnpm test:e2e`
+- [x] 3.1 Planner and catalogue tests pass: `pnpm test:node`
+- [x] 3.2 UI tests pass, with one Polish test for the builder, the editor, and the plan summary: `pnpm test:ui`
+- [x] 3.3 Lint and build pass: `pnpm lint` and `pnpm build`
+- [x] 3.4 A Polish browser test builds, saves, edits, and completes a workout without console errors: `pnpm test:e2e`
 
 #### Manual
 

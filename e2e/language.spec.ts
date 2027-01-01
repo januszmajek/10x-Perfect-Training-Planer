@@ -140,6 +140,48 @@ test.describe("a visitor with a Polish browser", () => {
     expect(errors).toEqual([]);
   });
 
+  test("builds, saves, edits, and completes a workout in Polish", async ({ page }) => {
+    const errors = watchErrors(page);
+    const email = `e2e-polish-plan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+    const toast = (text: string) => expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 10_000 });
+    await openForm(page, "/auth/signup");
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("Hasło", { exact: true }).fill("e2e-local-password");
+    await page.getByLabel("Powtórz hasło").fill("e2e-local-password");
+    await page.getByRole("button", { name: "Utwórz konto" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await expect(page.getByRole("heading", { name: "Nie masz jeszcze zaplanowanego treningu" })).toBeVisible();
+
+    await openForm(page, "/workouts/new");
+    await expect(page.getByRole("heading", { level: 1, name: "Kreator treningu" })).toBeVisible();
+    await page.getByRole("button", { name: "Dodaj Barbell Bench Press" }).click();
+    await page.getByRole("button", { name: "Zapisz trening" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await toast("Twój ręcznie ułożony trening został zapisany.");
+    await expect(page.getByRole("heading", { name: "Trening ułożony ręcznie" })).toBeVisible();
+    await expectIslandsHydrated(page);
+
+    await page.getByRole("link", { name: "Edytuj trening" }).click();
+    await expect(page).toHaveURL("/workouts/edit");
+    await page.waitForLoadState("networkidle");
+    await expectIslandsHydrated(page);
+    await page.getByLabel("Serie").fill("4");
+    await page.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(page).toHaveURL("/dashboard");
+    await toast("Twój zaplanowany trening został zaktualizowany.");
+    await expect(page.getByText("4 serie × 10 powtórzeń")).toBeVisible();
+    await expectIslandsHydrated(page);
+
+    await page.clock.install();
+    await page.getByRole("button", { name: "Oznacz jako wykonany" }).click();
+    await expect(page.getByRole("button", { name: "Cofnij" })).toBeFocused();
+    // Skip the real wait for the end of the Undo period.
+    await page.clock.fastForward(5_000);
+    await toast("Twój trening został oznaczony jako wykonany i trafił do historii.");
+    await expect(page.getByRole("heading", { name: "Nie masz jeszcze zaplanowanego treningu" })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("never sees text from the URL", async ({ page }) => {
     const errors = watchErrors(page);
     await openForm(page, "/auth/signin?error=Call%20this%20number");

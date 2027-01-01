@@ -1,6 +1,7 @@
 ---
 import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
+import { planMessages } from "@/lib/i18n/messages/plan";
 import { loadPageData } from "@/lib/page-reads";
 import { consumeToastStatus, getToastNotification, type ToastStatus } from "@/lib/toast-notifications";
 
@@ -10,6 +11,7 @@ if (!user || !supabase) {
   return Astro.redirect("/auth/signin");
 }
 
+const text = planMessages[Astro.locals.locale].page;
 const planResult = await loadPageData("/dashboard", Astro.locals.pageRead, supabase, user.id, Astro.url);
 const currentPlan = planResult.ok ? planResult.data : null;
 const toastStatus = consumeToastStatus(Astro.cookies);
@@ -37,27 +39,23 @@ const notification = isVerifiedDashboardStatus(toastStatus)
   : null;
 ---
 
-<AuthenticatedLayout title="Dashboard | Perfect Training Planner" notification={notification}>
+<AuthenticatedLayout title={text.title} notification={notification}>
   <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Dashboard</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
   </div>
 
   {
     !planResult.ok ? (
       <section class="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-red-100 sm:p-7">
-        <h2 class="text-lg font-semibold">Your planned workout could not be loaded</h2>
-        <p class="mt-2 text-sm leading-6 text-red-100/80">
-          Refresh the page to try again. No workout data was changed.
-        </p>
+        <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
+        <p class="mt-2 text-sm leading-6 text-red-100/80">{text.loadFailedText}</p>
       </section>
     ) : currentPlan ? (
-      <PlannedWorkoutSummary plan={currentPlan} client:load />
+      <PlannedWorkoutSummary plan={currentPlan} locale={Astro.locals.locale} client:load />
     ) : (
       <section class="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl sm:p-8">
-        <h2 class="text-2xl font-bold tracking-tight text-white">No planned workout yet</h2>
-        <p class="mt-3 max-w-xl text-sm leading-6 text-blue-100/65 sm:text-base">
-          Generate a balanced starter with AI or choose exercises yourself to create an ordered sets-and-reps plan.
-        </p>
+        <h2 class="text-2xl font-bold tracking-tight text-white">{text.emptyHeading}</h2>
+        <p class="mt-3 max-w-xl text-sm leading-6 text-blue-100/65 sm:text-base">{text.emptyText}</p>
       </section>
     )
   }

@@ -81,7 +81,9 @@ export type AiButtonHint = "mark_to_replace" | "too_many_kept" | "marked_exceeds
 
 export interface AiButtonState {
   mode: "initial" | "replace";
-  label: string;
+  labelKey: "generate" | "replaceSelected";
+  /** Number of exercises marked for replacement. */
+  markedCount: number;
   enabled: boolean;
   hint: AiButtonHint | null;
   /** Number of exercises that would be kept; used by the `marked_exceeds_slots` copy. */
@@ -110,14 +112,21 @@ export function getAiButtonState({
   credentialConfigured: boolean;
 }): AiButtonState {
   if (draft.length === 0) {
-    return { mode: "initial", label: "Generate workout", enabled: credentialConfigured, hint: null, keptCount: 0 };
+    return {
+      mode: "initial",
+      labelKey: "generate",
+      markedCount: 0,
+      enabled: credentialConfigured,
+      hint: null,
+      keptCount: 0,
+    };
   }
   const markedCount = draft.filter(({ exerciseId }) => selectedIds.has(exerciseId)).length;
   const keptCount = draft.length - markedCount;
-  const label = markedCount === 0 ? "Replace selected" : `Replace selected (${markedCount})`;
   const state = (hint: AiButtonHint | null): AiButtonState => ({
     mode: "replace",
-    label,
+    labelKey: "replaceSelected",
+    markedCount,
     enabled: credentialConfigured && hint === null,
     hint: credentialConfigured ? hint : null,
     keptCount,
@@ -202,25 +211,4 @@ export function pruneRerollExclusions(
   if (draft.length === 0) return [];
   const draftIds = new Set(draft.map(({ exerciseId }) => exerciseId));
   return excludedIds.filter((id) => !draftIds.has(id));
-}
-
-/** Short, visual-only toast headline; the inline alert keeps the full guidance and request ID. */
-export function getGenerationFailureHeadline(code: AiGenerationErrorCode | "invalid_output"): string {
-  switch (code) {
-    case "invalid_output":
-      return "The AI returned an unbalanced workout";
-    case "replacement_not_feasible":
-      return "No eligible replacements";
-    case "key_not_configured":
-    case "key_rejected":
-      return "Check your OpenRouter key";
-    case "rate_limited":
-      return "OpenRouter rate limit reached";
-    case "timeout":
-      return "Generation took too long";
-    case "provider_unavailable":
-      return "The AI provider is unavailable";
-    default:
-      return "Workout generation failed";
-  }
 }

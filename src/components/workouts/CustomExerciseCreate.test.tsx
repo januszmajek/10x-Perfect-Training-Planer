@@ -75,6 +75,7 @@ afterEach(() => {
 function renderBuilder(catalogue: RecoveryAwareCatalogueExercise[] = recoveryCatalogueExercises) {
   render(
     <WorkoutBuilder
+      locale="en"
       catalogue={catalogue}
       credentialConfigured={false}
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}

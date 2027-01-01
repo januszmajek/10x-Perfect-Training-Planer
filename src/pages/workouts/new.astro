@@ -1,10 +1,14 @@
 ---
 import WorkoutBuilder from "@/components/workouts/WorkoutBuilder.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import { loadPageData } from "@/lib/page-reads";
 import { parseWorkoutCatalogueNavigation, toWorkoutCatalogueNavigationUrl } from "@/lib/workout-catalogue-navigation";
 
 const { user, supabase } = Astro.locals;
+
+const messages = workoutsMessages[Astro.locals.locale];
+const text = messages.builderPage;
 
 if (!user || !supabase) {
   return Astro.redirect("/auth/signin");
@@ -33,9 +37,9 @@ if (builderResult.ok && initialCatalogueNavigation) {
 }
 ---
 
-<AuthenticatedLayout title="Workout builder | Perfect Training Planner">
+<AuthenticatedLayout title={text.title}>
   <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Workout Builder</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
   </div>
 
   {
@@ -46,26 +50,25 @@ if (builderResult.ok && initialCatalogueNavigation) {
         credentialConfigured={credentialResult.ok && credentialResult.data !== null}
         initialPreferences={preferencesResult.ok ? Object.fromEntries(preferencesResult.data) : null}
         initialCatalogueNavigation={initialCatalogueNavigation!}
+        locale={Astro.locals.locale}
         client:load
       />
     ) : (
       <section class="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-red-100 sm:p-7">
-        <h2 class="text-lg font-semibold">The workout builder could not be loaded</h2>
-        <p class="mt-2 text-sm leading-6 text-red-100/80">
-          Your existing plan was not changed. Refresh the page to try again or return to the dashboard.
-        </p>
+        <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
+        <p class="mt-2 text-sm leading-6 text-red-100/80">{text.loadFailedText}</p>
         <div class="mt-5 flex flex-col gap-3 sm:flex-row">
           <a
             href="/workouts/new"
             class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
           >
-            Try again
+            {messages.tryAgain}
           </a>
           <a
             href="/dashboard"
             class="inline-flex min-h-11 items-center justify-center rounded-lg border border-red-100/25 px-4 py-2 text-sm font-semibold text-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
           >
-            Return to dashboard
+            {messages.returnToDashboard}
           </a>
         </div>
       </section>

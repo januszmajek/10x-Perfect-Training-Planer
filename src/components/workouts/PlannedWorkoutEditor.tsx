@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LocaleProvider } from "@/components/i18n";
 import { useWorkoutCatalogue } from "@/components/hooks/useWorkoutCatalogue";
 import WorkoutDraftEditor from "@/components/workouts/WorkoutDraftEditor";
 import {
@@ -8,6 +9,8 @@ import {
   type CatalogueExercise,
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
+import type { Locale } from "@/lib/i18n/locale";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import { openDashboard } from "@/lib/open-dashboard";
 import { PLANNED_WORKOUT_API_PATH, parseCurrentPlanResponse } from "@/lib/planned-workout-client";
 import { resolvePlannedWorkoutConflict } from "@/lib/planned-workout-conflict";
@@ -20,6 +23,7 @@ interface Props {
   catalogue: CatalogueExercise[];
   initialPlan: CurrentPlannedWorkout;
   initialCatalogueNavigation: WorkoutCatalogueNavigationState;
+  locale: Locale;
 }
 
 interface ApiFailureEnvelope {
@@ -27,15 +31,8 @@ interface ApiFailureEnvelope {
   requestId: string;
 }
 
-const API_ERROR_MESSAGES: Record<WorkoutErrorCode, string> = {
-  validation_failed:
-    "The workout could not be validated. Review every sets and reps value. If an exercise was deleted elsewhere, remove it from this workout.",
-  confirmation_required: "A replacement confirmation is required before saving this workout.",
-  stale_plan: "This workout changed elsewhere. Your draft is preserved so you can review the latest plan.",
-  unauthenticated: "Your session is no longer available. Sign in again before saving this draft.",
-  origin_rejected: "The save request was rejected by the security check. Reload this page before trying again.",
-  persistence_failed: "The workout could not be saved. Your draft is unchanged; try again.",
-};
+type EditorTexts = (typeof workoutsMessages)["en"]["editor"];
+type ErrorKey = WorkoutErrorCode | keyof EditorTexts["localErrors"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,7 +51,7 @@ async function readApiFailure(response: Response): Promise<ApiFailureEnvelope | 
   try {
     const value: unknown = await response.json();
     if (!isRecord(value) || typeof value.code !== "string" || typeof value.requestId !== "string") return null;
-    if (!(value.code in API_ERROR_MESSAGES)) return null;
+    if (!Object.hasOwn(workoutsMessages.en.editor.apiErrors, value.code)) return null;
     return { code: value.code as WorkoutErrorCode, requestId: value.requestId };
   } catch {
     return null;
@@ -65,7 +62,11 @@ export default function PlannedWorkoutEditor({
   catalogue: initialCatalogue,
   initialPlan,
   initialCatalogueNavigation,
+  locale,
 }: Props) {
+  const messages = workoutsMessages[locale];
+  const text = messages.editor;
+  const errorTexts = { ...text.apiErrors, ...text.localErrors };
   const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
   const initialDraft = useMemo(() => createDraftFromCurrentPlan(initialPlan.exercises), [initialPlan.exercises]);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>(initialDraft);
@@ -75,7 +76,7 @@ export default function PlannedWorkoutEditor({
   const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorKey | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const conflictDialogRef = useRef<HTMLDialogElement>(null);
   const discardDialogRef = useRef<HTMLDialogElement>(null);
@@ -150,13 +151,13 @@ export default function PlannedWorkoutEditor({
       setError(null);
     } catch {
       setConflictDialogOpen(false);
-      setError("The workout changed, but the latest plan could not be loaded. Your draft is still available to retry.");
+      setError("latestLoadFailed");
     }
   }
 
   async function submitSave(plan: CurrentPlannedWorkout) {
     if (!validateDraftItems(draft, knownExerciseIds)) {
-      setError("Fix the highlighted prescriptions before saving. Your draft has not changed.");
+      setError("invalidPrescriptions");
       return;
     }
 
@@ -185,14 +186,14 @@ export default function PlannedWorkoutEditor({
 
       const failure = await readApiFailure(response);
       if (!failure) throw new Error("UNEXPECTED_RESPONSE");
-      setError(API_ERROR_MESSAGES[failure.code]);
+      setError(failure.code);
       setRequestId(failure.requestId);
       if (failure.code === "stale_plan") await handleStaleSave();
       // The error shows behind the conflict dialog.
       else setConflictDialogOpen(false);
     } catch {
       setConflictDialogOpen(false);
-      setError("The network request did not complete. Your draft is unchanged; try again.");
+      setError("network");
     } finally {
       // Stay locked until the dashboard replaces this page, so a second tap cannot save again.
       if (!leavingRef.current) setPending(false);
@@ -217,13 +218,13 @@ export default function PlannedWorkoutEditor({
   }
 
   return (
-    <>
+    <LocaleProvider locale={locale}>
       <WorkoutDraftEditor
         catalogue={catalogue}
         draft={draft}
         pending={pending}
-        saveLabel={conflictPlan ? "Review conflict" : "Save changes"}
-        error={error}
+        saveLabel={conflictPlan ? text.reviewConflict : text.saveChanges}
+        error={error && errorTexts[error]}
         initialCatalogueNavigation={initialCatalogueNavigation}
         onChange={(nextDraft) => {
           setDraft(nextDraft);
@@ -247,7 +248,7 @@ export default function PlannedWorkoutEditor({
 
       {requestId && (
         <p className="mt-3 text-xs text-red-100/70">
-          Support request ID: <span className="font-mono">{requestId}</span>
+          {messages.supportRequestId} <span className="font-mono">{requestId}</span>
         </p>
       )}
 
@@ -265,29 +266,30 @@ export default function PlannedWorkoutEditor({
           }}
           className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-amber-300/30 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80 sm:p-6"
         >
-          <p className="text-sm font-medium tracking-wide text-amber-200 uppercase">Plan changed elsewhere</p>
+          <p className="text-sm font-medium tracking-wide text-amber-200 uppercase">{text.conflict.eyebrow}</p>
           <h2 id="workout-conflict-title" className="mt-2 text-xl font-bold text-white">
-            Review the durable plan before overwriting it
+            {text.conflict.title}
           </h2>
           <p id="workout-conflict-description" className="mt-2 text-sm leading-6 text-blue-100/70">
-            Your local draft is preserved. Choose the latest saved plan or explicitly overwrite the revision shown here.
+            {text.conflict.description}
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div className="rounded-xl border border-white/10 bg-black/15 p-4">
-              <h3 className="text-sm font-semibold text-white">Your local draft</h3>
+              <h3 className="text-sm font-semibold text-white">{text.conflict.localDraft}</h3>
               <ol className="mt-2 space-y-2 text-sm leading-6 text-blue-100/70">
                 {draft.map((item, index) => (
                   <li key={item.exerciseId} className="flex gap-2 wrap-break-word">
                     <span className="shrink-0 text-blue-100/45">{index + 1}.</span>
                     <span>
-                      {exerciseNamesById.get(item.exerciseId) ?? "Unknown exercise"} ({item.sets} × {item.reps})
+                      {exerciseNamesById.get(item.exerciseId) ?? messages.draft.unknownExercise} ({item.sets} ×{" "}
+                      {item.reps})
                     </span>
                   </li>
                 ))}
               </ol>
             </div>
             <div className="rounded-xl border border-white/10 bg-black/15 p-4">
-              <h3 className="text-sm font-semibold text-white">Latest saved plan</h3>
+              <h3 className="text-sm font-semibold text-white">{text.conflict.latestPlan}</h3>
               <ol className="mt-2 space-y-2 text-sm leading-6 text-blue-100/70">
                 {conflictPlan.exercises.map((exercise, index) => (
                   <li key={exercise.exerciseId} className="flex gap-2 wrap-break-word">
@@ -307,7 +309,7 @@ export default function PlannedWorkoutEditor({
               onClick={handleSave}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {pending ? "Saving…" : "Overwrite with my changes"}
+              {pending ? messages.saving : text.conflict.overwrite}
             </button>
             <button
               type="button"
@@ -315,7 +317,7 @@ export default function PlannedWorkoutEditor({
               onClick={handleLoadLatest}
               className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:opacity-45"
             >
-              Load latest
+              {text.conflict.loadLatest}
             </button>
             <button
               type="button"
@@ -325,10 +327,14 @@ export default function PlannedWorkoutEditor({
               }}
               className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Keep editing
+              {messages.keepEditing}
             </button>
           </div>
-          {requestId && <p className="mt-4 text-xs text-amber-100/70">Support request ID: {requestId}</p>}
+          {requestId && (
+            <p className="mt-4 text-xs text-amber-100/70">
+              {messages.supportRequestId} {requestId}
+            </p>
+          )}
         </dialog>
       )}
 
@@ -345,12 +351,12 @@ export default function PlannedWorkoutEditor({
         }}
         className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
       >
-        <p className="text-sm font-medium tracking-wide text-amber-300 uppercase">Discard changes</p>
+        <p className="text-sm font-medium tracking-wide text-amber-300 uppercase">{text.discard.eyebrow}</p>
         <h2 id="discard-title" className="mt-2 text-2xl font-bold">
-          Leave this workout edit?
+          {text.discard.title}
         </h2>
         <p id="discard-description" className="mt-3 text-sm leading-6 text-blue-100/70">
-          Your unsaved changes will be discarded and cannot be recovered.
+          {text.discard.description}
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
           <button
@@ -361,7 +367,7 @@ export default function PlannedWorkoutEditor({
             }}
             className="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
           >
-            Discard changes
+            {text.discard.confirm}
           </button>
           <button
             type="button"
@@ -371,10 +377,10 @@ export default function PlannedWorkoutEditor({
             }}
             className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
           >
-            Keep editing
+            {messages.keepEditing}
           </button>
         </div>
       </dialog>
-    </>
+    </LocaleProvider>
   );
 }

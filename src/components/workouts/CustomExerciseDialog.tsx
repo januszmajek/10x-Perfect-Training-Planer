@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
+import { useLocale } from "@/components/i18n";
 import {
   CUSTOM_EXERCISE_API_PATH,
   CUSTOM_EXERCISE_REQUEST_VERSION,
@@ -13,6 +14,8 @@ import {
   type CustomExerciseRequest,
   type CustomExerciseUpdate,
 } from "@/lib/custom-exercises";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import type { CatalogueExercise, EquipmentType } from "@/lib/manual-workout-builder";
 import { cn } from "@/lib/utils";
 import { HISTORY_EQUIPMENT_OPTIONS } from "@/lib/workout-history-client";
@@ -38,47 +41,30 @@ type Props = (CreateProps | EditProps) & {
   onClose: () => void;
 };
 
+type Problem = keyof (typeof workoutsMessages)["en"]["customExercise"]["problems"];
+type ErrorKey = keyof (typeof workoutsMessages)["en"]["customExercise"]["errors"];
+
+/** A key, so that the text follows the language. */
 interface Failure {
-  message: string;
+  message: { error: ErrorKey } | { problem: Problem };
   requestId: string | null;
 }
-
-const RETRY_MESSAGE = "The exercise could not be saved. Your values are still here; try again.";
-
-const MAYBE_SAVED_MESSAGE =
-  "Your earlier attempt with this name was possibly saved. Enter the earlier values again, or choose a different name.";
 
 /** Without a limit, a request that never ends would lock the dialog and the unsaved workout behind it. */
 const SAVE_TIMEOUT_MS = 15_000;
 
-const ERROR_MESSAGES: Record<CustomExerciseErrorCode, string> = {
-  validation_failed: "The exercise could not be validated. Check the name and the muscle groups, then try again.",
-  confirmation_required: RETRY_MESSAGE,
-  stale_plan: RETRY_MESSAGE,
-  unauthenticated: "Your session is no longer available. Sign in again before saving an exercise.",
-  origin_rejected: "The request was rejected by the security check. Reload this page before trying again.",
-  persistence_failed: RETRY_MESSAGE,
-  name_taken: "An exercise with this name already exists. Choose a different name.",
-  not_found: "This exercise no longer exists. Reload the page to update the list.",
-};
-
 const FIELD_CLASS = "mt-2 min-h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-white";
 
-function formatLabel(value: string): string {
-  return value
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 function readFailure(value: unknown): Failure {
-  if (typeof value !== "object" || value === null) return { message: RETRY_MESSAGE, requestId: null };
+  if (typeof value !== "object" || value === null) return { message: { error: "retry" }, requestId: null };
   const { code, requestId } = value as { code?: unknown; requestId?: unknown };
   return {
-    message:
-      typeof code === "string" && Object.hasOwn(ERROR_MESSAGES, code)
-        ? ERROR_MESSAGES[code as CustomExerciseErrorCode]
-        : RETRY_MESSAGE,
+    message: {
+      error:
+        typeof code === "string" && Object.hasOwn(workoutsMessages.en.customExercise.errors, code)
+          ? (code as CustomExerciseErrorCode)
+          : "retry",
+    },
     requestId: typeof requestId === "string" ? requestId : null,
   };
 }
@@ -137,13 +123,15 @@ function MovementField({
   selected: CustomExerciseMovementPattern | null;
   onSelect: (value: CustomExerciseMovementPattern) => void;
 }) {
+  const text = workoutsMessages[useLocale()].customExercise;
+
   return (
     <fieldset aria-describedby="custom-exercise-movement-help">
-      <legend className="text-sm font-semibold text-white">Movement</legend>
+      <legend className="text-sm font-semibold text-white">{text.movement}</legend>
       <p id="custom-exercise-movement-help" className="mt-1 text-xs text-blue-100/70">
-        Push: bench press. Pull: row. Neither: biceps curl.
+        {text.movementHelp}
       </p>
-      <div className="mt-1 grid grid-cols-3 gap-x-3">
+      <div className="mt-1 grid grid-cols-[repeat(3,minmax(max-content,1fr))] gap-x-3">
         {MOVEMENT_PATTERN_OPTIONS.map((option, index) => (
           <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-blue-100/85">
             <input
@@ -157,7 +145,7 @@ function MovementField({
               }}
               className="size-5 shrink-0 accent-purple-500"
             />
-            {formatLabel(option)}
+            {text.movements[option]}
           </label>
         ))}
       </div>
@@ -175,6 +163,9 @@ function muscleCodes(exercise: CatalogueExercise | undefined, role: "primary" | 
 
 export default function CustomExerciseDialog(props: Props) {
   const { muscles, onClose, exercise } = props;
+  const locale = useLocale();
+  const messages = workoutsMessages[locale];
+  const text = messages.customExercise;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const submitFocusRef = useRef<HTMLElement | null>(null);
@@ -229,7 +220,7 @@ export default function CustomExerciseDialog(props: Props) {
       }
       setFailure(readFailure(body));
     } catch {
-      setFailure({ message: RETRY_MESSAGE, requestId: null });
+      setFailure({ message: { error: "retry" }, requestId: null });
     }
     setSavingState(false);
   }
@@ -252,12 +243,12 @@ export default function CustomExerciseDialog(props: Props) {
       if (response.status === 409) unansweredAttemptsRef.current.delete(exerciseId);
       setFailure(
         response.status === 409 && [...unansweredAttemptsRef.current.values()].includes(nameKey)
-          ? { ...next, message: MAYBE_SAVED_MESSAGE }
+          ? { ...next, message: { error: "maybeSaved" } }
           : next,
       );
     } catch {
       unansweredAttemptsRef.current.set(exerciseId, nameKey);
-      setFailure({ message: RETRY_MESSAGE, requestId: null });
+      setFailure({ message: { error: "retry" }, requestId: null });
     }
     setSavingState(false);
   }
@@ -267,18 +258,18 @@ export default function CustomExerciseDialog(props: Props) {
     if (savingRef.current) return;
 
     const normalizedName = normalizeCustomExerciseName(name);
-    const problem =
+    const problem: Problem | null =
       normalizedName === null
-        ? `Enter a name of 1 to ${MAX_CUSTOM_EXERCISE_NAME_LENGTH} characters without hidden characters.`
+        ? "name"
         : equipment === ""
-          ? "Choose the equipment."
+          ? "equipment"
           : primary.length === 0
-            ? "Choose at least one primary muscle group."
+            ? "primary"
             : movementNeeded && movement === null
-              ? "Choose the movement: push, pull, or neither."
+              ? "movement"
               : null;
     if (problem !== null || normalizedName === null || equipment === "") {
-      setFailure({ message: problem ?? RETRY_MESSAGE, requestId: null });
+      setFailure({ message: problem ? { problem } : { error: "retry" }, requestId: null });
       // This group can be out of view, so the focus goes to it. The message is last in the list of checks.
       if (normalizedName !== null && equipment !== "" && primary.length > 0) movementRef.current?.focus();
       return;
@@ -305,6 +296,12 @@ export default function CustomExerciseDialog(props: Props) {
     await create(props, { version: CUSTOM_EXERCISE_REQUEST_VERSION, exerciseId, ...values });
   }
 
+  function failureText({ message }: Failure): string {
+    if ("error" in message) return text.errors[message.error];
+    if (message.problem === "name") return text.problems.name(MAX_CUSTOM_EXERCISE_NAME_LENGTH);
+    return text.problems[message.problem];
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -325,11 +322,11 @@ export default function CustomExerciseDialog(props: Props) {
     >
       <form className="space-y-5 p-5 sm:p-6" noValidate onSubmit={(event) => void submit(event)}>
         <h2 id="custom-exercise-title" className="text-xl font-bold">
-          {exercise ? "Edit exercise" : "Create exercise"}
+          {exercise ? text.editTitle : text.createTitle}
         </h2>
         <fieldset disabled={saving} className="min-w-0 space-y-5">
           <label className="block text-sm font-semibold text-white">
-            Exercise name
+            {text.name}
             <input
               type="text"
               value={name}
@@ -341,7 +338,7 @@ export default function CustomExerciseDialog(props: Props) {
             />
           </label>
           <label className="block text-sm font-semibold text-white">
-            Equipment
+            {text.equipment}
             <select
               value={equipment}
               onChange={(event) => {
@@ -349,16 +346,16 @@ export default function CustomExerciseDialog(props: Props) {
               }}
               className={FIELD_CLASS}
             >
-              <option value="">Choose equipment</option>
+              <option value="">{text.chooseEquipment}</option>
               {HISTORY_EQUIPMENT_OPTIONS.map((option) => (
                 <option key={option} value={option}>
-                  {formatLabel(option)}
+                  {commonMessages[locale].equipment[option]}
                 </option>
               ))}
             </select>
           </label>
           <MuscleGroupField
-            legend="Primary muscles"
+            legend={text.primaryMuscles}
             muscles={muscles}
             selected={primary}
             onToggle={(code) => {
@@ -368,7 +365,7 @@ export default function CustomExerciseDialog(props: Props) {
           />
           {movementNeeded && <MovementField selected={movement} firstOptionRef={movementRef} onSelect={setMovement} />}
           <MuscleGroupField
-            legend="Secondary muscles (optional)"
+            legend={text.secondaryMuscles}
             muscles={muscles}
             selected={secondary}
             unavailable={primary}
@@ -384,9 +381,11 @@ export default function CustomExerciseDialog(props: Props) {
               role="alert"
               className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
             >
-              <p>{failure.message}</p>
+              <p>{failureText(failure)}</p>
               {failure.requestId && (
-                <p className="mt-1 text-xs text-red-100/70">Support request ID: {failure.requestId}</p>
+                <p className="mt-1 text-xs text-red-100/70">
+                  {messages.supportRequestId} {failure.requestId}
+                </p>
               )}
             </div>
           )}
@@ -396,7 +395,7 @@ export default function CustomExerciseDialog(props: Props) {
               disabled={saving}
               className="min-h-11 flex-1 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-45 sm:flex-none"
             >
-              {saving ? "Saving…" : "Save exercise"}
+              {saving ? messages.saving : text.save}
             </button>
             <button
               type="button"
@@ -404,7 +403,7 @@ export default function CustomExerciseDialog(props: Props) {
               onClick={onClose}
               className="min-h-11 flex-1 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45 sm:flex-none"
             >
-              Cancel
+              {commonMessages[locale].cancel}
             </button>
           </div>
         </div>

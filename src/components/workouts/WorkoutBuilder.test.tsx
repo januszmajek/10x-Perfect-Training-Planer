@@ -58,6 +58,7 @@ afterEach(() => {
 function renderBuilder(initialPreferences: Record<string, "liked" | "dont_suggest"> | null = {}) {
   return render(
     <WorkoutBuilder
+      locale="en"
       catalogue={recoveryCatalogueExercises}
       credentialConfigured
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}

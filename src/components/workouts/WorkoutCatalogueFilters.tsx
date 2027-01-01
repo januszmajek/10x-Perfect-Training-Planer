@@ -1,4 +1,7 @@
 import { ArrowLeft, Search } from "lucide-react";
+import { useLocale } from "@/components/i18n";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import type { EquipmentType } from "@/lib/manual-workout-builder";
 
 interface Props {
@@ -16,20 +19,15 @@ interface Props {
   onToggleEquipment: (equipment: EquipmentType) => void;
 }
 
-function formatLabel(value: string): string {
-  return value
-    .split("_")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 function OptionGroup({
   label,
+  summary,
   options,
   selected,
   onToggle,
 }: {
   label: string;
+  summary: (selectedCount: number) => string;
   options: [string, string][];
   selected: string[];
   onToggle: (value: string) => void;
@@ -37,7 +35,7 @@ function OptionGroup({
   return (
     <details className="rounded-xl border border-white/10 bg-black/10 p-4">
       <summary className="cursor-pointer text-sm font-semibold text-white">
-        {label} ({options.filter(([value]) => selected.includes(value)).length} selected)
+        {summary(options.filter(([value]) => selected.includes(value)).length)}
       </summary>
       <fieldset>
         <legend className="sr-only">{label}</legend>
@@ -73,10 +71,13 @@ export default function WorkoutCatalogueFilters({
   onToggleMuscle,
   onToggleEquipment,
 }: Props) {
+  const locale = useLocale();
+  const text = workoutsMessages[locale].filters;
+
   return (
     <>
       {open && (
-        <button aria-label="Close filters" className="fixed inset-0 z-[100] bg-black/60 lg:hidden" onClick={onClose} />
+        <button aria-label={text.close} className="fixed inset-0 z-[100] bg-black/60 lg:hidden" onClick={onClose} />
       )}
       <aside
         className={`fixed inset-y-0 left-0 z-[110] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-r-2xl border border-white/10 bg-slate-950 p-4 shadow-2xl transition-transform duration-300 lg:static lg:w-auto lg:translate-x-0 lg:overflow-visible lg:rounded-2xl lg:bg-white/5 lg:p-6 lg:shadow-none ${open ? "translate-x-0" : "-translate-x-full"}`}
@@ -84,24 +85,24 @@ export default function WorkoutCatalogueFilters({
         <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
           <button
             type="button"
-            aria-label="Close filters"
+            aria-label={text.close}
             onClick={onClose}
             className="inline-flex size-10 items-center justify-center rounded-lg border border-white/15 text-blue-50 lg:hidden"
           >
             <ArrowLeft aria-hidden="true" className="size-5" />
           </button>
-          <h2 className="mr-auto text-xl font-bold text-white">Filters</h2>
+          <h2 className="mr-auto text-xl font-bold text-white">{text.heading}</h2>
           <button
             type="button"
             disabled={!active}
             onClick={onReset}
             className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-white/15 px-2 py-1 text-xs font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Reset filters
+            {text.reset}
           </button>
         </div>
         <label htmlFor="exercise-search" className="mt-4 block text-sm font-medium text-blue-50">
-          Search by name
+          {text.searchLabel}
         </label>
         <div className="relative mt-2">
           <Search
@@ -116,14 +117,21 @@ export default function WorkoutCatalogueFilters({
               onSearchChange(event.target.value);
             }}
             className="min-h-11 w-full rounded-lg border border-white/15 bg-black/20 py-2 pr-3 pl-10 text-white"
-            placeholder="e.g. squat"
+            placeholder={text.searchPlaceholder}
           />
         </div>
         <div className="mt-4 grid gap-4">
-          <OptionGroup label="Muscles" options={muscles} selected={selectedMuscles} onToggle={onToggleMuscle} />
           <OptionGroup
-            label="Equipment"
-            options={equipment.map((value) => [value, formatLabel(value)])}
+            label={text.muscles}
+            summary={text.musclesSelected}
+            options={muscles}
+            selected={selectedMuscles}
+            onToggle={onToggleMuscle}
+          />
+          <OptionGroup
+            label={text.equipment}
+            summary={text.equipmentSelected}
+            options={equipment.map((value) => [value, commonMessages[locale].equipment[value]])}
             selected={selectedEquipment}
             onToggle={(value) => {
               onToggleEquipment(value as EquipmentType);

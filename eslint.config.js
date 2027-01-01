@@ -100,6 +100,21 @@ const translatedFiles = [
   "src/pages/account.astro",
   "src/pages/auth/signin.astro",
   "src/pages/auth/signup.astro",
+  "src/components/workouts/CustomExerciseDeleteDialog.tsx",
+  "src/components/workouts/CustomExerciseDialog.tsx",
+  "src/components/workouts/PlannedWorkoutEditor.tsx",
+  "src/components/workouts/PlannedWorkoutSummary.tsx",
+  "src/components/workouts/PlanReplacementDialog.tsx",
+  "src/components/workouts/ReducedWorkoutConfirmationDialog.tsx",
+  "src/components/workouts/WorkoutBuilder.tsx",
+  "src/components/workouts/WorkoutCatalogueExerciseCard.tsx",
+  "src/components/workouts/WorkoutCatalogueFilters.tsx",
+  "src/components/workouts/WorkoutCataloguePanel.tsx",
+  "src/components/workouts/WorkoutDraftEditor.tsx",
+  "src/components/workouts/WorkoutDraftPanel.tsx",
+  "src/pages/dashboard.astro",
+  "src/pages/workouts/edit.astro",
+  "src/pages/workouts/new.astro",
 ];
 const productNames = ["Perfect Training Planner", "PTP", "OpenRouter"];
 const textAttribute = "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|pendingText|retryLabel)$/]";
@@ -113,7 +128,11 @@ const translatedTextConfig = tseslint.config({
     "react/jsx-no-literals": [
       "error",
       // "Polski" and "English" name each language in that language.
-      { noStrings: true, ignoreProps: true, allowedStrings: [...productNames, "Polski", "English", "."] },
+      {
+        noStrings: true,
+        ignoreProps: true,
+        allowedStrings: [...productNames, "Polski", "English", ".", "(", ")", "×"],
+      },
     ],
     "no-restricted-syntax": [
       "error",

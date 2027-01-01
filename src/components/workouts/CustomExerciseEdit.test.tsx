@@ -107,6 +107,7 @@ afterEach(() => {
 function renderBuilder() {
   render(
     <WorkoutBuilder
+      locale="en"
       catalogue={catalogue}
       credentialConfigured={false}
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}
@@ -127,6 +128,7 @@ function renderPlanEditor(planned: RecoveryAwareCatalogueExercise[]) {
   };
   render(
     <PlannedWorkoutEditor
+      locale="en"
       catalogue={catalogue}
       initialPlan={plan}
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}

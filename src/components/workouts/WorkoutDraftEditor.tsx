@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocale } from "@/components/i18n";
 import CustomExerciseDeleteDialog from "@/components/workouts/CustomExerciseDeleteDialog";
 import CustomExerciseDialog from "@/components/workouts/CustomExerciseDialog";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
@@ -18,6 +19,8 @@ import {
 } from "@/lib/manual-workout-builder";
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
 import type { CustomExerciseUpdate } from "@/lib/custom-exercises";
+import { getMuscleLabel } from "@/lib/i18n/labels";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import {
   DEFAULT_WORKOUT_CATALOGUE_NAVIGATION,
   toWorkoutCatalogueNavigationUrl,
@@ -72,6 +75,8 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   onExerciseDeleted,
   savedExerciseIds,
 }: Props<T>) {
+  const locale = useLocale();
+  const text = workoutsMessages[locale].builder;
   const [catalogueNavigation, setCatalogueNavigation] = useState(initialCatalogueNavigation);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -90,10 +95,10 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   const muscleOptions = useMemo(() => {
     const options = new Map<string, string>();
     selectableCatalogue.forEach((exercise) => {
-      exercise.muscles.forEach(({ code, name }) => options.set(code, name));
+      exercise.muscles.forEach(({ code, name }) => options.set(code, getMuscleLabel(locale, code, name)));
     });
-    return [...options].sort(([, left], [, right]) => left.localeCompare(right));
-  }, [selectableCatalogue]);
+    return [...options].sort(([, left], [, right]) => left.localeCompare(right, locale));
+  }, [selectableCatalogue, locale]);
   const equipmentOptions = useMemo(
     () => [...new Set(selectableCatalogue.map(({ equipment }) => equipment))].sort(),
     [selectableCatalogue],
@@ -333,7 +338,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           search={catalogueNavigation.search}
           createNotice={
             listOnlyName !== null && draft.length >= MAX_WORKOUT_EXERCISES
-              ? `Your workout already has ${MAX_WORKOUT_EXERCISES} exercises, so “${listOnlyName}” was only added to the exercise list.`
+              ? text.listOnlyNotice(MAX_WORKOUT_EXERCISES, listOnlyName)
               : null
           }
         />
