@@ -1,9 +1,9 @@
 ---
 project: Perfect Training Planner
-version: 6
+version: 7
 status: active
 created: 2026-06-13
-updated: 2026-12-30
+updated: 2027-01-01
 prd_version: 3
 main_goal: quality
 top_blocker: none
@@ -148,6 +148,13 @@ None blocks this milestone. These product decisions stay open for a later milest
 - **CSV export** — Why parked: PRD Non-Goals; deferred to v1.1.
 - **FR-013 delete history entry** — Why parked: nice-to-have with data-quality risk for AI reasoning.
 - **FR-014 do again from history** — Why parked: nice-to-have that may compete with the AI proposer success metric.
+- **Polish and English versions** — Why parked: this is the selected source for the next milestone, M-03 (PRD v4: US-08,
+  US-09, and FR-023 through FR-026). M-03 opens after M-02 closes, because only one milestone is open at a time. The
+  selected order is:
+  1. `polish-english-interface` — user can use the full interface in Polish or English and save the choice to the account
+     (US-08, FR-023, FR-024, FR-025).
+  2. `polish-preset-exercise-names` — user can see and search preset exercise names in the selected language (US-09,
+     FR-026). It needs the first change.
 
 ## Milestone History
 

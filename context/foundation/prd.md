@@ -1,9 +1,9 @@
 ---
 project: "Perfect Training Planner"
-version: 3
+version: 4
 status: locked
 created: 2026-05-30
-updated: 2026-12-29
+updated: 2027-01-01
 context_type: greenfield
 product_type: web_app
 target_scale:
@@ -104,6 +104,19 @@ The end-to-end planning loop works:
 - **When** I click "Propose workout"
 - **Then** the AI proposer can select that exercise under the same recovery and preference rules as a preset exercise
 
+### US-08: Use the app in Polish or English (post-MVP, planned for M-03)
+
+- **Given** I am logged in and the app is in English
+- **When** I select Polish in my account settings
+- **Then** all interface text, messages, muscle group names, equipment names, dates, and numbers are in Polish
+- **And** the app is also in Polish when I log in on another device
+
+### US-09: See preset exercise names in my language (post-MVP, planned for M-03)
+
+- **Given** I am logged in and my language is Polish
+- **When** I browse or search the preset catalogue, or open a workout that contains preset exercises
+- **Then** the preset exercises have Polish names, and my custom exercises keep the names that I gave them
+
 ## Functional Requirements
 
 ### Authentication
@@ -127,6 +140,13 @@ The end-to-end planning loop works:
 - FR-020: User can use their custom exercises in the manual builder and in planned workouts. Search, filters, recovery windows, and history treat them the same as preset exercises. Priority: must-have
 - FR-021: User can edit and delete their own custom exercises. A deleted exercise is no longer available for new selections, but workouts that already contain it stay complete. Preset exercises stay read-only. Priority: must-have
 - FR-022: The AI proposer can select the user's custom exercises under the same recovery, preference, and size rules as preset exercises. Priority: must-have
+
+### Language versions (post-MVP, planned for M-03)
+
+- FR-023: User can select Polish or English as the app language in account settings. The choice is saved with the account and applies on every device. Priority: must-have
+- FR-024: All interface text is available in Polish and English. This includes validation and error messages, notifications, accessibility labels, muscle group names, equipment names, and the format of dates and numbers. Priority: must-have
+- FR-025: When no account choice is available, the app uses the browser language if it is Polish or English, and English otherwise. This applies to visitors who are not logged in and to users who have not selected a language. Priority: must-have
+- FR-026: Preset exercise names are available in Polish and English in the catalogue, workouts, history, and AI proposals. Search finds a preset exercise by its name in the selected language. Custom exercise names are not translated. Until this requirement is delivered, preset exercise names stay in English. Priority: must-have
 
 ### Workout planning — AI proposer
 
@@ -237,6 +257,8 @@ History-aware AI proposals normally contain 5–7 exercises. A reduced 3–4 exe
 - **No hosted/paid AI** — BYOK only. The app does not pay for or proxy any AI inference.
 - **No custom exercises in the MVP (M-01)** — the MVP used the seeded preset catalogue only. Milestone M-02 adds them through FR-019 to FR-022.
 - **No sharing of custom exercises between users** — each custom exercise stays private to its owner.
+- **No languages other than Polish and English** — M-03 adds only these two.
+- **No automatic translation of custom exercise names** — a custom exercise keeps the name that its owner gave it.
 - **No favorites in MVP** — deferred to v1.1.
 - **No online-learning recommender or contextual bandit in MVP** — proposal events support evaluation and later learning, while current ranking remains deterministic and explainable.
 - **No CSV export in MVP** — deferred to v1.1.
