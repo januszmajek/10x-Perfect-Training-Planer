@@ -74,6 +74,8 @@ test("saves Polish with the account and uses it in a second browser", async ({
   await second.getByLabel("Password", { exact: true }).fill(authenticatedPage.password);
   await second.getByRole("button", { name: "Sign in" }).click();
   await expect(second).toHaveURL("/dashboard");
+  // The sign-in remembers the account language for the pages after sign-out.
+  expect(await languageCookie(second)).toBe("pl");
   await second.getByRole("link", { name: "Konto" }).click();
   await expectPolishAccount(second);
 
@@ -87,4 +89,62 @@ test("saves Polish with the account and uses it in a second browser", async ({
   expect(errors).toEqual([]);
   expect(secondErrors).toEqual([]);
   await context.close();
+});
+
+test.describe("a visitor with a Polish browser", () => {
+  test.use({ locale: "pl-PL" });
+
+  async function openForm(page: Page, path: string) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("html")).toHaveAttribute("lang", "pl");
+    await expectIslandsHydrated(page);
+  }
+
+  test("reads a validation error, a wrong password, and an existing account in Polish", async ({ page }) => {
+    const errors = watchErrors(page);
+    const email = `e2e-polish-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+    // The shared `authenticatedPage` fixture fills English labels, so this test makes its own account.
+    const signUp = async () => {
+      await openForm(page, "/auth/signup");
+      await page.getByLabel("E-mail").fill(email);
+      await page.getByLabel("Hasło", { exact: true }).fill("e2e-local-password");
+      await page.getByLabel("Powtórz hasło").fill("e2e-local-password");
+      await page.getByRole("button", { name: "Utwórz konto" }).click();
+    };
+
+    await signUp();
+    await expect(page).toHaveURL("/dashboard");
+    // Sign-up makes no account choice, so it saves no language.
+    expect(await languageCookie(page)).toBeUndefined();
+    await page.context().clearCookies();
+
+    await openForm(page, "/auth/signin");
+    await expect(page).toHaveTitle("Zaloguj się");
+    await expect(page.getByRole("heading", { level: 1, name: "Zaloguj się" })).toBeVisible();
+    await page.getByRole("button", { name: "Zaloguj się" }).click();
+    await expect(page.getByText("Podaj adres e-mail")).toBeVisible();
+    await expect(page.getByText("Podaj hasło")).toBeVisible();
+
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("Hasło", { exact: true }).fill("wrong-password");
+    await page.getByRole("button", { name: "Zaloguj się" }).click();
+    await expect(page).toHaveURL("/auth/signin?error=invalid_credentials");
+    await expect(page.getByText("Nieprawidłowy e-mail lub hasło")).toBeVisible();
+    await expectIslandsHydrated(page);
+
+    await signUp();
+    await expect(page).toHaveURL("/auth/signup?error=account_exists");
+    await expect(page.getByText("Konto z tym adresem e-mail już istnieje")).toBeVisible();
+    await expectIslandsHydrated(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("never sees text from the URL", async ({ page }) => {
+    const errors = watchErrors(page);
+    await openForm(page, "/auth/signin?error=Call%20this%20number");
+    await expect(page.getByText("Coś poszło nie tak. Spróbuj ponownie.")).toBeVisible();
+    expect(await page.content()).not.toContain("Call this number");
+    expect(errors).toEqual([]);
+  });
 });

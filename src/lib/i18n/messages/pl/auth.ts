@@ -1,0 +1,55 @@
+import { selectPlural } from "../../format.ts";
+import type { AuthMessages } from "../en/auth.ts";
+
+export const auth = {
+  emailLabel: "E-mail",
+  emailPlaceholder: "ty@example.com",
+  passwordLabel: "Hasło",
+  showPassword: "Pokaż hasło",
+  hidePassword: "Ukryj hasło",
+  emailRequired: "Podaj adres e-mail",
+  emailInvalid: "Podaj poprawny adres e-mail",
+  passwordRequired: "Podaj hasło",
+  errors: {
+    invalid_credentials: "Nieprawidłowy e-mail lub hasło",
+    account_exists: "Konto z tym adresem e-mail już istnieje",
+    weak_password: "Hasło musi mieć co najmniej 6 znaków.",
+    invalid_input: "Sprawdź adres e-mail i hasło, a potem spróbuj ponownie.",
+    invalid_email: "Podaj poprawny adres e-mail",
+    rate_limited: "Za dużo prób. Poczekaj chwilę i spróbuj ponownie.",
+    not_configured: "Supabase nie jest skonfigurowany",
+    signup_unavailable: "Tworzenie kont jest chwilowo niedostępne. Spróbuj ponownie.",
+    unknown: "Coś poszło nie tak. Spróbuj ponownie.",
+  },
+  signIn: {
+    title: "Zaloguj się",
+    heading: "Zaloguj się",
+    passwordPlaceholder: "Twoje hasło",
+    submit: "Zaloguj się",
+    submitting: "Logowanie...",
+    connectionLost: "Utracono połączenie. Sprawdź sieć i spróbuj ponownie.",
+    noAccount: "Nie masz konta?",
+    signUpLink: "Zarejestruj się",
+  },
+  signUp: {
+    title: "Zarejestruj się",
+    heading: "Zarejestruj się",
+    passwordPlaceholder: (min: number) => `Min. ${min} znaków`,
+    passwordTooShort: (min: number) => `Hasło musi mieć co najmniej ${min} znaków`,
+    moreCharactersNeeded: (count: number) =>
+      selectPlural("pl", count, {
+        one: `Dodaj jeszcze ${count} znak`,
+        few: `Dodaj jeszcze ${count} znaki`,
+        many: `Dodaj jeszcze ${count} znaków`,
+      }),
+    confirmPasswordLabel: "Powtórz hasło",
+    confirmPasswordPlaceholder: "Wpisz hasło jeszcze raz",
+    confirmPasswordRequired: "Powtórz hasło, aby je potwierdzić",
+    passwordMismatch: "Hasła nie są takie same",
+    submit: "Utwórz konto",
+    submitting: "Tworzenie konta...",
+    connectionLost: "Utracono połączenie. Sprawdź sieć i spróbuj ponownie. Jeśli masz już konto, zaloguj się.",
+    haveAccount: "Masz już konto?",
+    signInLink: "Zaloguj się",
+  },
+} satisfies AuthMessages;

@@ -5,14 +5,19 @@ import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
 import { useSingleSubmit } from "@/components/hooks/useSingleSubmit";
-
-const CONNECTION_LOST_MESSAGE = "The connection was lost. Check your network and try again.";
+import { LocaleProvider } from "@/components/i18n";
+import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { Locale } from "@/lib/i18n/locale";
+import { authMessages } from "@/lib/i18n/messages/auth";
 
 interface Props {
-  serverError?: string | null;
+  serverError?: AuthErrorCode | null;
+  locale: Locale;
 }
 
-export default function SignInForm({ serverError }: Props) {
+export default function SignInForm({ serverError, locale }: Props) {
+  const common = authMessages[locale];
+  const text = common.signIn;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -23,12 +28,12 @@ export default function SignInForm({ serverError }: Props) {
   function validate() {
     const next: typeof errors = {};
     if (!email.trim()) {
-      next.email = "Email is required";
+      next.email = common.emailRequired;
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.email = "Enter a valid email address";
+      next.email = common.emailInvalid;
     }
     if (!password) {
-      next.password = "Password is required";
+      next.password = common.passwordRequired;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -45,55 +50,57 @@ export default function SignInForm({ serverError }: Props) {
   }
 
   return (
-    <form
-      ref={formRef}
-      method="POST"
-      action="/api/auth/signin"
-      className="space-y-4"
-      onSubmit={handleSubmit}
-      noValidate
-    >
-      <FormField
-        id="email"
-        type="email"
-        label="Email"
-        value={email}
-        onChange={(v) => {
-          setEmail(v);
-          clearError("email");
-        }}
-        placeholder="you@example.com"
-        error={errors.email}
-        icon={<Mail className="size-4" />}
-      />
+    <LocaleProvider locale={locale}>
+      <form
+        ref={formRef}
+        method="POST"
+        action="/api/auth/signin"
+        className="space-y-4"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <FormField
+          id="email"
+          type="email"
+          label={common.emailLabel}
+          value={email}
+          onChange={(v) => {
+            setEmail(v);
+            clearError("email");
+          }}
+          placeholder={common.emailPlaceholder}
+          error={errors.email}
+          icon={<Mail className="size-4" />}
+        />
 
-      <FormField
-        id="password"
-        label="Password"
-        type={showPassword ? "text" : "password"}
-        value={password}
-        onChange={(v) => {
-          setPassword(v);
-          clearError("password");
-        }}
-        placeholder="Your password"
-        error={errors.password}
-        icon={<Lock className="size-4" />}
-        endContent={
-          <PasswordToggle
-            visible={showPassword}
-            onToggle={() => {
-              setShowPassword(!showPassword);
-            }}
-          />
-        }
-      />
+        <FormField
+          id="password"
+          label={common.passwordLabel}
+          type={showPassword ? "text" : "password"}
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            clearError("password");
+          }}
+          placeholder={text.passwordPlaceholder}
+          error={errors.password}
+          icon={<Lock className="size-4" />}
+          endContent={
+            <PasswordToggle
+              visible={showPassword}
+              onToggle={() => {
+                setShowPassword(!showPassword);
+              }}
+            />
+          }
+        />
 
-      <ServerError message={connectionLost ? CONNECTION_LOST_MESSAGE : serverError} />
+        <ServerError message={connectionLost ? text.connectionLost : serverError && common.errors[serverError]} />
 
-      <SubmitButton pending={pending} pendingText="Signing in..." icon={<LogIn className="size-4" />}>
-        Sign in
-      </SubmitButton>
-    </form>
+        <SubmitButton pending={pending} pendingText={text.submitting} icon={<LogIn className="size-4" />}>
+          {text.submit}
+        </SubmitButton>
+      </form>
+    </LocaleProvider>
   );
 }

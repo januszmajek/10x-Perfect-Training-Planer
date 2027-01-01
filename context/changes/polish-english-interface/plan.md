@@ -487,11 +487,11 @@ value and the cookie.
 
 #### Automated
 
-- [x] 1.1 Language, message, and plural tests pass: `pnpm test:node`
-- [x] 1.2 Middleware and UI tests pass: `pnpm test:ui`
-- [x] 1.3 Type check reports no new errors: `pnpm astro check`
-- [x] 1.4 Lint and build pass: `pnpm lint` and `pnpm build`
-- [x] 1.5 A new browser test saves Polish, sees the account page in Polish, and sees it in a second browser context after sign-in: `pnpm test:e2e`
+- [x] 1.1 Language, message, and plural tests pass: `pnpm test:node` — 2abdb62
+- [x] 1.2 Middleware and UI tests pass: `pnpm test:ui` — 2abdb62
+- [x] 1.3 Type check reports no new errors: `pnpm astro check` — 2abdb62
+- [x] 1.4 Lint and build pass: `pnpm lint` and `pnpm build` — 2abdb62
+- [x] 1.5 A new browser test saves Polish, sees the account page in Polish, and sees it in a second browser context after sign-in: `pnpm test:e2e` — 2abdb62
 
 #### Manual
 
@@ -502,10 +502,10 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 2.1 Error code tests pass: `pnpm test:node`
-- [ ] 2.2 Form tests pass in both languages: `pnpm test:ui`
-- [ ] 2.3 Lint and build pass: `pnpm lint` and `pnpm build`
-- [ ] 2.4 Browser tests with the locale `pl-PL` cover a validation error, a wrong password, and sign-up, and the current English tests still pass: `pnpm test:e2e`
+- [x] 2.1 Error code tests pass: `pnpm test:node`
+- [x] 2.2 Form tests pass in both languages: `pnpm test:ui`
+- [x] 2.3 Lint and build pass: `pnpm lint` and `pnpm build`
+- [x] 2.4 Browser tests with the locale `pl-PL` cover a validation error, a wrong password, and sign-up, and the current English tests still pass: `pnpm test:e2e`
 
 #### Manual
 

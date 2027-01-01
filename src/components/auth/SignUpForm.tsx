@@ -5,17 +5,21 @@ import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/auth/SubmitButton";
 import { ServerError } from "@/components/auth/ServerError";
 import { useSingleSubmit } from "@/components/hooks/useSingleSubmit";
+import { LocaleProvider } from "@/components/i18n";
+import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { Locale } from "@/lib/i18n/locale";
+import { authMessages } from "@/lib/i18n/messages/auth";
 
 const MIN_PASSWORD_LENGTH = 6;
 
-const CONNECTION_LOST_MESSAGE =
-  "The connection was lost. Check your network and try again. If your account already exists, sign in.";
-
 interface Props {
-  serverError?: string | null;
+  serverError?: AuthErrorCode | null;
+  locale: Locale;
 }
 
-export default function SignUpForm({ serverError }: Props) {
+export default function SignUpForm({ serverError, locale }: Props) {
+  const common = authMessages[locale];
+  const text = common.signUp;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -29,21 +33,21 @@ export default function SignUpForm({ serverError }: Props) {
     const next: typeof errors = {};
 
     if (!email.trim()) {
-      next.email = "Email is required";
+      next.email = common.emailRequired;
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.email = "Enter a valid email address";
+      next.email = common.emailInvalid;
     }
 
     if (!password) {
-      next.password = "Password is required";
+      next.password = common.passwordRequired;
     } else if (password.length < MIN_PASSWORD_LENGTH) {
-      next.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+      next.password = text.passwordTooShort(MIN_PASSWORD_LENGTH);
     }
 
     if (!confirmPassword) {
-      next.confirmPassword = "Please confirm your password";
+      next.confirmPassword = text.confirmPasswordRequired;
     } else if (password !== confirmPassword) {
-      next.confirmPassword = "Passwords do not match";
+      next.confirmPassword = text.passwordMismatch;
     }
 
     setErrors(next);
@@ -63,85 +67,86 @@ export default function SignUpForm({ serverError }: Props) {
   const passwordHint =
     !errors.password && password.length > 0 && password.length < MIN_PASSWORD_LENGTH ? (
       <p className="mt-1 text-xs text-blue-100/50">
-        {MIN_PASSWORD_LENGTH - password.length} more character
-        {MIN_PASSWORD_LENGTH - password.length !== 1 ? "s" : ""} needed
+        {text.moreCharactersNeeded(MIN_PASSWORD_LENGTH - password.length)}
       </p>
     ) : undefined;
 
   return (
-    <form
-      ref={formRef}
-      method="POST"
-      action="/api/auth/signup"
-      className="space-y-4"
-      onSubmit={handleSubmit}
-      noValidate
-    >
-      <FormField
-        id="email"
-        type="email"
-        label="Email"
-        value={email}
-        onChange={(v) => {
-          setEmail(v);
-          clearError("email");
-        }}
-        placeholder="you@example.com"
-        error={errors.email}
-        icon={<Mail className="size-4" />}
-      />
+    <LocaleProvider locale={locale}>
+      <form
+        ref={formRef}
+        method="POST"
+        action="/api/auth/signup"
+        className="space-y-4"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <FormField
+          id="email"
+          type="email"
+          label={common.emailLabel}
+          value={email}
+          onChange={(v) => {
+            setEmail(v);
+            clearError("email");
+          }}
+          placeholder={common.emailPlaceholder}
+          error={errors.email}
+          icon={<Mail className="size-4" />}
+        />
 
-      <FormField
-        id="password"
-        label="Password"
-        type={showPassword ? "text" : "password"}
-        value={password}
-        onChange={(v) => {
-          setPassword(v);
-          clearError("password");
-        }}
-        placeholder="Min. 6 characters"
-        error={errors.password}
-        hint={passwordHint}
-        icon={<Lock className="size-4" />}
-        endContent={
-          <PasswordToggle
-            visible={showPassword}
-            onToggle={() => {
-              setShowPassword(!showPassword);
-            }}
-          />
-        }
-      />
+        <FormField
+          id="password"
+          label={common.passwordLabel}
+          type={showPassword ? "text" : "password"}
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            clearError("password");
+          }}
+          placeholder={text.passwordPlaceholder(MIN_PASSWORD_LENGTH)}
+          error={errors.password}
+          hint={passwordHint}
+          icon={<Lock className="size-4" />}
+          endContent={
+            <PasswordToggle
+              visible={showPassword}
+              onToggle={() => {
+                setShowPassword(!showPassword);
+              }}
+            />
+          }
+        />
 
-      <FormField
-        id="confirmPassword"
-        name="confirmPassword"
-        label="Confirm password"
-        type={showConfirmPassword ? "text" : "password"}
-        value={confirmPassword}
-        onChange={(v) => {
-          setConfirmPassword(v);
-          clearError("confirmPassword");
-        }}
-        placeholder="Re-enter your password"
-        error={errors.confirmPassword}
-        icon={<Lock className="size-4" />}
-        endContent={
-          <PasswordToggle
-            visible={showConfirmPassword}
-            onToggle={() => {
-              setShowConfirmPassword(!showConfirmPassword);
-            }}
-          />
-        }
-      />
+        <FormField
+          id="confirmPassword"
+          name="confirmPassword"
+          label={text.confirmPasswordLabel}
+          type={showConfirmPassword ? "text" : "password"}
+          value={confirmPassword}
+          onChange={(v) => {
+            setConfirmPassword(v);
+            clearError("confirmPassword");
+          }}
+          placeholder={text.confirmPasswordPlaceholder}
+          error={errors.confirmPassword}
+          icon={<Lock className="size-4" />}
+          endContent={
+            <PasswordToggle
+              visible={showConfirmPassword}
+              onToggle={() => {
+                setShowConfirmPassword(!showConfirmPassword);
+              }}
+            />
+          }
+        />
 
-      <ServerError message={connectionLost ? CONNECTION_LOST_MESSAGE : serverError} />
+        <ServerError message={connectionLost ? text.connectionLost : serverError && common.errors[serverError]} />
 
-      <SubmitButton pending={pending} pendingText="Creating account..." icon={<UserPlus className="size-4" />}>
-        Create account
-      </SubmitButton>
-    </form>
+        <SubmitButton pending={pending} pendingText={text.submitting} icon={<UserPlus className="size-4" />}>
+          {text.submit}
+        </SubmitButton>
+      </form>
+    </LocaleProvider>
   );
 }

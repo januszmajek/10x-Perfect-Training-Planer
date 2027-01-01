@@ -85,12 +85,21 @@ const translatedFiles = [
   "src/components/i18n.tsx",
   "src/components/account/AiKeyForm.tsx",
   "src/components/account/LanguageForm.astro",
+  "src/components/auth/FormField.tsx",
+  "src/components/auth/PasswordToggle.tsx",
+  "src/components/auth/ServerError.tsx",
+  "src/components/auth/SignInForm.tsx",
+  "src/components/auth/SignUpForm.tsx",
+  "src/components/auth/SubmitButton.tsx",
   "src/components/MobileNavigation.tsx",
   "src/components/SidebarNavigation.tsx",
   "src/components/StatusToast.tsx",
   "src/layouts/AuthenticatedLayout.astro",
+  "src/layouts/AuthEntryLayout.astro",
   "src/layouts/Layout.astro",
   "src/pages/account.astro",
+  "src/pages/auth/signin.astro",
+  "src/pages/auth/signup.astro",
 ];
 const productNames = ["Perfect Training Planner", "PTP", "OpenRouter"];
 const textAttribute = "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|pendingText|retryLabel)$/]";
