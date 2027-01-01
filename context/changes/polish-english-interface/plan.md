@@ -541,8 +541,8 @@ value and the cookie.
 
 #### Automated
 
-- [x] 5.1 The build makes both static files, and lint passes: `pnpm build` and `pnpm lint`
-- [x] 5.2 Browser tests cover a Polish browser, an English browser, the saved choice, and both links. The test that both visitors get the same file still passes: `pnpm test:e2e`
+- [x] 5.1 The build makes both static files, and lint passes: `pnpm build` and `pnpm lint` — 49d893f
+- [x] 5.2 Browser tests cover a Polish browser, an English browser, the saved choice, and both links. The test that both visitors get the same file still passes: `pnpm test:e2e` — 49d893f
 
 #### Manual
 
@@ -553,8 +553,8 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 6.1 All checks pass: `pnpm lint`, `pnpm test:node`, `pnpm test:ui`, `pnpm build`, and `pnpm test:e2e`
-- [ ] 6.2 A search finds no fixed date language and no English message table outside `src/lib/i18n`
+- [x] 6.1 All checks pass: `pnpm lint`, `pnpm test:node`, `pnpm test:ui`, `pnpm build`, and `pnpm test:e2e`
+- [x] 6.2 A search finds no fixed date language and no English message table outside `src/lib/i18n`
 
 #### Manual
 

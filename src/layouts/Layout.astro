@@ -13,7 +13,7 @@ interface Props {
   locale?: Locale;
 }
 
-const { title = "10x Astro Starter", description, locale = Astro.locals.locale } = Astro.props;
+const { title = "Perfect Training Planner", description, locale = Astro.locals.locale } = Astro.props;
 const warning = commonMessages[locale].configWarning;
 
 // A static page is made at build time, where the Supabase secrets can be missing. Without this check, a build without

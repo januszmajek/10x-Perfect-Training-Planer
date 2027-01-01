@@ -23,7 +23,3 @@ export function dateFormatter(locale: Locale, options: Intl.DateTimeFormatOption
 export function formatDate(locale: Locale, date: Date, options: Intl.DateTimeFormatOptions): string {
   return dateFormatter(locale, options).format(date);
 }
-
-export function formatNumber(locale: Locale, value: number, options?: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(INTL_LOCALES[locale], options).format(value);
-}

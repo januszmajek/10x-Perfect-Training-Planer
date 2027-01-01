@@ -80,48 +80,8 @@ const generatedDatabaseTypesConfig = tseslint.config({
   },
 });
 
-// Text for users belongs in src/lib/i18n/messages. Each translated screen adds its files here.
-const translatedFiles = [
-  "src/components/i18n.tsx",
-  "src/components/account/AiKeyForm.tsx",
-  "src/components/account/LanguageForm.astro",
-  "src/components/auth/FormField.tsx",
-  "src/components/auth/PasswordToggle.tsx",
-  "src/components/auth/ServerError.tsx",
-  "src/components/auth/SignInForm.tsx",
-  "src/components/auth/SignUpForm.tsx",
-  "src/components/auth/SubmitButton.tsx",
-  "src/components/MobileNavigation.tsx",
-  "src/components/SidebarNavigation.tsx",
-  "src/components/StatusToast.tsx",
-  "src/layouts/AuthenticatedLayout.astro",
-  "src/layouts/AuthEntryLayout.astro",
-  "src/layouts/Layout.astro",
-  "src/pages/account.astro",
-  "src/pages/auth/signin.astro",
-  "src/pages/auth/signup.astro",
-  "src/components/workouts/CustomExerciseDeleteDialog.tsx",
-  "src/components/workouts/CustomExerciseDialog.tsx",
-  "src/components/workouts/PlannedWorkoutEditor.tsx",
-  "src/components/workouts/PlannedWorkoutSummary.tsx",
-  "src/components/workouts/PlanReplacementDialog.tsx",
-  "src/components/workouts/ReducedWorkoutConfirmationDialog.tsx",
-  "src/components/workouts/WorkoutBuilder.tsx",
-  "src/components/workouts/WorkoutCatalogueExerciseCard.tsx",
-  "src/components/workouts/WorkoutCatalogueFilters.tsx",
-  "src/components/workouts/WorkoutCataloguePanel.tsx",
-  "src/components/workouts/WorkoutDraftEditor.tsx",
-  "src/components/workouts/WorkoutDraftPanel.tsx",
-  "src/pages/dashboard.astro",
-  "src/pages/workouts/edit.astro",
-  "src/pages/workouts/new.astro",
-  "src/components/workouts/WorkoutHistory.tsx",
-  "src/components/workouts/WorkoutHistoryEntry.tsx",
-  "src/pages/history.astro",
-  "src/components/Welcome.astro",
-  "src/pages/index.astro",
-  "src/pages/pl/index.astro",
-];
+// Text for users belongs in src/lib/i18n/messages.
+const translatedFiles = ["src/components/**/*.tsx", "src/**/*.astro"];
 const productNames = ["Perfect Training Planner", "PTP", "OpenRouter"];
 const textAttribute = "JSXAttribute[name.name=/^(aria-label|title|placeholder|alt|label|pendingText|retryLabel)$/]";
 const notProductName = `[value!=/^(${productNames.join("|")})$/]`;
@@ -129,6 +89,7 @@ const textInAttribute = "Put this text in src/lib/i18n/messages.";
 
 const translatedTextConfig = tseslint.config({
   files: translatedFiles,
+  ignores: ["src/**/*.test.tsx"],
   plugins: { react: pluginReact },
   rules: {
     "react/jsx-no-literals": [

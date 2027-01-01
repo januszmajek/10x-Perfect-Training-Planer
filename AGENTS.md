@@ -34,7 +34,7 @@ Before handoff, run `pnpm lint` and `pnpm build`. Skip both when you changed onl
 
 Test commands:
 
-- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts` and `scripts/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
+- `pnpm test:node` runs the Node contract tests in `src/lib/*.test.ts`, `src/lib/i18n/*.test.ts`, and `scripts/*.test.ts`. Other `test:*` scripts run focused subsets of those tests.
 - `pnpm test:ui` runs the Vitest React UI tests.
 - `pnpm test:e2e` runs the Playwright browser tests in `e2e/`. Local Supabase must be running first. Playwright starts the dev server on port 4321 by itself. Chromium is installed in the local Playwright cache. If a test fails, record a trace with `pnpm test:e2e <spec file> --trace on`.
 
@@ -63,12 +63,13 @@ The default Codex sandbox blocks local ports, Docker, and the list of network in
 
 ### Rendering mode
 
-Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages are server-rendered by default. API routes must export `const prerender = false`.
+Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages are server-rendered by default. The landing pages `/` (English) and `/pl/` (Polish) are static files with `prerender = true`. Do not read cookies, the session, or request headers in them. API routes must export `const prerender = false`.
 
 ### Auth flow
 
 - `src/lib/supabase.ts` creates a Supabase SSR client with `@supabase/ssr` and cookie-based sessions. It reads `SUPABASE_URL` and `SUPABASE_KEY` from `astro:env/server`. Both are server-only secrets declared in `astro.config.mjs` `env.schema`.
 - `src/middleware.ts` runs on every request. On protected routes and the sign-in and sign-up pages, it resolves the current user with one Auth server call and attaches it to `context.locals.user`. It redirects unauthenticated users away from routes in `PROTECTED_ROUTES`.
+- The middleware also sets `context.locals.locale` on each request. See Languages.
 - `src/lib/page-reads.ts` lists the data of each signed-in page. The middleware starts these reads while the Auth server checks the session, and cancels them if the check fails. Only add idempotent GET reads there, and keep at most 6 calls at the same time, including the Auth call.
 - Services in `src/lib` do not call the Auth server again. Pass them the verified user. RLS limits every query to the owner.
 - API endpoints: `src/pages/api/auth/{signin,signup,signout}.ts`.
@@ -80,10 +81,25 @@ Full server-side rendering (`output: "server"` in `astro.config.mjs`). All pages
 - `src/pages/` contains Astro routes. Auth API endpoints live in `src/pages/api/auth/`.
 - `src/components/` contains Astro and React UI. shadcn-style primitives live in `src/components/ui/`. Extract React hooks to `src/components/hooks/`.
 - `src/lib/` holds shared helpers, such as the Supabase client and `cn()`. Business logic goes in `src/lib/services/`.
+- `src/lib/i18n/` holds the language rules, the formats, and the interface text.
 - `src/types.ts` holds shared types, such as entities and DTOs.
 - `src/middleware.ts` resolves `context.locals.user` and protects routes listed in `PROTECTED_ROUTES`.
 - `supabase/migrations/` holds database migrations.
 - `context/foundation/` stores planning contracts. `context/deployment/` stores deployment history and runbooks.
+
+## Languages
+
+The interface is in English (`en`) and Polish (`pl`). The sources of the language are in @docs/reference/contract-surfaces.md.
+
+- Put all interface text in `src/lib/i18n/messages/{en,pl}/<area>.ts`, not in components, pages, or layouts.
+- To add an area, add `messages/en/<area>.ts`, `messages/pl/<area>.ts`, and `messages/<area>.ts`, which joins them. Use relative imports with `.ts`, because Node runs the tests without a build.
+- The English object defines the type of the area. The Polish object uses `satisfies` with this type.
+- Text with a value is a function. For a count, use `selectPlural` with one full text for each form. Format dates with `src/lib/i18n/format.ts`.
+- State, URLs, cookies, and API responses hold codes, not sentences. Select the text when you show it.
+- Every island with a `client:` directive has a required `locale` prop and renders `LocaleProvider`. Nested components use `useLocale()`. Astro files use `Astro.locals.locale`. Do not read the language from `document` or `navigator` during rendering.
+- `/` and `/pl/` give their language to `Layout` and `Welcome`. The redirect script in `src/pages/index.astro` must follow the same rule as `resolveLocale`.
+- `pnpm test:node` fails when the two languages of an area do not have the same keys, value kinds, and parameter counts, or when a text is empty.
+- `pnpm lint` reports literal text in `src/components/**/*.tsx` and `.astro` files. It does not check `.ts` files, message tables, `toast` calls, or strings in variables and conditions. Check these by hand.
 
 ## Coding Conventions
 

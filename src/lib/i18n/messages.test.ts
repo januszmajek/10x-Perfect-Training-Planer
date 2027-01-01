@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { formatDate, formatNumber, selectPlural } from "./format.ts";
+import { formatDate, selectPlural } from "./format.ts";
 import { LOCALES } from "./locale.ts";
 
 const messagesUrl = new URL("./messages/", import.meta.url);
@@ -56,11 +56,9 @@ void test("selects the plural form of each language", () => {
   );
 });
 
-void test("formats dates and numbers by language", () => {
+void test("formats dates by language", () => {
   const date = new Date("2026-03-05T12:00:00.000Z");
   const options = { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" } as const;
   assert.equal(formatDate("en", date, options), "March 5, 2026");
   assert.equal(formatDate("pl", date, options), "5 marca 2026");
-  assert.equal(formatNumber("en", 1.5), "1.5");
-  assert.equal(formatNumber("pl", 1.5), "1,5");
 });
