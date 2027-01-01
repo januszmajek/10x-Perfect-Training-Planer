@@ -180,6 +180,26 @@ test.describe("a visitor with a Polish browser", () => {
     await toast("Twój trening został oznaczony jako wykonany i trafił do historii.");
     await expect(page.getByRole("heading", { name: "Nie masz jeszcze zaplanowanego treningu" })).toBeVisible();
     expect(errors).toEqual([]);
+
+    await openForm(page, "/history");
+    await expect(page).toHaveTitle("Historia | Perfect Training Planner");
+    await expect(page.getByRole("heading", { level: 1, name: "Historia treningów" })).toBeVisible();
+    await expect(page.getByText("Pokazany 1 trening", { exact: true })).toBeVisible();
+    await page.getByText("Sprzęt (wybrane: 0)").click();
+    await page.getByRole("checkbox", { name: "Hantle" }).check();
+    await expect(page.getByText("Żaden trening nie pasuje do filtrów")).toBeVisible();
+    await expect(page).toHaveURL("/history?equipment=dumbbell");
+    await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+    await expect(page.getByText("Pokazany 1 trening", { exact: true })).toBeVisible();
+    await page.getByRole("checkbox", { name: "Sztanga" }).check();
+    await expect(page.getByText("Aktywne filtry: Sztanga")).toBeVisible();
+    await page.getByRole("button", { name: "Pokaż szczegóły" }).click();
+    await expect(page.getByRole("list", { name: "Plan treningu ułożonego ręcznie" })).toBeVisible();
+    await expect(page.getByText("4 serie × 10 powtórzeń")).toBeVisible();
+    await page.reload();
+    await expectIslandsHydrated(page);
+    await expect(page.getByText(/^Wykonano \d{1,2} \S+ \d{4}, \d{2}:\d{2}$/u)).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test("never sees text from the URL", async ({ page }) => {

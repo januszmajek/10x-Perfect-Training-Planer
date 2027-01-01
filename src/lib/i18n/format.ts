@@ -15,8 +15,13 @@ export function selectPlural<L extends Locale>(locale: L, count: number, forms: 
   return table[category] ?? table.other ?? table.many ?? "";
 }
 
+/** For many dates with the same fields: creating a formatter is slow. */
+export function dateFormatter(locale: Locale, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], options);
+}
+
 export function formatDate(locale: Locale, date: Date, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(INTL_LOCALES[locale], options).format(date);
+  return dateFormatter(locale, options).format(date);
 }
 
 export function formatNumber(locale: Locale, value: number, options?: Intl.NumberFormatOptions): string {

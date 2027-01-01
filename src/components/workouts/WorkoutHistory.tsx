@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, CalendarDays, SlidersHorizontal } from "lucide-react";
+import { LocaleProvider, useLocale } from "@/components/i18n";
 import { WorkoutHistoryEntry } from "@/components/workouts/WorkoutHistoryEntry";
 import {
   HISTORY_EQUIPMENT_OPTIONS,
@@ -14,12 +15,18 @@ import {
   type WorkoutHistoryFilters,
   type WorkoutHistoryPage,
 } from "@/lib/workout-history-client";
+import { getMuscleLabel } from "@/lib/i18n/labels";
+import type { Locale } from "@/lib/i18n/locale";
+import { commonMessages } from "@/lib/i18n/messages/common";
+import { historyMessages } from "@/lib/i18n/messages/history";
+import type { HistoryMessages } from "@/lib/i18n/messages/en/history";
 import type { EquipmentType } from "@/lib/manual-workout-builder";
 
 interface Props {
   initialFilters: WorkoutHistoryFilters;
   initialPage: WorkoutHistoryPage;
   muscleOptions: MuscleOption[];
+  locale: Locale;
 }
 
 interface LocalDateRange {
@@ -28,7 +35,8 @@ interface LocalDateRange {
 }
 
 interface HistoryFailure {
-  message: string;
+  /** A key, so that the text follows the language. */
+  key: keyof HistoryMessages["failures"];
   requestId: string | null;
   retryable: boolean;
 }
@@ -81,16 +89,9 @@ function hasFilters(
   return muscles.length > 0 || equipment.length > 0 || range !== null;
 }
 
-function formatLabel(value: string): string {
-  return value
-    .split("_")
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
 async function readFailure(response: Response): Promise<HistoryFailure> {
   const fallback: HistoryFailure = {
-    message: "The history request could not be completed. Please try again.",
+    key: "requestFailed",
     requestId: response.headers.get("X-Request-ID"),
     retryable: response.status >= 500,
   };
@@ -112,10 +113,15 @@ function ErrorMessage({
   retryLabel: string;
   onRetry: () => void;
 }) {
+  const text = historyMessages[useLocale()];
   return (
     <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-      <p>{failure.message}</p>
-      {failure.requestId && <p className="mt-1 text-xs text-red-100/70">Support request ID: {failure.requestId}</p>}
+      <p>{text.failures[failure.key]}</p>
+      {failure.requestId && (
+        <p className="mt-1 text-xs text-red-100/70">
+          {text.supportRequestId} {failure.requestId}
+        </p>
+      )}
       <button
         type="button"
         onClick={onRetry}
@@ -127,7 +133,21 @@ function ErrorMessage({
   );
 }
 
-export default function WorkoutHistory({ initialFilters, initialPage, muscleOptions }: Props) {
+export default function WorkoutHistory({ locale, ...props }: Props) {
+  return (
+    <LocaleProvider locale={locale}>
+      <HistoryView {...props} />
+    </LocaleProvider>
+  );
+}
+
+function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props, "locale">) {
+  const locale = useLocale();
+  const text = historyMessages[locale];
+  const equipmentLabels = commonMessages[locale].equipment;
+  const muscles = muscleOptions
+    .map(({ code, name }) => ({ code, name: getMuscleLabel(locale, code, name) }))
+    .sort((left, right) => left.name.localeCompare(right.name, locale));
   const [dateRange, setDateRange] = useState<LocalDateRange | null>(() => utcRangeFromFilters(initialFilters));
   const [selectedMuscles, setSelectedMuscles] = useState<string[]>(initialFilters.muscles);
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType[]>(initialFilters.equipment ?? []);
@@ -226,7 +246,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
         if (!nextPage) {
           if (mountedRef.current && isCurrentHistoryRequest(generation, generationRef.current)) {
             setRefreshFailure({
-              message: "The history response was incomplete. Please try again.",
+              key: "incomplete",
               requestId: response.headers.get("X-Request-ID"),
               retryable: false,
             });
@@ -241,7 +261,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
         if (error instanceof DOMException && error.name === "AbortError") return;
         if (mountedRef.current && isCurrentHistoryRequest(generation, generationRef.current)) {
           setRefreshFailure({
-            message: "The history request could not reach the server. Please try again.",
+            key: "unreachable",
             requestId: null,
             retryable: true,
           });
@@ -309,7 +329,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
     setAppendFailure(null);
     if (!filters) {
       setRefreshFailure({
-        message: "Choose a valid date before filtering history.",
+        key: "invalidDate",
         requestId: null,
         retryable: false,
       });
@@ -350,7 +370,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
             const nextPage = parseWorkoutHistoryResponse(value);
             if (!nextPage) {
               failure = {
-                message: "The next history page was incomplete. Your loaded workouts are still available.",
+                key: "appendIncomplete",
                 requestId: response.headers.get("X-Request-ID"),
                 retryable: false,
               };
@@ -368,7 +388,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") return;
           failure = {
-            message: "The next history page could not be loaded. Your loaded workouts are still available.",
+            key: "appendFailed",
             requestId: null,
             retryable: true,
           };
@@ -434,14 +454,17 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
   const filtersActive = hasFilters(dateRange, selectedMuscles, selectedEquipment);
   const initialView = !filtersActive && page.entries.length === 0;
   const visibleMuscles = dateRange
-    ? [dateRange.start === "" ? "Start date" : dateRange.start, dateRange.end === "" ? "End date" : dateRange.end]
+    ? [
+        dateRange.start === "" ? text.filters.startDate : dateRange.start,
+        dateRange.end === "" ? text.filters.endDate : dateRange.end,
+      ]
     : [];
-  function muscleFacet(title: string, options: MuscleOption[]) {
+  function muscleFacet(options: MuscleOption[]) {
     const count = options.filter((option) => selectedMuscles.includes(option.code)).length;
     return (
       <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
         <summary className="cursor-pointer text-sm font-semibold text-white">
-          {title} ({count} selected)
+          {text.filters.musclesSelected(count)}
         </summary>
         <div className="mt-3 grid gap-2">
           {options.map((muscle) => {
@@ -469,10 +492,10 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
   }
 
   return (
-    <section aria-label="Completed workout history" aria-busy={isReplacing || isAppending}>
+    <section aria-label={text.regionLabel} aria-busy={isReplacing || isAppending}>
       {filtersOpen && (
         <button
-          aria-label="Close filters"
+          aria-label={text.filters.close}
           className="fixed inset-0 z-[100] bg-black/60 lg:hidden"
           onClick={() => {
             setFiltersOpen(false);
@@ -486,7 +509,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
             <button
               type="button"
-              aria-label="Close filters"
+              aria-label={text.filters.close}
               onClick={() => {
                 setFiltersOpen(false);
               }}
@@ -494,7 +517,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
             >
               <ArrowLeft aria-hidden="true" className="size-5" />
             </button>
-            <h2 className="mr-auto text-xl font-bold text-white">Filters</h2>
+            <h2 className="mr-auto text-xl font-bold text-white">{text.filters.heading}</h2>
             <button
               ref={clearFiltersRef}
               type="button"
@@ -505,14 +528,14 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
               }}
               className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-white/15 px-2 py-1 text-xs font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Reset filters
+              {text.filters.reset}
             </button>
           </div>
 
           <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-white">Date</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-white">{text.filters.date}</summary>
             <fieldset className="mt-4 grid gap-2">
-              <legend className="sr-only">Date range</legend>
+              <legend className="sr-only">{text.filters.dateRange}</legend>
               {(["all", "7d", "30d", "90d"] as const).map((preset) => (
                 <label key={preset} className="flex min-h-10 items-center gap-3 text-sm text-blue-100/80">
                   <input
@@ -525,14 +548,14 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                     }}
                     className="size-4 accent-purple-500"
                   />
-                  {preset === "all" ? "All time" : `Last ${preset.replace("d", " days")}`}
+                  {text.filters.presets[preset]}
                 </label>
               ))}
             </fieldset>
             <div className="mt-4 grid gap-3 border-t border-white/10 pt-4">
               <div>
                 <label htmlFor="history-start-date" className="text-sm font-medium text-blue-50">
-                  Start date
+                  {text.filters.startDate}
                 </label>
                 <div className="relative mt-2 text-white">
                   <input
@@ -551,7 +574,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                   />
                   <button
                     type="button"
-                    aria-label="Open start date picker"
+                    aria-label={text.filters.openStartDatePicker}
                     onClick={() => {
                       openDatePicker(startDateRef.current);
                     }}
@@ -563,7 +586,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
               </div>
               <div>
                 <label htmlFor="history-end-date" className="text-sm font-medium text-blue-50">
-                  End date
+                  {text.filters.endDate}
                 </label>
                 <div className="relative mt-2 text-white">
                   <input
@@ -582,7 +605,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                   />
                   <button
                     type="button"
-                    aria-label="Open end date picker"
+                    aria-label={text.filters.openEndDatePicker}
                     onClick={() => {
                       openDatePicker(endDateRef.current);
                     }}
@@ -595,11 +618,11 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
             </div>
           </details>
 
-          {muscleFacet("Muscles", muscleOptions)}
+          {muscleFacet(muscles)}
 
           <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
             <summary className="cursor-pointer text-sm font-semibold text-white">
-              Equipment ({selectedEquipment.length} selected)
+              {text.filters.equipmentSelected(selectedEquipment.length)}
             </summary>
             <div className="mt-3 grid gap-2">
               {HISTORY_EQUIPMENT_OPTIONS.map((equipment) => (
@@ -615,7 +638,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                     }}
                     className="size-4 accent-purple-500"
                   />
-                  {formatLabel(equipment)}
+                  {equipmentLabels[equipment]}
                 </label>
               ))}
             </div>
@@ -623,12 +646,13 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
 
           {filtersActive && (
             <p className="mt-4 text-sm text-blue-100/70">
-              Active filters:{" "}
-              {[
-                ...visibleMuscles,
-                ...selectedMuscles.map((code) => muscleOptions.find((option) => option.code === code)?.name ?? code),
-                ...selectedEquipment.map(formatLabel),
-              ].join(", ")}
+              {text.filters.active(
+                [
+                  ...visibleMuscles,
+                  ...selectedMuscles.map((code) => muscles.find((option) => option.code === code)?.name ?? code),
+                  ...selectedEquipment.map((equipment) => equipmentLabels[equipment]),
+                ].join(", "),
+              )}
             </p>
           )}
         </aside>
@@ -642,21 +666,21 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
             }}
             className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 lg:hidden"
           >
-            <SlidersHorizontal aria-hidden="true" className="size-4" /> Filters
+            <SlidersHorizontal aria-hidden="true" className="size-4" /> {text.filters.open}
           </button>
           <p aria-atomic="true" aria-live="polite" className="sr-only">
             {isReplacing
-              ? "Updating history."
+              ? text.status.updatingAnnouncement
               : isAppending
-                ? "Loading more workouts."
-                : `${page.entries.length} ${page.entries.length === 1 ? "workout" : "workouts"} shown.`}
+                ? text.status.loadingMoreAnnouncement
+                : text.status.shownAnnouncement(page.entries.length)}
           </p>
 
           {refreshFailure && (
             <div className="mt-5">
               <ErrorMessage
                 failure={refreshFailure}
-                retryLabel="Retry history"
+                retryLabel={text.retryHistory}
                 onRetry={() => void startReplacement(committedFilters, false)}
               />
             </div>
@@ -664,28 +688,22 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
 
           <div className="mt-5 flex items-baseline justify-between gap-3">
             <p className="text-sm text-blue-100/65">
-              {isReplacing
-                ? "Updating history…"
-                : `${page.entries.length} ${page.entries.length === 1 ? "workout" : "workouts"} shown`}
+              {isReplacing ? text.status.updating : text.status.shown(page.entries.length)}
             </p>
           </div>
 
           {page.entries.length === 0 && !isReplacing ? (
             <div className="mt-5 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
-              <p className="font-semibold text-white">
-                {initialView ? "No completed workouts yet" : "No workouts match these filters"}
-              </p>
+              <p className="font-semibold text-white">{initialView ? text.empty.heading : text.noMatches.heading}</p>
               <p className="mt-2 text-sm leading-6 text-blue-100/65">
-                {initialView
-                  ? "Mark a planned workout done and it will appear here with its complete prescription."
-                  : "Try a wider date range or remove one or more muscle filters."}
+                {initialView ? text.empty.text : text.noMatches.text}
               </p>
               {initialView ? (
                 <a
                   href="/dashboard"
                   className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
                 >
-                  Go to dashboard
+                  {text.empty.goToDashboard}
                 </a>
               ) : (
                 <button
@@ -696,12 +714,12 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                   }}
                   className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
                 >
-                  Clear filters
+                  {text.noMatches.clear}
                 </button>
               )}
             </div>
           ) : (
-            <ol className="mt-5 space-y-3" aria-label="Completed workouts">
+            <ol className="mt-5 space-y-3" aria-label={text.completedWorkoutsLabel}>
               {page.entries.map((entry) => (
                 <WorkoutHistoryEntry
                   key={entry.id}
@@ -720,11 +738,13 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                   role="alert"
                   className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
                 >
-                  <p>{appendFailure.message}</p>
+                  <p>{text.failures[appendFailure.key]}</p>
                   {appendFailure.requestId && (
-                    <p className="mt-1 text-xs text-red-100/70">Support request ID: {appendFailure.requestId}</p>
+                    <p className="mt-1 text-xs text-red-100/70">
+                      {text.supportRequestId} {appendFailure.requestId}
+                    </p>
                   )}
-                  <p className="mt-2 text-xs text-red-100/70">Scroll away and back to the end to try loading again.</p>
+                  <p className="mt-2 text-xs text-red-100/70">{text.scrollToRetry}</p>
                 </div>
               )}
               {page.nextCursor && <div ref={sentinelRef} aria-hidden="true" className="mt-3 h-px" />}
@@ -734,7 +754,7 @@ export default function WorkoutHistory({ initialFilters, initialPage, muscleOpti
                     aria-hidden="true"
                     className="size-4 animate-spin rounded-full border-2 border-purple-200/30 border-t-purple-200"
                   />
-                  Loading more workouts…
+                  {text.status.loadingMore}
                 </div>
               )}
             </div>

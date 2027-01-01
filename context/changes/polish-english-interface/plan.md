@@ -515,10 +515,10 @@ value and the cookie.
 
 #### Automated
 
-- [x] 3.1 Planner and catalogue tests pass: `pnpm test:node`
-- [x] 3.2 UI tests pass, with one Polish test for the builder, the editor, and the plan summary: `pnpm test:ui`
-- [x] 3.3 Lint and build pass: `pnpm lint` and `pnpm build`
-- [x] 3.4 A Polish browser test builds, saves, edits, and completes a workout without console errors: `pnpm test:e2e`
+- [x] 3.1 Planner and catalogue tests pass: `pnpm test:node` — dd5769d
+- [x] 3.2 UI tests pass, with one Polish test for the builder, the editor, and the plan summary: `pnpm test:ui` — dd5769d
+- [x] 3.3 Lint and build pass: `pnpm lint` and `pnpm build` — dd5769d
+- [x] 3.4 A Polish browser test builds, saves, edits, and completes a workout without console errors: `pnpm test:e2e` — dd5769d
 
 #### Manual
 
@@ -529,9 +529,9 @@ value and the cookie.
 
 #### Automated
 
-- [ ] 4.1 History tests pass: `pnpm test:node` and `pnpm test:ui`
-- [ ] 4.2 Lint and build pass: `pnpm lint` and `pnpm build`
-- [ ] 4.3 A Polish browser test filters the history and opens an entry without console errors: `pnpm test:e2e`
+- [x] 4.1 History tests pass: `pnpm test:node` and `pnpm test:ui`
+- [x] 4.2 Lint and build pass: `pnpm lint` and `pnpm build`
+- [x] 4.3 A Polish browser test filters the history and opens an entry without console errors: `pnpm test:e2e`
 
 #### Manual
 
