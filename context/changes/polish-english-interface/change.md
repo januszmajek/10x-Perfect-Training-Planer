@@ -1,7 +1,7 @@
 ---
 change_id: polish-english-interface
 title: Use the interface in Polish or English with a saved account setting
-status: new
+status: planned
 created: 2027-01-01
 updated: 2027-01-01
 archived_at: null
@@ -23,7 +23,4 @@ Facts from the code on 2027-01-01:
 - The configuration warning in `src/lib/config-status.ts` and `src/layouts/Layout.astro` is already in Polish only.
 - Many UI and browser tests find elements by their English text.
 
-Questions for the plan:
-
-- How does the static landing page get a Polish version and stay static?
-- Where is the account setting stored, and how does each page get it without more than 6 calls at the same time?
+The answers to the open questions are in `plan.md`.

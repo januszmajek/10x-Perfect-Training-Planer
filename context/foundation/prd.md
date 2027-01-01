@@ -145,7 +145,7 @@ The end-to-end planning loop works:
 
 - FR-023: User can select Polish or English as the app language in account settings. The choice is saved with the account and applies on every device. Priority: must-have
 - FR-024: All interface text is available in Polish and English. This includes validation and error messages, notifications, accessibility labels, muscle group names, equipment names, and the format of dates and numbers. Priority: must-have
-- FR-025: When no account choice is available, the app uses the browser language if it is Polish or English, and English otherwise. This applies to visitors who are not logged in and to users who have not selected a language. Priority: must-have
+- FR-025: When no account choice is available, the app uses the language last selected on this device, then the browser language if it is Polish or English, and English otherwise. This applies to visitors who are not logged in and to users who have not selected a language. Priority: must-have
 - FR-026: Preset exercise names are available in Polish and English in the catalogue, workouts, history, and AI proposals. Search finds a preset exercise by its name in the selected language. Custom exercise names are not translated. Until this requirement is delivered, preset exercise names stay in English. Priority: must-have
 
 ### Workout planning — AI proposer

@@ -47,7 +47,7 @@ that one saved choice changes every screen and message, and that it follows the 
 
 | ID   | Change ID                    | Outcome (user can ...)                                                         | Prerequisites | PRD refs                      | Status   |
 | ---- | ---------------------------- | ------------------------------------------------------------------------------ | ------------- | ----------------------------- | -------- |
-| S-12 | polish-english-interface     | use the full interface in Polish or English and save the choice to the account | —             | US-08, FR-023, FR-024, FR-025 | ready    |
+| S-12 | polish-english-interface     | use the full interface in Polish or English and save the choice to the account | —             | US-08, FR-023, FR-024, FR-025 | planning |
 | S-13 | polish-preset-exercise-names | see and search preset exercise names in the selected language                  | S-12          | US-09, FR-026                 | proposed |
 
 ## Baseline
@@ -78,11 +78,10 @@ None. S-12 introduces the translation mechanism and the account setting together
 - **Prerequisites:** —
 - **Parallel with:** —
 - **Blockers:** —
-- **Unknowns:**
-  - How does the static landing page get a Polish version? — Owner: `/10x-plan`. Block: no.
+- **Unknowns:** — (decided: the landing page gets a second static file for Polish)
 - **Risk:** The text is in every screen, so a missed string gives a page with two languages. The slice must make a missing
   translation visible before release. It comes first because S-13 needs the selected language.
-- **Status:** ready
+- **Status:** planning
 
 ### S-13: See preset exercise names in the selected language
 
