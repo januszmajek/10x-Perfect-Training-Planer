@@ -48,7 +48,7 @@ that one saved choice changes every screen and message, and that it follows the 
 | ID   | Change ID                    | Outcome (user can ...)                                                         | Prerequisites | PRD refs                      | Status      |
 | ---- | ---------------------------- | ------------------------------------------------------------------------------ | ------------- | ----------------------------- | ----------- |
 | S-12 | polish-english-interface     | use the full interface in Polish or English and save the choice to the account | —             | US-08, FR-023, FR-024, FR-025 | done        |
-| S-13 | polish-preset-exercise-names | see and search preset exercise names in the selected language                  | S-12          | US-09, FR-026                 | proposed    |
+| S-13 | polish-preset-exercise-names | see and search preset exercise names in the selected language                  | S-12          | US-09, FR-026                 | in-progress |
 
 ## Baseline
 
@@ -95,7 +95,7 @@ None. S-12 introduces the translation mechanism and the account setting together
   - Who checks that the Polish names are the names that lifters use? — Owner: user. Block: no.
 - **Risk:** Exercise names are also used for search, sort order, duplicate checks, and AI proposals. A change of the
   displayed name must not change these rules for the other language.
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 

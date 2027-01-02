@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(27);
+select plan(32);
 
 select col_is_pk(
   'public',
@@ -212,6 +212,31 @@ select is(
   'barbell bench press has the canonical secondary groups'
 );
 
+select is(
+  (select count(name_pl) from public.exercises where owner_id is null),
+  58::bigint,
+  'all 58 preset exercises have a Polish name'
+);
+select ok(
+  pg_get_indexdef('public.exercises_preset_name_pl_key'::regclass) like 'CREATE UNIQUE INDEX % (lower(name_pl))',
+  'Polish names are unique without regard to letter case'
+);
+select throws_like(
+  $$update public.exercises set name_pl = 'ŚCIĄGANIE DRĄŻKA WYCIĄGU GÓRNEGO' where slug = 'pull-up'$$,
+  '%unique constraint "exercises_preset_name_pl_key"%',
+  'two presets cannot have the same Polish name in different letter case'
+);
+select throws_like(
+  $$insert into public.exercises (slug, name, equipment) values ('no-polish-name', 'No Polish name', 'bodyweight')$$,
+  '%check constraint "exercises_name_pl_owner_check"%',
+  'a preset requires a Polish name'
+);
+select throws_like(
+  $$update public.exercises set name_pl = 'Podciąganie  nachwytem ' where slug = 'pull-up'$$,
+  '%check constraint "exercises_name_pl_format_check"%',
+  'a Polish name has the spacing rules of a custom name'
+);
+
 select ok(
   has_table_privilege('authenticated', 'public.muscle_groups', 'SELECT')
     and has_table_privilege('authenticated', 'public.exercises', 'SELECT')
@@ -244,7 +269,8 @@ select is(
   'an authenticated client can read the complete catalogue through RLS'
 );
 select throws_like(
-  $$insert into public.exercises (slug, name, equipment) values ('forbidden', 'Forbidden', 'bodyweight')$$,
+  $$insert into public.exercises (slug, name, name_pl, equipment)
+    values ('forbidden', 'Forbidden', 'Zabronione', 'bodyweight')$$,
   '%permission denied for table exercises%',
   'an authenticated client cannot insert exercises'
 );

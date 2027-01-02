@@ -91,6 +91,14 @@ select throws_ok(
 select throws_ok(
   $$select pg_temp.make('a22', 'barbell  bench press')$$, 'CE001', 'name_taken', 'a preset name is taken in any case and spacing'
 );
+select throws_ok(
+  $$select pg_temp.make('a22', 'martwy  ciąg sumo')$$,
+  'CE001', 'name_taken', 'a Polish preset name is taken in any case and spacing'
+);
+select throws_ok(
+  $$select pg_temp.make('a22', 'ŚCIĄGANIE DRĄŻKA WYCIĄGU GÓRNEGO')$$,
+  'CE001', 'name_taken', 'a Polish preset name is taken with Polish capital letters'
+);
 select throws_ok($$select pg_temp.make('a22', 'WRIST roller')$$, 'CE001', 'name_taken', 'an own name is taken');
 select throws_ok($$select pg_temp.make('a22', '   ')$$, 'CE003', 'validation_failed', 'a blank name is rejected');
 select throws_ok($$select pg_temp.make('a22', repeat('x', 81))$$, 'CE003', 'validation_failed', 'a long name is rejected');
@@ -319,6 +327,10 @@ select is(
 select lives_ok($$select pg_temp.edit('a31', 'CALF PRESS')$$, 'the own name in another letter case is accepted');
 select lives_ok($$select pg_temp.edit('a31', 'CALF PRESS')$$, 'a repeated edit is accepted');
 select throws_ok($$select pg_temp.edit('a31', 'back  SQUAT')$$, 'CE001', 'name_taken', 'an edit cannot take a preset name');
+select throws_ok(
+  $$select pg_temp.edit('a31', 'wyciskanie sztangi NAD GŁOWĘ')$$,
+  'CE001', 'name_taken', 'an edit cannot take a Polish preset name, also with Polish capital letters'
+);
 select throws_ok($$select pg_temp.edit('a31', 'plate pinch')$$, 'CE001', 'name_taken', 'an edit cannot take another own name');
 select throws_ok($$select pg_temp.edit('a31', '  ')$$, 'CE003', 'validation_failed', 'an edit rejects a blank name');
 select throws_ok($$select pg_temp.edit('a31', 'X', '{}')$$, 'CE003', 'validation_failed', 'an edit requires a primary muscle');
@@ -363,6 +375,31 @@ select throws_ok(
 select throws_ok(
   $$delete from public.exercise_muscle_groups where exercise_id = '00000000-0000-0000-0000-000000000a31'$$,
   '42501', null, 'a client cannot delete muscle tags directly'
+);
+
+-- An exercise that got the Polish name of a preset before that name existed.
+reset role;
+select throws_like(
+  $$update public.exercises set name_pl = 'Nazwa' where id = '00000000-0000-0000-0000-000000000a32'$$,
+  '%check constraint "exercises_name_pl_owner_check"%',
+  'a custom exercise cannot have a Polish name'
+);
+update public.exercises set name = 'Spięcia brzucha na wyciągu' where id = '00000000-0000-0000-0000-000000000a32';
+set local role authenticated;
+select lives_ok(
+  $$select pg_temp.edit('a32', 'Spięcia brzucha na wyciągu', '{core}')$$,
+  'an edit keeps an older name that equals a Polish preset name'
+);
+select is(
+  (select string_agg(muscle_group_code, ',') from public.exercise_muscle_groups
+   where exercise_id = '00000000-0000-0000-0000-000000000a32'),
+  'core',
+  'that edit replaces the muscle tags'
+);
+select lives_ok($$select pg_temp.edit('a32', 'Plate Pinch')$$, 'the older exercise can get another name');
+select throws_ok(
+  $$select pg_temp.edit('a32', 'Spięcia brzucha na wyciągu')$$,
+  'CE001', 'name_taken', 'after that rename the Polish preset name is taken'
 );
 
 -- A planned workout that contains an exercise which the user then deletes.

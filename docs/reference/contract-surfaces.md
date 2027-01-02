@@ -36,8 +36,9 @@ of truth; generated TypeScript types expose that schema to application code.
 29. `supabase/migrations/20261230120000_edit_and_delete_custom_exercises.sql`
 30. `supabase/migrations/20261230140000_add_neither_movement_pattern.sql`
 31. `supabase/migrations/20261230140100_store_custom_exercise_movement_pattern.sql`
+32. `supabase/migrations/20270102100000_add_polish_preset_exercise_names.sql`
 
-Production catalogue data belongs in the second migration. `supabase/seed.sql` is only for non-sensitive local
+Production catalogue data belongs in the second migration. The Polish names of that data are in migration 32. `supabase/seed.sql` is only for non-sensitive local
 fixtures and must not contain data required by production.
 
 ## Enums
@@ -56,19 +57,19 @@ fixtures and must not contain data required by production.
 
 ## Tables and key columns
 
-| Table                                 | Primary key                                | Load-bearing columns and relationships                                                              |
-| ------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `muscle_groups`                       | `code`                                     | `name`, `category`, `recovery_hours`                                                                |
-| `exercises`                           | `id`                                       | nullable `owner_id`, nullable `slug`, `name`, `equipment`, nullable `movement_pattern`              |
-| `exercise_muscle_groups`              | `exercise_id`, `muscle_group_code`, `role` | cascading reference to `exercises.id`, restrictive reference to `muscle_groups.code`                |
-| `workouts`                            | `id`                                       | `user_id` → `auth.users.id`, `status`, immutable `origin`, `revision`, `created_at`, `completed_at` |
-| `workout_exercises`                   | `id`                                       | `workout_id`, `exercise_id`, `position`, `sets`, `reps`                                             |
-| `ai_provider_keys`                    | `user_id`                                  | `provider`, `ciphertext`, `iv`, `encryption_key_version`, timestamps                                |
-| `ai_exercise_preferences`             | `user_id`, `exercise_id`                   | owner-only recommendation signal; `liked` and `dont_suggest` are mutually exclusive                 |
-| `ai_workout_proposals`                | `id`                                       | private owner proposal, opaque `lineage_id`, database-derived 90-day expiry                         |
-| `ai_workout_proposal_events`          | `id`                                       | private typed owner events; proposal payloads and events expire independently of workouts           |
-| `ai_workout_completion_events`        | `workout_id`                               | private owner/lineage completion evidence with an independent 90-day expiry                         |
-| `ai_reduced_generation_confirmations` | `nonce_digest`                             | owner-bound short-lived single-use authorization record, not telemetry                              |
+| Table                                 | Primary key                                | Load-bearing columns and relationships                                                                     |
+| ------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `muscle_groups`                       | `code`                                     | `name`, `category`, `recovery_hours`                                                                       |
+| `exercises`                           | `id`                                       | nullable `owner_id`, nullable `slug`, `name`, nullable `name_pl`, `equipment`, nullable `movement_pattern` |
+| `exercise_muscle_groups`              | `exercise_id`, `muscle_group_code`, `role` | cascading reference to `exercises.id`, restrictive reference to `muscle_groups.code`                       |
+| `workouts`                            | `id`                                       | `user_id` → `auth.users.id`, `status`, immutable `origin`, `revision`, `created_at`, `completed_at`        |
+| `workout_exercises`                   | `id`                                       | `workout_id`, `exercise_id`, `position`, `sets`, `reps`                                                    |
+| `ai_provider_keys`                    | `user_id`                                  | `provider`, `ciphertext`, `iv`, `encryption_key_version`, timestamps                                       |
+| `ai_exercise_preferences`             | `user_id`, `exercise_id`                   | owner-only recommendation signal; `liked` and `dont_suggest` are mutually exclusive                        |
+| `ai_workout_proposals`                | `id`                                       | private owner proposal, opaque `lineage_id`, database-derived 90-day expiry                                |
+| `ai_workout_proposal_events`          | `id`                                       | private typed owner events; proposal payloads and events expire independently of workouts                  |
+| `ai_workout_completion_events`        | `workout_id`                               | private owner/lineage completion evidence with an independent 90-day expiry                                |
+| `ai_reduced_generation_confirmations` | `nonce_digest`                             | owner-bound short-lived single-use authorization record, not telemetry                                     |
 
 ## Muscle taxonomy
 
@@ -96,8 +97,14 @@ upper-body muscle until its next edit through the application. A check allows `n
   and marks a private custom exercise. A check requires a `slug` for a preset and no `slug` for a custom exercise.
 - Names are unique without regard to letter case among presets, and separately for each owner. Two users can use the
   same custom name. A custom name has 1–80 characters, single spaces, no spaces at the ends, and no control
-  characters. The create function also rejects the name of a preset. Nothing checks a later preset against custom
-  names, so a new preset can have the same name as an existing custom exercise.
+  characters. The create function also rejects the English and the Polish name of a preset. Nothing checks a later
+  preset against custom names, so a preset can have the same name as an existing custom exercise.
+- `exercises.name` of a preset is its English name, and `exercises.name_pl` is its Polish name. A check requires
+  `name_pl` for a preset and forbids it for a custom exercise. It has the length and spacing rules of a custom name.
+  Polish names are unique without regard to letter case. A new preset needs both names.
+- The update function rejects the Polish name of a preset only when the stored name changes. Thus the owner of an
+  older exercise with such a name can still edit it. A change of letter case only is also a change.
+- Apply migration 32 before you release a Worker that reads `name_pl`. An earlier Worker works with this schema.
 - Read access: presets and the caller's own exercises, and the muscle tags of exactly those exercises. Catalogue
   tables stay `select` only for clients.
 - Foreign keys ignore RLS, so every write path that receives an exercise ID must require a visible exercise. The
