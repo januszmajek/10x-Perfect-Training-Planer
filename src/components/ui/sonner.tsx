@@ -16,9 +16,9 @@ const Toaster = ({ closeButtonAriaLabel, ...props }: Props) => {
       }}
       style={
         {
-          "--normal-bg": "rgb(15 23 42 / 0.96)",
-          "--normal-text": "rgb(245 243 255)",
-          "--normal-border": "rgb(216 180 254 / 0.18)",
+          "--normal-bg": "var(--foreground)",
+          "--normal-text": "var(--background)",
+          "--normal-border": "transparent",
           "--border-radius": "0.75rem",
           "--width": "min(48rem, calc(100vw - 2rem))",
         } as React.CSSProperties
@@ -27,14 +27,14 @@ const Toaster = ({ closeButtonAriaLabel, ...props }: Props) => {
         closeButtonAriaLabel,
         classNames: {
           toast:
-            "group/toast !w-fit !max-w-full !gap-3 !px-4 !py-3.5 !shadow-[0_16px_40px_rgb(0_0_0/0.35)] !backdrop-blur-xl",
+            "group/toast !w-fit !max-w-full !gap-3 !px-4 !py-3.5 !rounded-2xl ![font-family:inherit] !shadow-[0_12px_32px_rgb(0_0_0/0.22)]",
           content: "!min-w-0 !gap-0",
-          title: "!leading-5 !font-medium !text-purple-50",
-          icon: "!text-purple-300",
+          title: "!leading-5 !font-medium !text-background",
+          icon: "!text-background",
           actionButton:
-            "!h-8 !rounded-lg !border !border-purple-300/25 !bg-purple-400/10 !px-3 !font-semibold !text-purple-50 hover:!bg-purple-400/20 focus-visible:!shadow-[0_0_0_2px_rgb(216_180_254/0.55)]",
+            "!h-8 !rounded-lg !bg-background/15 !px-3 !font-semibold !text-background hover:!bg-background/25 focus-visible:!shadow-[0_0_0_2px_var(--background)]",
           closeButton:
-            "!static !order-last !ml-1 !h-8 !w-8 !shrink-0 !self-center !transform-none !border-0 !bg-transparent !text-purple-200/60 hover:!bg-purple-400/10 hover:!text-purple-100 focus-visible:!shadow-[0_0_0_2px_rgb(216_180_254/0.55)]",
+            "!static !order-last !ml-1 !h-8 !w-8 !shrink-0 !self-center !transform-none !border-0 !bg-transparent !text-background/70 hover:!bg-background/15 hover:!text-background focus-visible:!shadow-[0_0_0_2px_var(--background)]",
         },
       }}
       {...props}

@@ -1,5 +1,6 @@
 ---
 import appStylesheet from "../styles/global.css?url";
+import displayFont from "@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2?url";
 import sonnerStylesheet from "sonner/dist/styles.css?url";
 import { ClientRouter } from "astro:transitions";
 import Banner from "@/components/Banner.astro";
@@ -11,9 +12,13 @@ interface Props {
   title?: string;
   description?: string;
   locale?: Locale;
+  /** The look of the app: daylight for planning, dim for a workout. A page without it, such as the landing page, sets its own. */
+  scene?: "day" | "dim";
 }
 
-const { title = "Perfect Training Planner", description, locale = Astro.locals.locale } = Astro.props;
+const SCENE_COLORS = { day: "#e7ecea", dim: "#13201b" };
+
+const { title = "Perfect Training Planner", description, locale = Astro.locals.locale, scene } = Astro.props;
 const warning = commonMessages[locale].configWarning;
 
 // A static page is made at build time, where the Supabase secrets can be missing. Without this check, a build without
@@ -22,11 +27,13 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
 ---
 
 <!doctype html>
-<html lang={locale} transition:animate="none">
+<html lang={locale} data-scene={scene} transition:animate="none">
   <head>
     <meta charset="UTF-8" />
     <slot name="head" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {scene && <meta name="theme-color" content={SCENE_COLORS[scene]} />}
+    {scene && <link rel="preload" as="font" type="font/woff2" href={displayFont} crossorigin />}
     <link rel="stylesheet" href={sonnerStylesheet} />
     <link rel="stylesheet" href={appStylesheet} />
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -61,6 +68,11 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
     margin: 0;
     width: 100%;
     height: 100%;
+  }
+
+  /* The pages of the app get their colors from data-scene. */
+  html:not([data-scene]),
+  html:not([data-scene]) body {
     background: #020617;
     color: #f8fafc;
   }
