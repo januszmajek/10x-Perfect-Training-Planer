@@ -12,17 +12,15 @@ Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
 <AuthEntryLayout title={text.title}>
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
-      <h1
-        class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent"
-      >
+  <div class="bg-track flex min-h-screen items-center justify-center p-4">
+    <div class="border-ink/15 text-ink w-full max-w-sm rounded-2xl border bg-white p-8">
+      <h1 class="text-ink mb-6 text-center text-2xl font-bold">
         {text.heading}
       </h1>
       <SignInForm serverError={error} locale={locale} client:load />
-      <p class="mt-4 text-center text-sm text-blue-100/60">
+      <p class="text-ink/70 mt-4 text-center text-sm">
         {text.noAccount}
-        <a href="/auth/signup" class="text-purple-300 hover:underline">{text.signUpLink}</a>
+        <a href="/auth/signup" class="text-track-deep hover:underline">{text.signUpLink}</a>
       </p>
     </div>
   </div>

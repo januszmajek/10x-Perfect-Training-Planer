@@ -32,7 +32,7 @@ export default function ReducedWorkoutConfirmationDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby="reduced-confirmation-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-[30rem] rounded-2xl border border-white/15 bg-slate-950 p-0 text-white shadow-2xl backdrop:bg-black/70"
+      className="border-ink/15 text-ink backdrop:bg-ink/60 m-auto w-[calc(100%-2rem)] max-w-[30rem] rounded-2xl border bg-white p-0"
       onCancel={(event) => {
         event.preventDefault();
         if (!pending) onCancel();
@@ -42,7 +42,7 @@ export default function ReducedWorkoutConfirmationDialog({
         <h2 id="reduced-confirmation-title" className="text-lg font-semibold">
           {text.title}
         </h2>
-        <p className="text-sm leading-6 text-blue-100/75">
+        <p className="text-ink/70 text-sm leading-6">
           {(variant === "partial" ? text.partial : text.full)(confirmation?.count ?? 0)}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
@@ -50,7 +50,7 @@ export default function ReducedWorkoutConfirmationDialog({
             type="button"
             disabled={pending}
             onClick={onCancel}
-            className="min-h-11 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45"
+            className="border-ink/15 min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
             {text.keepPlanning}
           </button>
@@ -60,7 +60,7 @@ export default function ReducedWorkoutConfirmationDialog({
             onClick={() => {
               if (confirmation) onConfirm(confirmation.token);
             }}
-            className="min-h-11 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-45"
+            className="bg-ink min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
           >
             {pending ? messages.ai.generating : text.generate}
           </button>

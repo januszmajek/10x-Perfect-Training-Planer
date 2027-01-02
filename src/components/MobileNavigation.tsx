@@ -101,7 +101,7 @@ export default function MobileNavigation({ currentPath, navigation, locale }: Pr
               setIsOpen(true);
             }
           }}
-          className="inline-flex size-11 items-center justify-center rounded-lg text-blue-100/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+          className="inline-flex size-11 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           {isOpen ? (
             <svg
@@ -143,14 +143,14 @@ export default function MobileNavigation({ currentPath, navigation, locale }: Pr
                 onClick={() => {
                   closeMenu(true);
                 }}
-                className="absolute inset-0 w-full bg-black/70 backdrop-blur-sm"
+                className="bg-ink/60 absolute inset-0 w-full"
               />
               <aside
                 id="mobile-navigation-drawer"
                 role="dialog"
                 aria-modal="true"
                 aria-label={text.privateWorkspaceNavigation}
-                className={`fixed top-0 left-0 z-10 flex h-dvh w-[min(20rem,calc(100vw-2rem))] flex-col bg-[#020617] p-4 shadow-2xl shadow-black/60 transition-transform duration-300 ease-out motion-reduce:transition-none ${
+                className={`bg-ink ease-drawer fixed top-0 left-0 z-10 flex h-dvh w-[min(20rem,calc(100vw-2rem))] flex-col p-4 transition-transform duration-300 motion-reduce:transition-none ${
                   isOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
               >
@@ -164,10 +164,10 @@ export default function MobileNavigation({ currentPath, navigation, locale }: Pr
                       onClick={() => {
                         closeMenu();
                       }}
-                      className={`rounded-lg px-4 py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 ${
+                      className={`rounded-lg px-4 py-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                         isActivePath(href, currentPath)
-                          ? "bg-purple-500/20 text-purple-100"
-                          : "text-blue-100/75 hover:bg-white/10 hover:text-white"
+                          ? "text-ink bg-white"
+                          : "text-white/80 hover:bg-white/15 hover:text-white"
                       }`}
                     >
                       {label}
@@ -175,15 +175,15 @@ export default function MobileNavigation({ currentPath, navigation, locale }: Pr
                   ))}
                 </nav>
 
-                <div className="mt-auto border-t border-white/10 pt-4">
+                <div className="mt-auto border-t border-white/25 pt-4">
                   <a
                     href="/account"
                     onClick={() => {
                       closeMenu();
                     }}
-                    className="flex items-center gap-3 rounded-lg px-4 py-3 text-base font-medium text-blue-100/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+                    className="flex items-center gap-3 rounded-lg px-4 py-3 text-base font-medium text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
-                    <span className="inline-flex size-8 items-center justify-center rounded-full bg-purple-500/25 text-purple-100">
+                    <span className="text-ink inline-flex size-8 items-center justify-center rounded-full bg-white">
                       <UserRound aria-hidden="true" className="size-4" />
                     </span>
                     {text.account}
