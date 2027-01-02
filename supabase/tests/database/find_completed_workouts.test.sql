@@ -38,10 +38,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000902', 'filter-other@example.test');
 
 insert into public.muscle_groups (code, name, category, recovery_hours) values ('test_neck', 'Test neck', 'upper_body', 48);
-insert into public.exercises (id, slug, name, equipment) values
-  ('00000000-0000-0000-0000-000000000921', 'test-press', 'Test press', 'barbell'),
-  ('00000000-0000-0000-0000-000000000922', 'test-curl', 'Test curl', 'dumbbell'),
-  ('00000000-0000-0000-0000-000000000923', 'test-squat', 'Test squat', 'kettlebell');
+insert into public.exercises (id, slug, name, name_pl, equipment) values
+  ('00000000-0000-0000-0000-000000000921', 'test-press', 'Test press', 'Testowe wyciskanie', 'barbell'),
+  ('00000000-0000-0000-0000-000000000922', 'test-curl', 'Test curl', 'Testowe uginanie', 'dumbbell'),
+  ('00000000-0000-0000-0000-000000000923', 'test-squat', 'Test squat', 'Testowy przysiad', 'kettlebell');
 insert into public.exercise_muscle_groups (exercise_id, muscle_group_code, role) values
   ('00000000-0000-0000-0000-000000000921', 'chest', 'primary'),
   ('00000000-0000-0000-0000-000000000921', 'triceps', 'secondary'),

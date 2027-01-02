@@ -1,10 +1,10 @@
 ---
 change_id: polish-english-interface
 title: Use the interface in Polish or English with a saved account setting
-status: impl_reviewed
+status: archived
 created: 2027-01-01
-updated: 2027-01-01
-archived_at: null
+updated: 2027-01-02
+archived_at: 2027-01-02T00:12:32Z
 ---
 
 ## Notes

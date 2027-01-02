@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { polishName, type LoadedPlannedWorkout, type WithPolishName } from "./exercise-names.ts";
 import type { CatalogueExercise, ManualWorkoutDraftItem } from "./manual-workout-builder.ts";
 import type {
   PlannedWorkoutCompleteRequest,
@@ -77,9 +78,9 @@ function mapCurrentPlan(data: {
     position: number;
     sets: number;
     reps: number;
-    exercises: { name: string };
+    exercises: { name: string; name_pl: string | null };
   }[];
-}): CurrentPlannedWorkout {
+}): LoadedPlannedWorkout {
   return {
     id: data.id,
     revision: data.revision,
@@ -88,6 +89,7 @@ function mapCurrentPlan(data: {
     exercises: data.workout_exercises.map((item) => ({
       exerciseId: item.exercise_id,
       name: item.exercises.name,
+      ...polishName(item.exercises.name_pl),
       position: item.position,
       sets: item.sets,
       reps: item.reps,
@@ -98,12 +100,12 @@ function mapCurrentPlan(data: {
 export async function loadCurrentPlannedWorkout(
   client: WorkoutClient,
   userId: string | null,
-): Promise<WorkoutResult<CurrentPlannedWorkout | null>> {
+): Promise<WorkoutResult<LoadedPlannedWorkout | null>> {
   if (!userId) return workoutFailure("unauthenticated", "service", "AUTH_MISSING");
 
   const { data, error } = await client
     .from("workouts")
-    .select("id,revision,origin,created_at,workout_exercises(exercise_id,position,sets,reps,exercises(name))")
+    .select("id,revision,origin,created_at,workout_exercises(exercise_id,position,sets,reps,exercises(name,name_pl))")
     .eq("user_id", userId)
     .eq("status", "planned")
     .order("position", { referencedTable: "workout_exercises", ascending: true })
@@ -151,14 +153,14 @@ export async function loadColdStartEligibility(
 }
 
 export const CATALOGUE_EXERCISE_SELECT =
-  "id,name,equipment,movement_pattern,owner_id,deleted_at,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))";
+  "id,name,name_pl,equipment,movement_pattern,owner_id,deleted_at,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name,category,recovery_hours))";
 
 /** The API returns at most 1000 rows for one request (supabase/config.toml). */
 const CATALOGUE_PAGE_SIZE = 500;
 
 type CatalogueExerciseRow = Pick<
   Database["public"]["Tables"]["exercises"]["Row"],
-  "id" | "name" | "equipment" | "movement_pattern" | "owner_id" | "deleted_at"
+  "id" | "name" | "name_pl" | "equipment" | "movement_pattern" | "owner_id" | "deleted_at"
 > & {
   exercise_muscle_groups: {
     muscle_group_code: string;
@@ -172,10 +174,11 @@ type CatalogueExerciseRow = Pick<
 };
 
 /** The owner ID stays on the server. */
-export function mapCatalogueExercise(row: CatalogueExerciseRow): CatalogueExercise {
+export function mapCatalogueExercise(row: CatalogueExerciseRow): WithPolishName<CatalogueExercise> {
   return {
     id: row.id,
     name: row.name,
+    ...polishName(row.name_pl),
     equipment: row.equipment,
     movementPattern: row.movement_pattern,
     isCustom: row.owner_id !== null,
@@ -191,8 +194,10 @@ export function mapCatalogueExercise(row: CatalogueExerciseRow): CatalogueExerci
 }
 
 /** Includes deleted exercises, because saved data needs them. A reader that offers a selection must remove them. */
-export async function loadWorkoutCatalogue(client: WorkoutClient): Promise<WorkoutResult<CatalogueExercise[]>> {
-  const catalogue: CatalogueExercise[] = [];
+export async function loadWorkoutCatalogue(
+  client: WorkoutClient,
+): Promise<WorkoutResult<WithPolishName<CatalogueExercise>[]>> {
+  const catalogue: WithPolishName<CatalogueExercise>[] = [];
 
   // One page after the other: the workout builder already uses all the parallel connections that it can.
   for (let from = 0; ; from += CATALOGUE_PAGE_SIZE) {

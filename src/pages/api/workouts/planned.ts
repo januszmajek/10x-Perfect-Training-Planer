@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { localizePlan } from "@/lib/exercise-names";
 import {
   parsePlannedWorkoutCompleteRequest,
   parsePlannedWorkoutDeleteRequest,
@@ -45,7 +46,8 @@ export const GET: APIRoute = async (context) => {
       currentPlanResult.internal.technicalCode,
     );
   }
-  if (expectedWorkoutId === null) return successJson(requestId, { currentPlan: currentPlanResult.data });
+  const currentPlan = currentPlanResult.data && localizePlan(currentPlanResult.data, context.locals.locale);
+  if (expectedWorkoutId === null) return successJson(requestId, { currentPlan });
 
   const expectedWorkoutStateResult = await loadExpectedWorkoutState(supabase, user.id, expectedWorkoutId);
   if (!expectedWorkoutStateResult.ok) {
@@ -58,7 +60,7 @@ export const GET: APIRoute = async (context) => {
     );
   }
   return successJson(requestId, {
-    currentPlan: currentPlanResult.data,
+    currentPlan,
     expectedWorkoutState: expectedWorkoutStateResult.data,
   });
 };

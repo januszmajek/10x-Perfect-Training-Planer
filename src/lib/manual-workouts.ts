@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LoadedPlannedWorkout, WithPolishName } from "./exercise-names.ts";
 import type { ManualWorkoutRequest } from "./manual-workout-builder.ts";
 import {
   loadCurrentPlannedWorkout,
@@ -27,8 +28,8 @@ export type ManualWorkoutResult<T> = WorkoutResult<T>;
 export type { CurrentPlannedWorkout };
 
 export interface WorkoutBuilderData {
-  catalogue: RecoveryAwareCatalogueExercise[];
-  currentPlan: CurrentPlannedWorkout | null;
+  catalogue: WithPolishName<RecoveryAwareCatalogueExercise>[];
+  currentPlan: LoadedPlannedWorkout | null;
 }
 
 function recoveryHistoryReader(client: WorkoutClient, userId: string) {

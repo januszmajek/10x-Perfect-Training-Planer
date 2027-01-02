@@ -8,6 +8,7 @@ import {
   MAX_AI_CATALOGUE_CONTEXT_BYTES,
 } from "./ai-workout-prompt.ts";
 import type { CatalogueExercise } from "./manual-workout-builder.ts";
+import { mapCatalogueExercise } from "./planned-workouts.ts";
 import type { HistoryAwareRecommendation } from "./ai-workout-recommender.ts";
 
 const catalogue: CatalogueExercise[] = [
@@ -265,5 +266,46 @@ void test("keeps a name that looks like an instruction or JSON inside its JSON s
     const parsed: unknown = JSON.parse(result.data.user.slice(result.data.user.indexOf(": ") + 2));
     const names = JSON.stringify(parsed).split(JSON.stringify(name)).length - 1;
     assert.ok(names >= 1);
+  }
+});
+
+void test("every prompt has the English preset name and no Polish name", () => {
+  const preset = mapCatalogueExercise({
+    id: "00000000-0000-0000-0000-000000000003",
+    name: "Barbell Bench Press",
+    name_pl: "Wyciskanie sztangi na ławce poziomej",
+    equipment: "barbell",
+    movement_pattern: "push",
+    owner_id: null,
+    deleted_at: null,
+    exercise_muscle_groups: [
+      {
+        muscle_group_code: "chest",
+        role: "primary",
+        muscle_groups: { name: "Chest", category: "upper_body", recovery_hours: 48 },
+      },
+    ],
+  });
+  // The loader gives the Polish name to the AI path, so this proves that the prompts leave it out.
+  assert.equal(preset.namePl, "Wyciskanie sztangi na ławce poziomej");
+  const recommended = {
+    ...preset,
+    reasons: [],
+    familiarityScore: 0,
+    similarityScore: 0,
+    recovery: { state: "ready" as const, recoveringUntil: null },
+  };
+  const partial = { missingCoverage: [], requiredCoverage: [], newCount: { min: 1, max: 1 } };
+
+  for (const prompt of [
+    buildColdStartWorkoutPrompt([preset]),
+    buildHistoryAwareWorkoutPrompt({ shortlist: [recommended], feasibleCoverage: [] }, { min: 3, max: 3 }),
+    buildPartialRerollPrompt({ ...partial, mode: "cold_start", kept: [preset], candidates: [preset] }),
+    buildPartialRerollPrompt({ ...partial, mode: "history_aware", kept: [preset], candidates: [recommended] }),
+  ]) {
+    assert.equal(prompt.ok, true);
+    const text = `${prompt.data.system}\n${prompt.data.user}`;
+    assert.match(text, /Barbell Bench Press/);
+    assert.doesNotMatch(text, /Wyciskanie|namePl|name_pl|englishName/);
   }
 });

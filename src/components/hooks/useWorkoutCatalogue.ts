@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { CustomExerciseUpdate } from "@/lib/custom-exercises";
+import { compareExerciseNames } from "@/lib/exercise-names";
+import type { Locale } from "@/lib/i18n/locale";
 import type { CatalogueExercise } from "@/lib/manual-workout-builder";
 import type { RecoveryAwareCatalogueExercise, RecoveryMuscleContext } from "@/lib/recovery-aware-catalogue";
 
@@ -24,10 +26,15 @@ function withRecovery<T extends CatalogueExercise>(catalogue: readonly T[], exer
   return { ...exercise, recovery: { state: recoveringMuscles.length ? "recovering" : "ready", recoveringMuscles } };
 }
 
-function addToCatalogue<T extends CatalogueExercise>(catalogue: readonly T[], exercise: CatalogueExercise): T[] {
+function addToCatalogue<T extends CatalogueExercise>(
+  catalogue: readonly T[],
+  exercise: CatalogueExercise,
+  locale: Locale,
+): T[] {
   // A retry can return an exercise that is already in the list.
   const others = catalogue.filter(({ id }) => id !== exercise.id);
-  const next = others.findIndex(({ name }) => name.localeCompare(exercise.name) > 0);
+  const compare = compareExerciseNames(locale);
+  const next = others.findIndex((other) => compare(other, exercise) > 0);
   others.splice(next === -1 ? others.length : next, 0, withRecovery(others, exercise));
   return others;
 }
@@ -35,12 +42,13 @@ function addToCatalogue<T extends CatalogueExercise>(catalogue: readonly T[], ex
 function updateInCatalogue<T extends CatalogueExercise>(
   catalogue: readonly T[],
   { exercise, recoveringMuscles }: CustomExerciseUpdate,
+  locale: Locale,
 ): T[] {
   // Without the recovery list, only the edited card can change.
-  if (recoveringMuscles === null) return addToCatalogue(catalogue, exercise);
+  if (recoveringMuscles === null) return addToCatalogue(catalogue, exercise, locale);
 
   const recovering = new Map(recoveringMuscles.map((muscle) => [muscle.code, muscle]));
-  const next = addToCatalogue(catalogue, exercise);
+  const next = addToCatalogue(catalogue, exercise, locale);
   if (!catalogue.some(isRecoveryAware)) return next;
 
   return next.map((item) => {
@@ -53,16 +61,16 @@ function updateInCatalogue<T extends CatalogueExercise>(
 }
 
 /** The server catalogue with the changes that the user makes to custom exercises on this page. */
-export function useWorkoutCatalogue<T extends CatalogueExercise>(initialCatalogue: T[]) {
+export function useWorkoutCatalogue<T extends CatalogueExercise>(initialCatalogue: T[], locale: Locale) {
   const [catalogue, setCatalogue] = useState(initialCatalogue);
 
   return {
     catalogue,
     addExercise: (exercise: CatalogueExercise) => {
-      setCatalogue((current) => addToCatalogue(current, exercise));
+      setCatalogue((current) => addToCatalogue(current, exercise, locale));
     },
     updateExercise: (update: CustomExerciseUpdate) => {
-      setCatalogue((current) => updateInCatalogue(current, update));
+      setCatalogue((current) => updateInCatalogue(current, update, locale));
     },
     /** The row stays, because a saved plan can contain it and its completed sets still count for recovery. */
     markExerciseDeleted: (exerciseId: string) => {

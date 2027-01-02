@@ -1,6 +1,7 @@
 ---
 import WorkoutBuilder from "@/components/workouts/WorkoutBuilder.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
+import { localizeCatalogue, localizePlan } from "@/lib/exercise-names";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import { loadPageData } from "@/lib/page-reads";
 import { parseWorkoutCatalogueNavigation, toWorkoutCatalogueNavigationUrl } from "@/lib/workout-catalogue-navigation";
@@ -45,8 +46,10 @@ if (builderResult.ok && initialCatalogueNavigation) {
   {
     builderResult.ok ? (
       <WorkoutBuilder
-        catalogue={builderResult.data.catalogue}
-        initialCurrentPlan={builderResult.data.currentPlan}
+        catalogue={localizeCatalogue(builderResult.data.catalogue, Astro.locals.locale)}
+        initialCurrentPlan={
+          builderResult.data.currentPlan && localizePlan(builderResult.data.currentPlan, Astro.locals.locale)
+        }
         credentialConfigured={credentialResult.ok && credentialResult.data !== null}
         initialPreferences={preferencesResult.ok ? Object.fromEntries(preferencesResult.data) : null}
         initialCatalogueNavigation={initialCatalogueNavigation!}

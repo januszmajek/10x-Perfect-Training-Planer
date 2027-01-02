@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { fireEvent, act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WorkoutBuilder from "@/components/workouts/WorkoutBuilder";
@@ -218,7 +218,9 @@ test("only adds to the list when the workout already has 20 exercises", async ()
     name: `Row ${String(index + 10)}`,
   }));
   const user = renderBuilder(many);
-  for (const { name } of many) await user.click(screen.getByRole("button", { name: `Add ${name}` }));
+  // This only fills the workout. A full user click and a role query for each exercise take most of the CI time limit.
+  for (const { name } of many) fireEvent.click(screen.getByLabelText(`Add ${name}`));
+  expect(draftNames()).toHaveLength(20);
   await user.click(openButton());
   await fillAndSave(user, "One More");
 

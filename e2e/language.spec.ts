@@ -140,6 +140,35 @@ test.describe("a visitor with a Polish browser", () => {
     expect(errors).toEqual([]);
   });
 
+  const benchPress = "Wyciskanie sztangi na ławce poziomej";
+  const customName = "Łamana deska Test";
+
+  async function createCustomExercise(page: Page, name: string): Promise<Record<string, unknown>> {
+    return page.evaluate(async (exerciseName) => {
+      const response = await fetch("/api/exercises/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version: 2,
+          exerciseId: crypto.randomUUID(),
+          name: exerciseName,
+          equipment: "kettlebell",
+          primaryMuscles: ["core"],
+          secondaryMuscles: [],
+          movementPattern: null,
+        }),
+      });
+      return ((await response.json()) as { exercise: Record<string, unknown> }).exercise;
+    }, name);
+  }
+
+  /** The preset has its Polish name, and the custom exercise keeps its own name. */
+  async function expectPolishExercises(page: Page) {
+    await expect(page.getByText(benchPress).first()).toBeVisible();
+    await expect(page.getByText(customName).first()).toBeVisible();
+    await expect(page.getByText("Barbell Bench Press")).toHaveCount(0);
+  }
+
   test("builds, saves, edits, and completes a workout in Polish", async ({ page }) => {
     const errors = watchErrors(page);
     const email = `e2e-polish-plan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
@@ -154,23 +183,47 @@ test.describe("a visitor with a Polish browser", () => {
 
     await openForm(page, "/workouts/new");
     await expect(page.getByRole("heading", { level: 1, name: "Kreator treningu" })).toBeVisible();
-    await page.getByRole("button", { name: "Dodaj Barbell Bench Press" }).click();
+    const created = await createCustomExercise(page, customName);
+    expect(Object.keys(created)).not.toContain("namePl");
+    expect(Object.keys(created)).not.toContain("englishName");
+    await page.reload();
+    await expectIslandsHydrated(page);
+
+    const search = page.getByRole("searchbox");
+    const addButton = (name: string) => page.getByRole("button", { name: `Dodaj ${name}`, exact: true });
+    for (const query of ["sciaganie", "Ściąganie", "lat pulldown"]) {
+      await search.fill(query);
+      await expect(addButton("Ściąganie drążka wyciągu górnego")).toBeVisible();
+      await expect(addButton(benchPress)).toHaveCount(0);
+    }
+    for (const query of ["ławce poziomej", "lawce poziomej", "barbell bench"]) {
+      await search.fill(query);
+      await expect(addButton(benchPress)).toBeVisible();
+    }
+    await expect(page.getByText("Barbell Bench Press")).toHaveCount(0);
+    await addButton(benchPress).click();
+    await search.fill(customName);
+    await addButton(customName).click();
     await page.getByRole("button", { name: "Zapisz trening" }).click();
     await expect(page).toHaveURL("/dashboard");
     await toast("Twój ręcznie ułożony trening został zapisany.");
     await expect(page.getByRole("heading", { name: "Trening ułożony ręcznie" })).toBeVisible();
     await expectIslandsHydrated(page);
+    await expectPolishExercises(page);
 
     await page.getByRole("link", { name: "Edytuj trening" }).click();
     await expect(page).toHaveURL("/workouts/edit");
     await page.waitForLoadState("networkidle");
     await expectIslandsHydrated(page);
-    await page.getByLabel("Serie").fill("4");
+    await expect(page.getByRole("button", { name: `Usuń z treningu: ${benchPress}` })).toBeVisible();
+    await expect(page.getByText("Barbell Bench Press")).toHaveCount(0);
+    await page.getByLabel("Serie").first().fill("4");
     await page.getByRole("button", { name: "Zapisz zmiany" }).click();
     await expect(page).toHaveURL("/dashboard");
     await toast("Twój zaplanowany trening został zaktualizowany.");
     await expect(page.getByText("4 serie × 10 powtórzeń")).toBeVisible();
     await expectIslandsHydrated(page);
+    await expectPolishExercises(page);
 
     await page.clock.install();
     await page.getByRole("button", { name: "Oznacz jako wykonany" }).click();
@@ -196,8 +249,13 @@ test.describe("a visitor with a Polish browser", () => {
     await page.getByRole("button", { name: "Pokaż szczegóły" }).click();
     await expect(page.getByRole("list", { name: "Plan treningu ułożonego ręcznie" })).toBeVisible();
     await expect(page.getByText("4 serie × 10 powtórzeń")).toBeVisible();
+    // The filtered page is an API answer.
+    await expectPolishExercises(page);
     await page.reload();
     await expectIslandsHydrated(page);
+    // The reloaded page is rendered on the server.
+    await page.getByRole("button", { name: "Pokaż szczegóły" }).click();
+    await expectPolishExercises(page);
     await expect(page.getByText(/^Wykonano \d{1,2} \S+ \d{4}, \d{2}:\d{2}$/u)).toBeVisible();
     expect(errors).toEqual([]);
   });

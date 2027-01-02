@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { polishName, type LoadedHistoryEntry, type LoadedHistoryPage } from "./exercise-names.ts";
 import { isCanonicalUuid } from "./manual-workout-builder.ts";
 import {
   deduplicateHistoryMuscleOptions,
@@ -10,7 +11,6 @@ import {
   type MuscleOption,
   type WorkoutHistoryCursor,
   type WorkoutHistoryFilters,
-  type WorkoutHistoryPage,
 } from "./workout-history-client.ts";
 import {
   buildHistoryMembershipSelect,
@@ -43,9 +43,10 @@ function asHistoryMembership(value: unknown): HistoryMembership | null {
   return completedAt ? { id: value.id, completedAt } : null;
 }
 
-function mapHistoryDetail(value: unknown): CompletedWorkoutHistoryEntry | null {
+function mapHistoryDetail(value: unknown): LoadedHistoryEntry | null {
   if (!isRecord(value) || !Array.isArray(value.workout_exercises)) return null;
   const exercises: CompletedWorkoutHistoryEntry["exercises"] = [];
+  const polishNames = new Map<string, { namePl?: string }>();
 
   for (const item of value.workout_exercises) {
     if (!isRecord(item) || !isRecord(item.exercises) || !Array.isArray(item.exercises.exercise_muscle_groups))
@@ -75,6 +76,7 @@ function mapHistoryDetail(value: unknown): CompletedWorkoutHistoryEntry | null {
       }
       muscles.push({ code: tag.muscle_group_code, name: tag.muscle_groups.name, role });
     }
+    polishNames.set(item.exercise_id, polishName(item.exercises.name_pl));
     exercises.push({
       exerciseId: item.exercise_id,
       name: item.exercises.name,
@@ -92,7 +94,12 @@ function mapHistoryDetail(value: unknown): CompletedWorkoutHistoryEntry | null {
     completedAt: toCanonicalTimestamp(value.completed_at),
     exercises: exercises.sort((left, right) => left.position - right.position),
   };
-  return isCompletedWorkoutHistoryEntry(mapped) ? mapped : null;
+  if (!isCompletedWorkoutHistoryEntry(mapped)) return null;
+  // The check allows only the fields of the browser, so the Polish names come after it.
+  return {
+    ...mapped,
+    exercises: mapped.exercises.map((exercise) => ({ ...exercise, ...polishNames.get(exercise.exerciseId) })),
+  };
 }
 
 function historyFailure(technicalCode: string): WorkoutFailure {
@@ -150,7 +157,7 @@ export async function loadCompletedWorkoutHistory(
   userId: string,
   filters: WorkoutHistoryFilters,
   cursor: WorkoutHistoryCursor | null = null,
-): Promise<WorkoutResult<WorkoutHistoryPage>> {
+): Promise<WorkoutResult<LoadedHistoryPage>> {
   const muscleFilters = historyMembershipFilters(filters.muscles);
   let query = client
     .from("workouts")
@@ -186,7 +193,7 @@ export async function loadCompletedWorkoutHistory(
   const { data: rawDetails, error: detailError } = await client
     .from("workouts")
     .select(
-      "id,origin,created_at,completed_at,workout_exercises(exercise_id,position,sets,reps,exercises(name,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name))))",
+      "id,origin,created_at,completed_at,workout_exercises(exercise_id,position,sets,reps,exercises(name,name_pl,exercise_muscle_groups(muscle_group_code,role,muscle_groups(name))))",
     )
     .eq("user_id", userId)
     .eq("status", "completed")
@@ -196,7 +203,7 @@ export async function loadCompletedWorkoutHistory(
     );
   if (detailError) return workoutFailure("persistence_failed", "database", detailError.code);
 
-  const details = new Map<string, CompletedWorkoutHistoryEntry>();
+  const details = new Map<string, LoadedHistoryEntry>();
   for (const rawDetail of rawDetails as unknown[]) {
     const detail = mapHistoryDetail(rawDetail);
     if (!detail || details.has(detail.id)) return historyFailure("INVALID_DETAIL_ROW");
@@ -204,7 +211,7 @@ export async function loadCompletedWorkoutHistory(
   }
   if (details.size !== pageMembership.length) return historyFailure("MISSING_DETAIL_ROW");
 
-  const entries: CompletedWorkoutHistoryEntry[] = [];
+  const entries: LoadedHistoryEntry[] = [];
   for (const member of pageMembership) {
     const detail = details.get(member.id);
     if (detail?.completedAt !== member.completedAt) return historyFailure("DETAIL_MEMBERSHIP_MISMATCH");
@@ -235,7 +242,7 @@ export async function loadHistoryWithMuscleOptions(
   rejectUnknownParameters: boolean,
 ): Promise<{
   options: WorkoutResult<MuscleOption[]>;
-  history: Promise<WorkoutResult<WorkoutHistoryPage>> | null;
+  history: Promise<WorkoutResult<LoadedHistoryPage>> | null;
 }> {
   const parsed = parseWorkoutHistorySearchParams(params, undefined, rejectUnknownParameters);
   const history = parsed.valid ? loadCompletedWorkoutHistory(client, userId, parsed.filters, parsed.cursor) : null;

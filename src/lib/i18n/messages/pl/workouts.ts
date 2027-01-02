@@ -184,7 +184,7 @@ export const workouts = {
     heading: "Filtry",
     reset: "Wyczyść filtry",
     searchLabel: "Szukaj po nazwie",
-    searchPlaceholder: "np. squat",
+    searchPlaceholder: "np. przysiad",
     muscles: "Mięśnie",
     musclesSelected: (count: number) => `Mięśnie (wybrane: ${count})`,
     equipment: "Sprzęt",

@@ -61,7 +61,7 @@ export default function WorkoutDraftPanel({
     <section className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-6">
       <h2 className="text-2xl font-bold text-white">{text.heading}</h2>
       {replacingIndex !== null && (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-300/30 bg-amber-400/10 p-3 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch">
           <p className="text-sm text-amber-100" role="status">
             {replacingExerciseName === null ? text.replacingUnnamed : text.replacing(replacingExerciseName)}
           </p>

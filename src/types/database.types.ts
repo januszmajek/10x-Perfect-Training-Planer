@@ -293,6 +293,7 @@ export type Database = {
           id: string;
           movement_pattern: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name: string;
+          name_pl: string | null;
           owner_id: string | null;
           slug: string | null;
         };
@@ -302,6 +303,7 @@ export type Database = {
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name: string;
+          name_pl?: string | null;
           owner_id?: string | null;
           slug?: string | null;
         };
@@ -311,6 +313,7 @@ export type Database = {
           id?: string;
           movement_pattern?: Database["public"]["Enums"]["exercise_movement_pattern"] | null;
           name?: string;
+          name_pl?: string | null;
           owner_id?: string | null;
           slug?: string | null;
         };

@@ -1,6 +1,7 @@
 ---
 import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
+import { localizePlan } from "@/lib/exercise-names";
 import { planMessages } from "@/lib/i18n/messages/plan";
 import { loadPageData } from "@/lib/page-reads";
 import { consumeToastStatus, getToastNotification, type ToastStatus } from "@/lib/toast-notifications";
@@ -13,7 +14,7 @@ if (!user || !supabase) {
 
 const text = planMessages[Astro.locals.locale].page;
 const planResult = await loadPageData("/dashboard", Astro.locals.pageRead, supabase, user.id, Astro.url);
-const currentPlan = planResult.ok ? planResult.data : null;
+const currentPlan = planResult.ok && planResult.data ? localizePlan(planResult.data, Astro.locals.locale) : null;
 const toastStatus = consumeToastStatus(Astro.cookies);
 
 function isVerifiedDashboardStatus(status: ToastStatus | null): status is ToastStatus {
