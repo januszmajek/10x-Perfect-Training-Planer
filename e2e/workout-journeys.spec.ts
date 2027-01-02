@@ -59,6 +59,7 @@ async function completePlannedWorkout(page: import("@playwright/test").Page) {
   await waitForHydration(page);
   await page.clock.install();
   await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: /^Record \d+ exercise/ }).click();
   await expect(page.getByText("Workout will be marked done in five seconds.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
   // Skip the real wait for the end of the Undo period.
@@ -154,6 +155,7 @@ test("closing the Undo message completes the workout at once and only once", asy
   });
   await page.clock.install();
   await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: /^Record \d+ exercise/ }).click();
   const undoToast = page.locator(".completion-action-toast");
   await expect(undoToast.getByRole("button", { name: "Undo" })).toBeFocused();
   expect(completions).toBe(0);
@@ -182,6 +184,7 @@ async function planWorkoutAndMarkDone(page: import("@playwright/test").Page) {
     if (request.method() === "PATCH") completions.push(request.url());
   });
   await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: /^Record \d+ exercise/ }).click();
   await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
   expect(completions).toHaveLength(0);
   return completions;
@@ -356,4 +359,55 @@ test("stays on the page that the user opens while the dashboard does not answer"
 
   await expect(page).toHaveURL("/history");
   await expectSameDocument(page);
+});
+
+test("runs a workout on a phone, and only the finished exercises go into History", async ({
+  page,
+  authenticatedPage,
+}) => {
+  expect(authenticatedPage.email).toContain("@example.test");
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto("/workouts/new");
+  await waitForHydration(page);
+  for (const name of ["Barbell Bench Press", "Back Squat", "Cable Curl", "Cable Crunch"]) {
+    await page.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+  }
+  const dock = page.getByRole("region", { name: "Line-up" });
+  await expect(dock).toContainText("Cable Crunch");
+  await dock.getByRole("button", { name: "Save workout" }).click();
+  await expectDashboardToast(page, "Your manual workout was saved successfully.");
+  await waitForHydration(page);
+
+  await page.getByRole("button", { name: "Start workout" }).click();
+  const board = page.getByRole("list", { name: "Workout in progress" });
+  const current = board.locator("[aria-current=step]");
+  await expect(current).toContainText("Barbell Bench Press");
+  await current.getByRole("button", { name: "Do Barbell Bench Press later" }).click();
+  await current.getByRole("button", { name: "Mark Back Squat as done" }).click();
+  await current.getByRole("button", { name: "Skip Cable Curl" }).click();
+  await current.getByRole("button", { name: "Swap Cable Crunch" }).click();
+  await expect(page.getByText("Same muscles", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Plank/u }).click();
+  await expect(current).toContainText("Plank");
+
+  // The phone locks, and the browser loads the page again.
+  await page.reload();
+  await waitForHydration(page);
+  await expect(current).toContainText("Plank");
+  await current.getByRole("button", { name: "Mark Plank as done" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /Cable Curl/u })).not.toBeChecked();
+  await page.getByRole("button", { name: "Record 2 exercises" }).click();
+  await page.getByRole("button", { name: "Finish now" }).click();
+  await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
+
+  await page.goto("/history");
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Show details" }).click();
+  await expect(page.getByText("Back Squat")).toBeVisible();
+  await expect(page.getByText("Plank")).toBeVisible();
+  await expect(page.getByText("Cable Curl")).toHaveCount(0);
+  await expect(page.getByText("Barbell Bench Press")).toHaveCount(0);
 });
