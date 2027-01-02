@@ -11,15 +11,13 @@ const saveRejected = "Kontrola bezpieczeństwa odrzuciła zapis. Odśwież stron
 export const workouts = {
   builderPage: {
     title: "Kreator treningu | Perfect Training Planner",
-    heading: "Kreator treningu",
+    heading: "Następny trening",
     loadFailedHeading: "Nie udało się wczytać kreatora treningu",
     loadFailedText: "Twój zaplanowany trening się nie zmienił. Odśwież stronę albo wróć na pulpit.",
   },
   editorPage: {
     title: "Edycja treningu | Perfect Training Planner",
     heading: "Edytuj trening",
-    description:
-      "Zmień kolejność ćwiczeń, serie i powtórzenia. Zmiany zapiszą się dopiero po wybraniu „Zapisz zmiany”.",
     loadFailedHeading: "Nie udało się wczytać zaplanowanego treningu",
     loadFailedText: "Żadne dane treningu się nie zmieniły. Wczytaj edytor ponownie albo wróć na pulpit.",
   },
@@ -186,9 +184,9 @@ export const workouts = {
     searchLabel: "Szukaj po nazwie",
     searchPlaceholder: "np. przysiad",
     muscles: "Mięśnie",
-    musclesSelected: (count: number) => `Mięśnie (wybrane: ${count})`,
+    musclesSelected: (count: number) => (count === 0 ? "Mięśnie" : `Mięśnie (wybrane: ${count})`),
     equipment: "Sprzęt",
-    equipmentSelected: (count: number) => `Sprzęt (wybrane: ${count})`,
+    equipmentSelected: (count: number) => (count === 0 ? "Sprzęt" : `Sprzęt (wybrane: ${count})`),
   },
   catalogue: {
     heading: "Znajdź ćwiczenia",
@@ -210,8 +208,11 @@ export const workouts = {
     listLabel: "Przefiltrowany katalog ćwiczeń",
     groups: { ready: "Gotowe do treningu", recovering: "Mięśnie w regeneracji" },
     noMatches: "Żadne ćwiczenie nie pasuje do filtrów",
+    sameMuscles: "Te same mięśnie",
+    otherMuscles: "Pozostałe ćwiczenia",
   },
   card: {
+    recovering: "w regeneracji",
     custom: "Własne",
     muscleGroups: (name: string) => `Partie mięśniowe: ${name}`,
     remainingHours: (hours: number) => `${hours} h`,
@@ -236,6 +237,16 @@ export const workouts = {
     delete: (name: string) => `Usuń ${name}`,
   },
   draft: {
+    addExercise: "Dodaj ćwiczenie",
+    start: "Zacznij trening",
+    showPlan: "Pokaż mój plan",
+    inPlan: (count: number) =>
+      selectPlural("pl", count, {
+        one: `${count} ćwiczenie w planie`,
+        few: `${count} ćwiczenia w planie`,
+        many: `${count} ćwiczeń w planie`,
+      }),
+    chooseMyself: "Wybiorę ćwiczenia samodzielnie",
     heading: "Kolejność ćwiczeń",
     replacing: (name: string) => `Wymieniasz ${name}. Wybierz dostępne ćwiczenie z katalogu.`,
     replacingUnnamed: "Wymieniasz to ćwiczenie. Wybierz dostępne ćwiczenie z katalogu.",

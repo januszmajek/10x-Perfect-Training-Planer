@@ -1,5 +1,5 @@
 import { useMemo, type RefObject } from "react";
-import { Dumbbell, Plus, SlidersHorizontal } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useLocale } from "@/components/i18n";
 import WorkoutCatalogueExerciseCard from "@/components/workouts/WorkoutCatalogueExerciseCard";
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
@@ -15,6 +15,8 @@ import {
   type RecoveryOrder,
   type RecoveryState,
 } from "@/lib/recovery-aware-catalogue";
+import { cn } from "@/lib/utils";
+import { splitBySimilarity } from "@/lib/similar-exercises";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 
 interface Props {
@@ -25,8 +27,6 @@ interface Props {
   pending: boolean;
   feedback?: AiWorkoutFeedbackControls;
   order: RecoveryOrder;
-  filterTriggerRef: RefObject<HTMLButtonElement | null>;
-  onOpenFilters: () => void;
   onOrderChange: (order: RecoveryOrder) => void;
   onSelectExercise: (exerciseId: string) => void;
   onEditExercise: (exercise: CatalogueExercise, opener: HTMLElement) => void;
@@ -50,8 +50,6 @@ export default function WorkoutCataloguePanel({
   pending,
   feedback,
   order,
-  filterTriggerRef,
-  onOpenFilters,
   onOrderChange,
   onSelectExercise,
   onEditExercise,
@@ -66,26 +64,33 @@ export default function WorkoutCataloguePanel({
   const recoveryAvailable = catalogue.length > 0 && catalogue.every(isRecoveryAware);
   const recoveryCatalogue = useMemo(() => filteredCatalogue.filter(isRecoveryAware), [filteredCatalogue]);
   const ordered = useMemo(() => orderRecoveryAwareCatalogue(recoveryCatalogue, order), [recoveryCatalogue, order]);
-  const groups = useMemo<{ state: RecoveryState | null; exercises: CatalogueExercise[] }[]>(() => {
+  const target =
+    replacingIndex === null ? undefined : catalogue.find(({ id }) => id === draft[replacingIndex]?.exerciseId);
+  const groups = useMemo<
+    { state: RecoveryState | "sameMuscles" | "otherMuscles" | null; exercises: CatalogueExercise[] }[]
+  >(() => {
+    if (target) {
+      const { similar, others } = splitBySimilarity(
+        (recoveryAvailable ? ordered : filteredCatalogue).filter(({ id }) => id !== target.id),
+        target,
+      );
+      // The current one stays in the list, where it can be edited, but it is no suggestion.
+      const current = filteredCatalogue.filter(({ id }) => id === target.id);
+      return [
+        { state: "sameMuscles" as const, exercises: [...similar, ...current] },
+        { state: "otherMuscles" as const, exercises: others },
+      ].filter(({ exercises }) => exercises.length > 0);
+    }
     if (!recoveryAvailable || order === "not-sorted") return [{ state: null, exercises: filteredCatalogue }];
     const states: RecoveryState[] = order === "ready-first" ? ["ready", "recovering"] : ["recovering", "ready"];
     return states
       .map((state) => ({ state, exercises: ordered.filter((exercise) => exercise.recovery.state === state) }))
       .filter(({ exercises }) => exercises.length > 0);
-  }, [filteredCatalogue, order, ordered, recoveryAvailable]);
+  }, [filteredCatalogue, order, ordered, recoveryAvailable, target]);
 
   return (
-    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-6">
-      <h2 className="text-2xl font-bold text-white">{text.heading}</h2>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button
-          ref={filterTriggerRef}
-          type="button"
-          onClick={onOpenFilters}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 lg:hidden"
-        >
-          <SlidersHorizontal aria-hidden="true" className="size-4" /> {text.openFilters}
-        </button>
+    <section>
+      <div className="mt-1 flex flex-wrap gap-x-5">
         {recoveryAvailable && (
           <button
             type="button"
@@ -93,7 +98,7 @@ export default function WorkoutCataloguePanel({
             onClick={() => {
               onOrderChange(nextRecoveryOrder(order));
             }}
-            className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10"
+            className="press text-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45"
           >
             {text.sort[order]}
           </button>
@@ -105,31 +110,34 @@ export default function WorkoutCataloguePanel({
           onClick={(event) => {
             onCreateExercise("", event.currentTarget);
           }}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
+          className="press text-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
         </button>
       </div>
-      <p className="mt-3 text-sm text-blue-100/60" role="status">
+      <p
+        className={cn("text-muted-foreground text-sm", filteredCatalogue.length === catalogue.length && "sr-only")}
+        role="status"
+      >
         {text.shown(filteredCatalogue.length, catalogue.length)}
       </p>
       {createNotice && (
         <p
           role="alert"
-          className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm wrap-break-word text-amber-50"
+          className="border-caution/35 bg-caution/10 text-caution mt-3 rounded-xl border px-4 py-3 text-sm wrap-break-word"
         >
           {createNotice}
         </p>
       )}
-      <div className="mt-4 space-y-5" aria-label={text.listLabel}>
+      <div className="mt-3 space-y-5" aria-label={text.listLabel}>
         {groups.map(({ state, exercises }) => (
           <div key={state ?? "all"}>
             {state && (
-              <h3 className="mb-3 text-sm font-semibold tracking-wide text-emerald-200 uppercase">
-                {text.groups[state]}
+              <h3 className="text-muted-foreground text-sm">
+                {state === "ready" || state === "recovering" ? text.groups[state] : text[state]}
               </h3>
             )}
-            <ul className="space-y-3">
+            <ul>
               {exercises.map((exercise) => {
                 const selected = selectedIds.has(exercise.id);
                 const replacing = replacingIndex !== null;
@@ -173,16 +181,15 @@ export default function WorkoutCataloguePanel({
         ))}
       </div>
       {filteredCatalogue.length === 0 && (
-        <div className="mt-4 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
-          <Dumbbell aria-hidden="true" className="mx-auto size-8 text-white/30" />
-          <p className="mt-3 font-semibold text-white">{text.noMatches}</p>
+        <div className="py-8 text-center">
+          <p className="text-muted-foreground">{text.noMatches}</p>
           <button
             type="button"
             disabled={pending}
             onClick={(event) => {
               onCreateExercise(search.trim(), event.currentTarget);
             }}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+            className="bg-primary text-primary-foreground mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
           </button>

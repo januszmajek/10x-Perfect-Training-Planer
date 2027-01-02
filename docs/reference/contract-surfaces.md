@@ -399,6 +399,17 @@ pnpm exec supabase gen types typescript --local --schema public > src/types/data
 pnpm exec prettier --config .prettierrc.json --write src/types/database.types.ts
 ```
 
+## Workout in progress on the device
+
+- `/workouts/session` shows the planned workout one exercise at a time. It reads the same data as `/workouts/edit`.
+- The `localStorage` key `ptp-workout-session` holds `{ version: 1, workoutId, revision, items }`. Each item has
+  `exerciseId`, `sets`, `reps`, and `status` (`todo`, `done`, or `skipped`). The server never sees it before the finish.
+- The value counts only for the same workout ID. After a revision change, the saved plan wins for the exercises that
+  are not done, and the exercises that are done stay.
+- The finish records only the `done` items. When they differ from the saved plan, the page first sends `PUT`, then
+  `PATCH /api/workouts/planned` with the new revision. A failure between them leaves a smaller plan and the full session
+  on the device, so a second try sends only `PATCH`.
+
 ## Interface language
 
 - The languages are `en` and `pl`. `src/lib/i18n/locale.ts` defines them and `resolveLocale`.

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import WorkoutDraftPanel from "@/components/workouts/WorkoutDraftPanel";
 import { catalogueExercises, EXERCISE_IDS } from "@/test/ui/workout-fixtures";
+import { openDraftRow } from "@/test/ui/planning";
 
 const draft = [
   { exerciseId: EXERCISE_IDS.benchPress, sets: 3, reps: 10 },
@@ -13,8 +14,8 @@ const exercisesById = new Map(catalogueExercises.map((exercise) => [exercise.id,
 
 function renderPanel(overrides: Partial<ComponentProps<typeof WorkoutDraftPanel>> = {}) {
   const callbacks = {
-    onCancelReplace: vi.fn(),
-    onToggleReplace: vi.fn(),
+    onOpenCatalogue: vi.fn(),
+    onReplace: vi.fn(),
     onUpdateItem: vi.fn(),
     onMoveItem: vi.fn(),
     onRemoveItem: vi.fn(),
@@ -25,8 +26,7 @@ function renderPanel(overrides: Partial<ComponentProps<typeof WorkoutDraftPanel>
     <WorkoutDraftPanel
       draft={draft}
       exercisesById={exercisesById}
-      replacingIndex={null}
-      replacingExerciseName={null}
+      error={null}
       pending={false}
       draftValid
       saveLabel="Save workout"
@@ -46,7 +46,7 @@ function checkbox(name: string): HTMLInputElement {
 test("renders no re-roll checkboxes without selection controls", () => {
   renderPanel();
   expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-  expect(screen.queryByText("Replace with AI")).toBeNull();
+  expect(screen.queryByTitle("Replace with AI")).toBeNull();
 });
 
 test("renders one labelled checkbox per card that toggles by exercise id", async () => {
@@ -55,13 +55,13 @@ test("renders one labelled checkbox per card that toggles by exercise id", async
   renderPanel({ rerollSelection: { selectedIds: new Set([EXERCISE_IDS.cableRow]), onToggle } });
 
   expect(screen.getAllByRole("checkbox")).toHaveLength(2);
-  expect(screen.getAllByText("Replace with AI")).toHaveLength(2);
+  expect(screen.getAllByTitle("Replace with AI")).toHaveLength(2);
   expect(checkbox("Barbell Bench Press").checked).toBe(false);
   expect(checkbox("Cable Row").checked).toBe(true);
 
   await user.click(checkbox("Barbell Bench Press"));
   expect(onToggle).toHaveBeenCalledWith(EXERCISE_IDS.benchPress);
-  await user.click(screen.getAllByText("Replace with AI")[1]);
+  await user.click(screen.getAllByTitle("Replace with AI")[1]);
   expect(onToggle).toHaveBeenLastCalledWith(EXERCISE_IDS.cableRow);
 });
 
@@ -81,10 +81,10 @@ test("keeps the manual catalogue Replace button distinct from the AI checkbox", 
   const onToggle = vi.fn();
   const callbacks = renderPanel({ rerollSelection: { selectedIds: new Set(), onToggle } });
 
+  openDraftRow("Barbell Bench Press");
   const manualReplace = screen.getByRole("button", { name: "Replace Barbell Bench Press" });
-  expect(manualReplace.getAttribute("aria-pressed")).toBe("false");
   expect(screen.queryByRole("button", { name: /Replace with AI/u })).toBeNull();
   await user.click(manualReplace);
-  expect(callbacks.onToggleReplace).toHaveBeenCalledWith(0);
+  expect(callbacks.onReplace).toHaveBeenCalledWith(0);
   expect(onToggle).not.toHaveBeenCalled();
 });

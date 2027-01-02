@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { configureAiProviderKey, expect, test } from "./fixtures";
+import { closeCatalogue, configureAiProviderKey, expect, openCatalogue, test } from "./fixtures";
 
 const PREFERENCES_ROUTE = "**/api/workouts/ai/preferences";
 const LIKE = "Like Barbell Bench Press";
@@ -9,6 +9,7 @@ async function openBuilder(page: Page) {
   await page.goto("/workouts/new");
   await page.waitForLoadState("networkidle");
   await expect(page.locator("astro-island[ssr]")).toHaveCount(0);
+  await openCatalogue(page);
 }
 
 function pressedCount(page: Page) {
@@ -77,6 +78,7 @@ test("an AI proposal waits for a pending preference, and a failed save goes back
   await openBuilder(page);
   await page.getByRole("button", { name: DONT_RECOMMEND }).click();
   await expect(page.getByRole("button", { name: DONT_RECOMMEND })).toHaveAttribute("aria-pressed", "true");
+  await closeCatalogue(page);
   await page.getByRole("button", { name: "Generate workout" }).click();
   await expect(page.getByRole("button", { name: "Generating…" })).toBeVisible();
   expect(order).toEqual([]);
@@ -86,6 +88,7 @@ test("an AI proposal waits for a pending preference, and a failed save goes back
 
   await page.unroute(PREFERENCES_ROUTE);
   await page.route(PREFERENCES_ROUTE, (route) => route.abort());
+  await openCatalogue(page);
   await page.getByRole("button", { name: LIKE }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Your preference could not be saved." })).toBeVisible();
   await expect(page.getByRole("button", { name: DONT_RECOMMEND })).toHaveAttribute("aria-pressed", "true");

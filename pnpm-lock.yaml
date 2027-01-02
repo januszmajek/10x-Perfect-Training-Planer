@@ -27,6 +27,9 @@ importers:
       '@eslint/config-helpers':
         specifier: ^0.6.0
         version: 0.6.0
+      '@fontsource-variable/familjen-grotesk':
+        specifier: ^6.0.3
+        version: 6.0.3
       '@radix-ui/react-slot':
         specifier: ^1.1.2
         version: 1.2.4(@types/react@19.2.15)(react@19.2.6)
@@ -827,6 +830,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/familjen-grotesk@6.0.3':
+    resolution: {integrity: sha512-6j8xY2IhRoU343yZwiebSGgvdZ7O3a2ZXjWBVYSVuTOf9ZviqvchjHvLxWJLrvjuYVmKahB+tH6qiW0grc6iww==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4884,6 +4890,8 @@ snapshots:
   '@exodus/bytes@1.15.1(@noble/hashes@1.8.0)':
     optionalDependencies:
       '@noble/hashes': 1.8.0
+
+  '@fontsource-variable/familjen-grotesk@6.0.3': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

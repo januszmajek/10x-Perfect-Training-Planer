@@ -8,6 +8,7 @@ import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
 import type { RecoveryAwareCatalogueExercise, RecoveryMuscleContext } from "@/lib/recovery-aware-catalogue";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
 import { recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
+import { openCatalogue, openDraftRow } from "@/test/ui/planning";
 
 // Tests run outside Astro, so its client router cannot load here.
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
@@ -91,13 +92,6 @@ beforeEach(() => {
       });
     }),
   );
-  // jsdom does not implement modal dialogs.
-  HTMLDialogElement.prototype.showModal = function showModal() {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function close() {
-    this.open = false;
-  };
 });
 
 afterEach(() => {
@@ -115,6 +109,7 @@ function renderBuilder() {
       initialPreferences={{}}
     />,
   );
+  openCatalogue();
   return userEvent.setup();
 }
 
@@ -134,6 +129,7 @@ function renderPlanEditor(planned: RecoveryAwareCatalogueExercise[]) {
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}
     />,
   );
+  openCatalogue();
   return userEvent.setup();
 }
 
@@ -208,9 +204,9 @@ test("edits an exercise in the list, the draft, and the recovery state of every 
       },
     },
   ]);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^(Edit exercise|Delete )/u })).toBeNull();
   expect(listNames()).toEqual(["Barbell Bench Press", "Cable Row", "Bodyweight Squat", "Zercher Squat"]);
-  expect(draftNames()).toEqual(["1. Zercher Squat"]);
+  expect(draftNames()).toEqual(["Zercher Squat"]);
   // The preset with the same muscle recovers now, and the chest does not any more.
   expect(list().getAllByText("72 hours of recovery time remaining")).toHaveLength(2);
   expect(list().queryByText("48 hours of recovery time remaining")).toBeNull();
@@ -279,7 +275,7 @@ test("keeps the values and the focus after a failed edit, and a retry succeeds",
   expect(within(editDialog()).getByRole("alert").textContent).toContain("try again");
   await saveEdit(user);
 
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^(Edit exercise|Delete )/u })).toBeNull();
   expect(listNames()).toContain("Pause Squat");
 });
 
@@ -294,9 +290,9 @@ test("takes a deleted exercise out of the list and out of the unsaved workout", 
 
   expect(requests).toEqual([{ method: "DELETE", body: { version: 1, exerciseId: CUSTOM_ID } }]);
   expect(listNames()).not.toContain("Hack Squat");
-  expect(screen.getByRole("status").textContent).toBe("3 of 3 exercises shown");
+  expect(screen.getByText("3 of 3 exercises shown")).toBeTruthy();
   expect(screen.queryByRole("checkbox", { name: "Machine" })).toBeNull();
-  expect(draftNames()).toEqual(["1. Cable Row"]);
+  expect(draftNames()).toEqual(["Cable Row"]);
   expect(button("Save workout").disabled).toBe(false);
   expect(document.activeElement).toBe(button("Create exercise"));
 });
@@ -305,23 +301,26 @@ test("keeps replace mode on the same exercise when an earlier one is deleted", a
   const user = renderBuilder();
   await user.click(button("Add Hack Squat"));
   await user.click(button("Add Cable Row"));
+  openDraftRow("Cable Row");
   await user.click(button("Replace Cable Row"));
   await user.click(button("Delete Hack Squat"));
   await confirmDelete(user);
 
-  expect(screen.getByText(/Replacing Cable Row\./)).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Instead of Cable Row" })).toBeTruthy();
   await user.click(button("Replace Bodyweight Squat"));
-  expect(draftNames()).toEqual(["1. Bodyweight Squat"]);
+  expect(draftNames()).toEqual(["Bodyweight Squat"]);
 });
 
 test("ends replace mode when its target is deleted", async () => {
   const user = renderBuilder();
   await user.click(button("Add Hack Squat"));
+  openDraftRow("Hack Squat");
   await user.click(button("Replace Hack Squat"));
   await user.click(button("Delete Hack Squat"));
   await confirmDelete(user);
 
-  expect(screen.queryByText(/Replacing/)).toBeNull();
+  expect(screen.queryByText(/Instead of/)).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Add exercise" })).toBeTruthy();
   expect(draftNames()).toEqual([]);
 });
 
@@ -335,7 +334,7 @@ test("keeps the delete dialog open after a failure and accepts an exercise that 
   await confirmDelete(user);
   await confirmDelete(user);
 
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^(Edit exercise|Delete )/u })).toBeNull();
   expect(listNames()).not.toContain("Hack Squat");
 });
 
@@ -375,14 +374,16 @@ test("sends a new ID for the name of a deleted exercise and does not call it pos
   };
   answers.push(lost, deleted, rejected("name_taken", 409));
   await create();
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  await user.click(
+    within(screen.getByRole("dialog", { name: "Create exercise" })).getByRole("button", { name: "Cancel" }),
+  );
   await user.click(button("Delete Hack Squat"));
   await confirmDelete(user);
   await create();
 
   expect(requests[2].body.exerciseId).not.toBe(requests[0].body.exerciseId);
-  expect(screen.getByRole("dialog").textContent).toContain("already exists");
-  expect(screen.getByRole("dialog").textContent).not.toContain("possibly saved");
+  expect(screen.getByRole("dialog", { name: "Create exercise" }).textContent).toContain("already exists");
+  expect(screen.getByRole("dialog", { name: "Create exercise" }).textContent).not.toContain("possibly saved");
 });
 
 test("keeps a deleted exercise in the editor of the saved plan that contains it", async () => {
@@ -391,9 +392,10 @@ test("keeps a deleted exercise in the editor of the saved plan that contains it"
   expect(deleteDialog().textContent).toContain("It stays in this workout, because your saved plan contains it.");
   await confirmDelete(user);
 
-  expect(draftNames()).toEqual(["1. Hack Squat", "2. Cable Row"]);
+  expect(draftNames()).toEqual(["Hack Squat", "Cable Row"]);
   expect(listNames()).not.toContain("Hack Squat");
-  expect(screen.getByRole("status").textContent).toBe("3 of 3 exercises shown");
+  expect(screen.getByText("3 of 3 exercises shown")).toBeTruthy();
+  openDraftRow("Hack Squat");
   await user.click(button("Move Hack Squat down"));
   expect(button("Save changes").disabled).toBe(false);
 });
@@ -417,6 +419,7 @@ test("closes the conflict dialog and names a deleted exercise when the overwrite
     vi.fn(() => Promise.resolve(planAnswers.shift())),
   );
 
+  openDraftRow("Hack Squat");
   await user.click(button("Move Hack Squat down"));
   await user.click(button("Save changes"));
   const overwrite = await screen.findByRole("button", { name: "Overwrite with my changes" });
@@ -424,7 +427,7 @@ test("closes the conflict dialog and names a deleted exercise when the overwrite
 
   expect(overwrite.closest("dialog")?.open).toBe(false);
   expect(screen.getByRole("alert").textContent).toContain("If an exercise was deleted elsewhere");
-  expect(draftNames()).toEqual(["1. Cable Row", "2. Hack Squat"]);
+  expect(draftNames()).toEqual(["Cable Row", "Hack Squat"]);
 });
 
 test("takes a deleted exercise that is not in the saved plan out of the plan editor draft", async () => {
@@ -434,5 +437,5 @@ test("takes a deleted exercise that is not in the saved plan out of the plan edi
   expect(deleteDialog().textContent).toContain("It also goes out of your unsaved workout.");
   await confirmDelete(user);
 
-  expect(draftNames()).toEqual(["1. Cable Row"]);
+  expect(draftNames()).toEqual(["Cable Row"]);
 });

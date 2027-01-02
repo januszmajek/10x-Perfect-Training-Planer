@@ -1,5 +1,12 @@
 import type { Page } from "@playwright/test";
-import { expect, loadWorkoutFixture, seedCompletedHistoryFixture, test } from "./fixtures";
+import {
+  closeCatalogue,
+  expect,
+  loadWorkoutFixture,
+  openCatalogue,
+  seedCompletedHistoryFixture,
+  test,
+} from "./fixtures";
 
 async function waitForHydration(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -171,12 +178,16 @@ test("restores filtered History and builder pages with Back", async ({ page, aut
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
-  await openByLink(page, "Workout", "Workout Builder");
+  await openByLink(page, "Workout", "Next workout");
+  await openCatalogue(page);
   await page.getByRole("searchbox").fill("press");
   await expect(page).toHaveURL("/workouts/new?search=press");
+  await closeCatalogue(page);
   await openByLink(page, "Account", "Account Settings");
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1, name: "Workout Builder" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Next workout" })).toBeVisible();
+  await waitForHydration(page);
+  await openCatalogue(page);
   await expect(page.getByRole("searchbox")).toHaveValue("press");
 });
 

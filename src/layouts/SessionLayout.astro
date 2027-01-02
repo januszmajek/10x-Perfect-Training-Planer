@@ -1,0 +1,28 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import StatusToast from "@/components/StatusToast";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+const { user, locale } = Astro.locals;
+
+if (!user) {
+  return Astro.redirect("/auth/signin");
+}
+---
+
+<Layout title={title} scene="dim">
+  <main class="lights-down relative isolate min-h-dvh">
+    <slot />
+  </main>
+  <StatusToast locale={locale} client:load />
+</Layout>
+
+<script>
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) window.location.reload();
+  });
+</script>

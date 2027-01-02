@@ -8,6 +8,7 @@ import WorkoutBuilder from "@/components/workouts/WorkoutBuilder";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
 import { EXERCISE_IDS, recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
+import { openCatalogue, openDraftRow } from "@/test/ui/planning";
 
 // Tests run outside Astro, so its client router cannot load here.
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
@@ -33,8 +34,11 @@ test("the builder shows Polish text, muscle names, and equipment", async () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "Znajdź ćwiczenia" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Wygeneruj trening" })).toBeTruthy();
+  // Without a key, only the manual way is a button.
+  expect(screen.getByText("Aby włączyć generowanie", { exact: false })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Wygeneruj trening" })).toBeNull();
+  openCatalogue();
+  expect(screen.getByRole("dialog", { name: "Dodaj ćwiczenie" })).toBeTruthy();
   expect(screen.getByText("Pokazane ćwiczenia: 3 z 3")).toBeTruthy();
   expect(screen.getByText("Zostało 48 godzin regeneracji", { exact: false })).toBeTruthy();
   const muscles = within(screen.getByRole("group", { name: "Mięśnie" })).getAllByRole("checkbox");
@@ -48,7 +52,7 @@ test("the builder shows Polish text, muscle names, and equipment", async () => {
   expect(screen.getByRole("checkbox", { name: "Sztanga" })).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Dodaj Barbell Bench Press" }));
-  expect(screen.getByText("Wybrane ćwiczenia: 1 z 20")).toBeTruthy();
+  expect(screen.getByText("1 ćwiczenie w planie")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Zapisz trening" })).toBeTruthy();
 });
 
@@ -64,6 +68,7 @@ test("the editor shows Polish text", () => {
 
   expect(screen.getByRole("button", { name: "Zapisz zmiany" })).toBeTruthy();
   expect(screen.getByRole("list", { name: "Ćwiczenia w szkicu treningu" })).toBeTruthy();
+  openDraftRow("Barbell Bench Press");
   expect(screen.getByLabelText("Serie")).toBeTruthy();
   expect(screen.getByLabelText("Powtórzenia")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Usuń z treningu: Barbell Bench Press" })).toBeTruthy();

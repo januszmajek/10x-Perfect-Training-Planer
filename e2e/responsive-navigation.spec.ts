@@ -104,26 +104,24 @@ test("keeps responsive navigation and independently owned filter drawers operabl
   await expectScrollLock(page, false);
 
   await page.goto("/workouts/new");
-  const workoutFilterTrigger = page.getByRole("button", { name: "Filters", exact: true });
-  await expectHydrated(workoutFilterTrigger);
-  await workoutFilterTrigger.click();
-  const workoutFilters = page.locator("aside").filter({ has: page.getByRole("heading", { name: "Filters" }) });
-  await expect(page.locator("button.fixed.inset-0[aria-label='Close filters']")).toBeVisible();
-  await expect(workoutFilters).toBeInViewport({ ratio: 0.99 });
-  await expect(workoutFilters.getByRole("button", { name: "Close filters" })).toBeVisible();
+  const catalogueTrigger = page.getByRole("button", { name: "Choose exercises myself" });
+  await expectHydrated(catalogueTrigger);
+  await catalogueTrigger.click();
+  const catalogue = page.getByRole("dialog", { name: "Add exercise" });
+  const searchField = catalogue.getByRole("searchbox");
+  await expect(searchField).toBeInViewport({ ratio: 0.99 });
   await expectScrollLock(page, true);
   await expectNoHorizontalOverflow(page);
-  await workoutFilters.getByRole("button", { name: "Close filters" }).click();
-  await expect(workoutFilters).not.toBeInViewport();
-  await expect(workoutFilterTrigger).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(catalogue).toBeHidden();
+  await expect(catalogueTrigger).toBeFocused();
   await expectScrollLock(page, false);
 
   await page.setViewportSize(desktopViewport);
   await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Filters", exact: true })).not.toBeVisible();
-  const muscles = workoutFilters.locator("details").filter({ hasText: "Muscles" });
+  await catalogueTrigger.click();
+  const muscles = catalogue.locator("details").filter({ hasText: "Muscles" });
   const musclesSummary = muscles.locator("summary");
-  await expect(workoutFilters).toBeInViewport();
   await expect(musclesSummary).toBeInViewport();
   await musclesSummary.click();
   const desktopChestFilter = muscles.getByLabel("Chest");

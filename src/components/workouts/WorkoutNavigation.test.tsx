@@ -8,6 +8,7 @@ import type { CatalogueExercise } from "@/lib/manual-workout-builder";
 import { openDashboard } from "@/lib/open-dashboard";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
+import { openCatalogue, openDraftRow } from "@/test/ui/planning";
 
 // The mock does not change the page. This is the time between the API answer and the new page.
 vi.mock("@/lib/open-dashboard", () => ({ openDashboard: vi.fn() }));
@@ -47,6 +48,7 @@ function renderBuilder() {
       initialCatalogueNavigation={DEFAULT_WORKOUT_CATALOGUE_NAVIGATION}
     />,
   );
+  openCatalogue();
 }
 
 function renderEditor() {
@@ -66,13 +68,6 @@ function leavingIsBlocked() {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
-  // jsdom does not implement modal dialogs.
-  HTMLDialogElement.prototype.showModal = function showModal() {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function close() {
-    this.open = false;
-  };
 });
 
 afterEach(() => {
@@ -112,6 +107,7 @@ test("a saved edit stays locked and does not ask about unsaved changes", async (
   const user = userEvent.setup();
   fetchMock.mockImplementation(() => Promise.resolve(Response.json({ workoutId: plan.id, revision: 2 })));
   renderEditor();
+  openDraftRow("Barbell Bench Press");
   await user.clear(screen.getByLabelText("Sets"));
   await user.type(screen.getByLabelText("Sets"), "4");
   expect(leavingIsBlocked()).toBe(true);
@@ -131,6 +127,7 @@ test("a failed edit can be tried again and still asks about unsaved changes", as
   const user = userEvent.setup();
   fetchMock.mockImplementation(() => Promise.resolve(persistenceFailure()));
   renderEditor();
+  openDraftRow("Barbell Bench Press");
   await user.clear(screen.getByLabelText("Sets"));
   await user.type(screen.getByLabelText("Sets"), "4");
   await user.click(screen.getByRole("button", { name: "Save changes" }));

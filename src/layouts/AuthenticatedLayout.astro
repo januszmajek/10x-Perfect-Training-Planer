@@ -26,15 +26,15 @@ const navigation = [
 ];
 ---
 
-<Layout title={title}>
-  <div class="bg-cosmic min-h-screen text-white sm:flex">
-    <header class="border-b border-white/10 bg-slate-950/60 backdrop-blur-xl sm:hidden">
-      <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
-        <div class="mr-auto flex items-center gap-3">
+<Layout title={title} scene="day">
+  <div class="min-h-dvh sm:flex">
+    <header class="sm:hidden" style="padding-top: env(safe-area-inset-top)">
+      <div class="mx-auto flex max-w-5xl items-center justify-between px-2 py-1.5">
+        <div class="mr-auto flex items-center gap-1">
           <MobileNavigation currentPath={Astro.url.pathname} navigation={navigation} locale={locale} client:load />
           <a
             href="/dashboard"
-            class="inline-flex rounded-sm text-xl font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-purple-300"
+            class="text-muted-foreground focus-visible:outline-ring inline-flex rounded-sm text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-4"
           >
             Perfect Training Planner
           </a>
@@ -44,7 +44,7 @@ const navigation = [
 
     <SidebarNavigation currentPath={Astro.url.pathname} locale={locale} />
 
-    <main class="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">
+    <main class="mx-auto w-full max-w-5xl px-4 pt-3 sm:px-8 sm:pt-12">
       <slot />
     </main>
 

@@ -23,6 +23,7 @@ const PAGE_READS = {
       loadAiExercisePreferences(client, userId),
     ]),
   "/workouts/edit": (client: ReadClient, userId: string) => loadWorkoutBuilderData(client, userId),
+  "/workouts/session": (client: ReadClient, userId: string) => loadWorkoutBuilderData(client, userId),
   "/history": (client: ReadClient, userId: string, url: URL) =>
     loadHistoryWithMuscleOptions(client, userId, url.searchParams, false),
 };

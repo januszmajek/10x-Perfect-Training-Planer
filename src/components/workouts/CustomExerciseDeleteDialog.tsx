@@ -91,7 +91,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
       ref={dialogRef}
       aria-labelledby="delete-exercise-title"
       aria-describedby="delete-exercise-description"
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
+      className="border-border bg-popover text-foreground backdrop:bg-scrim m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border p-5"
       onKeyDown={(event) => {
         if (event.key === "Escape" && deletingRef.current) event.preventDefault();
       }}
@@ -108,15 +108,15 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
       <h2 id="delete-exercise-title" className="text-xl font-bold wrap-break-word">
         {text.title(exercise.name)}
       </h2>
-      <div id="delete-exercise-description" className="mt-3 space-y-2 text-sm leading-6 text-blue-100/70">
+      <div id="delete-exercise-description" className="text-muted-foreground mt-3 space-y-2 text-sm leading-6">
         <p>{text.description}</p>
         {draftMessage && <p>{draftMessage}</p>}
       </div>
       {failure && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm">
-          <p className="text-red-100">{text.errors[failure.key]}</p>
+        <div role="alert" className="border-destructive/35 bg-destructive/8 mt-4 rounded-xl border px-4 py-3 text-sm">
+          <p className="text-destructive">{text.errors[failure.key]}</p>
           {failure.requestId && (
-            <p className="mt-1 text-xs text-red-100/70">
+            <p className="text-destructive mt-1 text-xs">
               {messages.supportRequestId} {failure.requestId}
             </p>
           )}
@@ -128,7 +128,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
           type="button"
           disabled={deleting}
           onClick={onClose}
-          className="min-h-11 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45"
+          className="border-border min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
         >
           {commonMessages[locale].cancel}
         </button>
@@ -137,7 +137,7 @@ export default function CustomExerciseDeleteDialog({ exercise, draftEffect, onDe
           type="button"
           disabled={deleting}
           onClick={() => void confirm()}
-          className="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
+          className="bg-destructive text-destructive-foreground min-h-11 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-45"
         >
           {deleting ? text.deleting : text.confirm}
         </button>

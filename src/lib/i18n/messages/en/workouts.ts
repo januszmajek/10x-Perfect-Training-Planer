@@ -110,14 +110,13 @@ const customExerciseErrors: Record<CustomExerciseErrorCode | "retry" | "maybeSav
 export const workouts = {
   builderPage: {
     title: "Workout builder | Perfect Training Planner",
-    heading: "Workout Builder",
+    heading: "Next workout",
     loadFailedHeading: "The workout builder could not be loaded",
     loadFailedText: "Your existing plan was not changed. Refresh the page to try again or return to the dashboard.",
   },
   editorPage: {
     title: "Edit planned workout | Perfect Training Planner",
     heading: "Edit your workout",
-    description: "Update your exercise order and prescriptions. Changes are saved only when you choose Save changes.",
     loadFailedHeading: "Your planned workout could not be loaded",
     loadFailedText: "No workout data was changed. Retry loading the editor or return to your dashboard.",
   },
@@ -206,9 +205,9 @@ export const workouts = {
     searchLabel: "Search by name",
     searchPlaceholder: "e.g. squat",
     muscles: "Muscles",
-    musclesSelected: (count: number) => `Muscles (${count} selected)`,
+    musclesSelected: (count: number) => (count === 0 ? "Muscles" : `Muscles (${count} selected)`),
     equipment: "Equipment",
-    equipmentSelected: (count: number) => `Equipment (${count} selected)`,
+    equipmentSelected: (count: number) => (count === 0 ? "Equipment" : `Equipment (${count} selected)`),
   },
   catalogue: {
     heading: "Find Exercises",
@@ -229,9 +228,12 @@ export const workouts = {
     listLabel: "Filtered exercise catalogue",
     groups: { ready: "Ready to go", recovering: "Muscles need recovery" },
     noMatches: "No exercises match these filters",
+    sameMuscles: "Same muscles",
+    otherMuscles: "Other exercises",
   },
   card: {
     custom: "Custom",
+    recovering: "recovering",
     muscleGroups: (name: string) => `${name} muscle groups`,
     remainingHours: (hours: number) => `${hours}h`,
     recoveryRemaining: (hours: number) => `${hours} hour${hours === 1 ? "" : "s"} of recovery time remaining`,
@@ -250,6 +252,11 @@ export const workouts = {
     delete: (name: string) => `Delete ${name}`,
   },
   draft: {
+    addExercise: "Add exercise",
+    start: "Start workout",
+    showPlan: "Show my plan",
+    inPlan: (count: number) => (count === 1 ? "1 exercise in your plan" : `${count} exercises in your plan`),
+    chooseMyself: "Choose exercises myself",
     heading: "Your Exercise Order",
     replacing: (name: string) => `Replacing ${name}. Choose an available catalogue exercise.`,
     replacingUnnamed: "Replacing this exercise. Choose an available catalogue exercise.",

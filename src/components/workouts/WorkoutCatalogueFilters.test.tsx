@@ -15,7 +15,6 @@ function renderFilters(active = true) {
 
     return (
       <WorkoutCatalogueFilters
-        open
         active={active}
         search={search}
         selectedMuscles={selectedMuscles}
@@ -25,7 +24,6 @@ function renderFilters(active = true) {
           ["triceps", "Triceps"],
         ]}
         equipment={["barbell", "cable"]}
-        onClose={callbacks.onClose}
         onReset={() => {
           callbacks.onReset();
           setSearch("");
@@ -75,17 +73,8 @@ test("reflects controlled filters and sends visible interactions to their callba
   expect(search.value).toBe("");
 });
 
-test("keeps Reset visible but disabled without active filters and exposes both visible close controls", async () => {
-  const user = userEvent.setup();
-  const callbacks = renderFilters(false);
-
-  expect(screen.getByRole("button", { name: "Reset filters" }).disabled).toBe(true);
-  expect(screen.getAllByRole("button", { name: "Close filters" })).toHaveLength(2);
-
-  for (const control of screen.getAllByRole("button", { name: "Close filters" })) {
-    await user.click(control);
-  }
-
-  expect(callbacks.onClose).toHaveBeenCalledTimes(2);
+test("offers Reset only when a filter is active", () => {
+  renderFilters(false);
+  expect(screen.queryByRole("button", { name: "Reset filters" })).toBeNull();
 });
 import { useState } from "react";

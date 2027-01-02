@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
-import { CheckCircle2, LoaderCircle, Trash2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { LocaleProvider } from "@/components/i18n";
 import { formatDate } from "@/lib/i18n/format";
@@ -19,6 +19,10 @@ import {
   type CompletionEvent,
   type CompletionState,
 } from "@/lib/planned-workout-completion";
+import { useStoredSession } from "@/components/hooks/useStoredSession";
+import { sessionMessages } from "@/lib/i18n/messages/session";
+import { currentItem, forgetSession } from "@/lib/workout-session";
+import { cn } from "@/lib/utils";
 import { openDashboard } from "@/lib/open-dashboard";
 import {
   classifyCompletionReconciliation,
@@ -88,6 +92,11 @@ function formatCreatedAt(value: string, locale: Locale): string {
 
 export default function PlannedWorkoutSummary({ plan, locale }: Props) {
   const text = planMessages[locale];
+  const sessionText = sessionMessages[locale].dashboard;
+  const session = useStoredSession(plan.id);
+  const marked = session?.items.filter(({ status }) => status !== "todo").length ?? 0;
+  const quiet =
+    "press inline-flex min-h-11 items-center rounded-lg text-sm font-medium disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45";
   const [completionState, setCompletionState] = useState<CompletionState>(IDLE_COMPLETION_STATE);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -438,102 +447,129 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             : ""}
       </p>
 
-      <div className={`planned-workout-transition ${completionState.kind !== "idle" ? "is-collapsed" : ""}`}>
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-7">
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+      <div className={cn("planned-workout-transition", completionState.kind !== "idle" && "is-collapsed")}>
+        <section className="flex min-h-[calc(100dvh-5rem)] flex-col sm:min-h-0">
+          {marked > 0 && session ? (
+            <div className="pt-[12vh] sm:pt-0">
+              <p className="text-muted-foreground">
+                {sessionText.inProgress} · {sessionText.marked(marked, session.items.length)}
+              </p>
+              <h2 className="mt-2 text-4xl/[1.05] font-medium tracking-tight text-balance wrap-break-word">
+                {plan.exercises.find(({ exerciseId }) => exerciseId === currentItem(session)?.exerciseId)?.name ??
+                  text.origin[plan.origin]}
+              </h2>
+            </div>
+          ) : (
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-white">{text.origin[plan.origin]}</h2>
-              <p className="mt-2 text-sm text-blue-100/60">
+              <h2 className="text-4xl leading-none font-medium tracking-tight text-balance">
+                {text.origin[plan.origin]}
+              </h2>
+              <p className="text-muted-foreground mt-3">
                 {text.created} <time dateTime={plan.createdAt}>{formatCreatedAt(plan.createdAt, locale)}</time>
               </p>
             </div>
-
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-              <button
-                ref={markDoneRef}
-                type="button"
-                disabled={mutationsLocked}
-                onClick={() => {
-                  setError(null);
-                  setRequestId(null);
-                  dispatchCompletion({ type: "start", now: Date.now() });
-                }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <CheckCircle2 aria-hidden="true" className="size-4" />
-                {text.markDone}
-              </button>
-              <a
-                href="/workouts/edit"
-                aria-disabled={mutationsLocked}
-                tabIndex={mutationsLocked ? -1 : undefined}
-                onClick={(event) => {
-                  if (mutationsLocked) event.preventDefault();
-                }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
-              >
-                {text.editWorkout}
-              </a>
-              <a
-                href="/workouts/new"
-                aria-disabled={mutationsLocked}
-                tabIndex={mutationsLocked ? -1 : undefined}
-                onClick={(event) => {
-                  if (mutationsLocked) event.preventDefault();
-                }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
-              >
-                {text.buildReplacement}
-              </a>
-              <button
-                type="button"
-                disabled={mutationsLocked}
-                onClick={() => {
-                  setError(null);
-                  setRequestId(null);
-                  setConfirmingDelete(true);
-                }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Trash2 aria-hidden="true" className="size-4" />
-                {text.deleteWorkout}
-              </button>
-            </div>
-          </div>
-
-          {errorText && (
-            <div
-              role="alert"
-              className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
-            >
-              {errorText}
-              {requestId && (
-                <span className="mt-1 block text-xs text-red-100/70">
-                  {text.supportRequestId} {requestId}
-                </span>
-              )}
-            </div>
           )}
 
-          <ol className="mt-5 space-y-3" aria-label={text.exerciseListLabel}>
-            {plan.exercises.map((exercise, index) => (
-              <li
-                key={exercise.exerciseId}
-                className="flex min-w-0 gap-3 rounded-xl border border-white/10 bg-black/15 p-4"
+          {/* During a workout the plan on this device is the true one. It is one tap away, behind the button. */}
+          {marked === 0 && (
+            <ol className="mt-5" aria-label={text.exerciseListLabel}>
+              {plan.exercises.map((exercise) => (
+                <li key={exercise.exerciseId} className="border-border border-b py-3">
+                  <p className="text-lg leading-snug font-medium wrap-break-word">{exercise.name}</p>
+                  <p className="text-muted-foreground text-sm tabular-nums">
+                    {text.prescription(exercise.sets, exercise.reps)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <div className="mt-3 flex flex-wrap gap-x-6">
+            {marked > 0 ? (
+              <button
+                type="button"
+                disabled={mutationsLocked}
+                onClick={forgetSession}
+                className={cn(quiet, "text-primary")}
               >
-                <span
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-sm font-semibold text-purple-100"
-                  aria-hidden="true"
+                {sessionText.startOver}
+              </button>
+            ) : (
+              <>
+                <a
+                  href="/workouts/edit"
+                  aria-disabled={mutationsLocked}
+                  tabIndex={mutationsLocked ? -1 : undefined}
+                  onClick={(event) => {
+                    if (mutationsLocked) event.preventDefault();
+                  }}
+                  className={cn(quiet, "text-primary")}
                 >
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-semibold break-words text-white">{exercise.name}</p>
-                  <p className="mt-1 text-sm text-blue-100/65">{text.prescription(exercise.sets, exercise.reps)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+                  {text.editWorkout}
+                </a>
+                <button
+                  ref={markDoneRef}
+                  type="button"
+                  disabled={mutationsLocked}
+                  onClick={() => {
+                    setError(null);
+                    setRequestId(null);
+                    dispatchCompletion({ type: "start", now: Date.now() });
+                  }}
+                  className={cn(quiet, "text-primary")}
+                >
+                  {text.markDone}
+                </button>
+                <a
+                  href="/workouts/new"
+                  aria-disabled={mutationsLocked}
+                  tabIndex={mutationsLocked ? -1 : undefined}
+                  onClick={(event) => {
+                    if (mutationsLocked) event.preventDefault();
+                  }}
+                  className={cn(quiet, "text-primary")}
+                >
+                  {text.buildReplacement}
+                </a>
+              </>
+            )}
+            <button
+              type="button"
+              disabled={mutationsLocked}
+              onClick={() => {
+                setError(null);
+                setRequestId(null);
+                setConfirmingDelete(true);
+              }}
+              className={cn(quiet, "text-destructive")}
+            >
+              {text.deleteWorkout}
+            </button>
+          </div>
+
+          <div className="bg-background sticky bottom-0 z-10 -mx-4 mt-auto px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {errorText && (
+              <div role="alert" className="text-destructive mb-3 text-sm leading-snug">
+                {errorText}
+                {requestId && (
+                  <span className="mt-1 block text-xs">
+                    {text.supportRequestId} {requestId}
+                  </span>
+                )}
+              </div>
+            )}
+            <a
+              href="/workouts/session"
+              aria-disabled={mutationsLocked}
+              tabIndex={mutationsLocked ? -1 : undefined}
+              onClick={(event) => {
+                if (mutationsLocked) event.preventDefault();
+              }}
+              className="press bg-primary text-primary-foreground flex min-h-18 items-center justify-center rounded-3xl px-5 text-xl font-semibold"
+            >
+              {marked > 0 ? sessionText.resume : sessionText.start}
+            </a>
+          </div>
         </section>
       </div>
 
@@ -548,23 +584,23 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
         onClose={() => {
           setConfirmingDelete(false);
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
+        className="border-border bg-popover text-foreground backdrop:bg-scrim m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border p-5"
       >
-        <p className="text-sm font-medium tracking-wide text-red-200 uppercase">{text.deleteDialog.eyebrow}</p>
+        <p className="text-destructive text-sm font-medium tracking-wide uppercase">{text.deleteDialog.eyebrow}</p>
         <h2 id="delete-workout-title" className="mt-2 text-2xl font-bold">
           {text.deleteDialog.title[plan.origin]}
         </h2>
-        <p id="delete-workout-description" className="mt-3 text-sm leading-6 text-blue-100/70">
+        <p id="delete-workout-description" className="text-muted-foreground mt-3 text-sm leading-6">
           {text.deleteDialog.description(plan.exercises.length)}
         </p>
         {errorText && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
+            className="border-destructive/35 bg-destructive/8 text-destructive mt-4 rounded-xl border px-4 py-3 text-sm"
           >
             {errorText}
             {requestId && (
-              <span className="mt-1 block text-xs text-red-100/70">
+              <span className="text-destructive mt-1 block text-xs">
                 {text.supportRequestId} {requestId}
               </span>
             )}
@@ -577,7 +613,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             onClick={() => {
               void handleDelete();
             }}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
+            className="bg-destructive text-destructive-foreground inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
             {deleting && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
             {deleting ? text.deleteDialog.deleting : text.deleteDialog.confirm}
@@ -588,7 +624,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             onClick={() => {
               setConfirmingDelete(false);
             }}
-            className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
+            className="border-border text-foreground min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
             {text.deleteDialog.cancel}
           </button>

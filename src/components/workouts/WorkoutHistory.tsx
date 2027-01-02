@@ -115,17 +115,20 @@ function ErrorMessage({
 }) {
   const text = historyMessages[useLocale()];
   return (
-    <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+    <div
+      role="alert"
+      className="border-destructive/35 bg-destructive/8 text-destructive rounded-xl border px-4 py-3 text-sm"
+    >
       <p>{text.failures[failure.key]}</p>
       {failure.requestId && (
-        <p className="mt-1 text-xs text-red-100/70">
+        <p className="text-destructive mt-1 text-xs">
           {text.supportRequestId} {failure.requestId}
         </p>
       )}
       <button
         type="button"
         onClick={onRetry}
-        className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-red-100/30 px-3 py-2 text-sm font-semibold text-red-50 transition-colors hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
+        className="border-destructive/35 text-destructive hover:bg-destructive/8 focus-visible:outline-ring mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {retryLabel}
       </button>
@@ -462,15 +465,15 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
   function muscleFacet(options: MuscleOption[]) {
     const count = options.filter((option) => selectedMuscles.includes(option.code)).length;
     return (
-      <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
-        <summary className="cursor-pointer text-sm font-semibold text-white">
+      <details className="border-border bg-background mt-4 rounded-xl border p-4">
+        <summary className="text-foreground cursor-pointer text-sm font-semibold">
           {text.filters.musclesSelected(count)}
         </summary>
         <div className="mt-3 grid gap-2">
           {options.map((muscle) => {
             const selected = selectedMuscles.includes(muscle.code);
             return (
-              <label key={muscle.code} className="flex min-h-11 items-center gap-3 text-sm text-blue-100/80">
+              <label key={muscle.code} className="text-muted-foreground flex min-h-11 items-center gap-3 text-sm">
                 <input
                   type="checkbox"
                   checked={selected}
@@ -480,7 +483,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                       : [...selectedMuscles, muscle.code].sort();
                     scheduleReplacement(dateRange, next, true);
                   }}
-                  className="size-4 accent-purple-500"
+                  className="accent-primary size-4"
                 />
                 {muscle.name}
               </label>
@@ -496,7 +499,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
       {filtersOpen && (
         <button
           aria-label={text.filters.close}
-          className="fixed inset-0 z-[100] bg-black/60 lg:hidden"
+          className="bg-scrim fixed inset-0 z-[100] lg:hidden"
           onClick={() => {
             setFiltersOpen(false);
           }}
@@ -504,20 +507,20 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
       )}
       <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
         <aside
-          className={`fixed inset-y-0 z-[110] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-r-xl border border-white/10 bg-slate-950 p-4 shadow-2xl transition-[left] duration-300 lg:static lg:left-auto lg:w-auto lg:overflow-visible lg:rounded-xl lg:bg-black/15 lg:p-5 lg:shadow-none ${filtersOpen ? "left-0" : "-left-full"}`}
+          className={`border-border bg-popover lg:bg-background/60 fixed inset-y-0 z-[110] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-r-xl border p-4 transition-[left] duration-300 lg:static lg:left-auto lg:w-auto lg:overflow-visible lg:rounded-xl lg:p-5 lg:shadow-none ${filtersOpen ? "left-0" : "-left-full"}`}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="border-border flex items-center justify-between gap-3 border-b pb-4">
             <button
               type="button"
               aria-label={text.filters.close}
               onClick={() => {
                 setFiltersOpen(false);
               }}
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-white/15 text-blue-50 lg:hidden"
+              className="border-border text-foreground inline-flex size-10 items-center justify-center rounded-lg border lg:hidden"
             >
               <ArrowLeft aria-hidden="true" className="size-5" />
             </button>
-            <h2 className="mr-auto text-xl font-bold text-white">{text.filters.heading}</h2>
+            <h2 className="text-foreground mr-auto text-xl font-bold">{text.filters.heading}</h2>
             <button
               ref={clearFiltersRef}
               type="button"
@@ -526,18 +529,18 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                 scheduleReplacement(null, [], true, []);
                 window.requestAnimationFrame(() => clearFiltersRef.current?.focus());
               }}
-              className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-white/15 px-2 py-1 text-xs font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-45"
+              className="border-border text-foreground hover:bg-muted focus-visible:outline-ring inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {text.filters.reset}
             </button>
           </div>
 
-          <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-white">{text.filters.date}</summary>
+          <details className="border-border bg-background mt-4 rounded-xl border p-4">
+            <summary className="text-foreground cursor-pointer text-sm font-semibold">{text.filters.date}</summary>
             <fieldset className="mt-4 grid gap-2">
               <legend className="sr-only">{text.filters.dateRange}</legend>
               {(["all", "7d", "30d", "90d"] as const).map((preset) => (
-                <label key={preset} className="flex min-h-10 items-center gap-3 text-sm text-blue-100/80">
+                <label key={preset} className="text-muted-foreground flex min-h-10 items-center gap-3 text-sm">
                   <input
                     type="radio"
                     name="history-date-preset"
@@ -546,18 +549,18 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                       setSelectedPreset(preset);
                       scheduleReplacement(historyPresetRange(preset), selectedMuscles, true);
                     }}
-                    className="size-4 accent-purple-500"
+                    className="accent-primary size-4"
                   />
                   {text.filters.presets[preset]}
                 </label>
               ))}
             </fieldset>
-            <div className="mt-4 grid gap-3 border-t border-white/10 pt-4">
+            <div className="border-border mt-4 grid gap-3 border-t pt-4">
               <div>
-                <label htmlFor="history-start-date" className="text-sm font-medium text-blue-50">
+                <label htmlFor="history-start-date" className="text-foreground text-sm font-medium">
                   {text.filters.startDate}
                 </label>
-                <div className="relative mt-2 text-white">
+                <div className="text-foreground relative mt-2">
                   <input
                     ref={startDateRef}
                     id="history-start-date"
@@ -570,7 +573,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                       setSelectedPreset("custom");
                       scheduleReplacement({ start: event.target.value, end: dateRange?.end ?? "" }, selectedMuscles);
                     }}
-                    className="calendar-date-input min-h-11 w-full rounded-lg border border-white/15 bg-black/20 py-2 pr-10 pl-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+                    className="calendar-date-input border-border bg-background/60 text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border py-2 pr-10 pl-3 focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
                   <button
                     type="button"
@@ -578,17 +581,17 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                     onClick={() => {
                       openDatePicker(startDateRef.current);
                     }}
-                    className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-current focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-purple-300"
+                    className="focus-visible:outline-ring absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-current focus-visible:outline-2 focus-visible:outline-offset-1"
                   >
                     <CalendarDays aria-hidden="true" className="size-4" />
                   </button>
                 </div>
               </div>
               <div>
-                <label htmlFor="history-end-date" className="text-sm font-medium text-blue-50">
+                <label htmlFor="history-end-date" className="text-foreground text-sm font-medium">
                   {text.filters.endDate}
                 </label>
-                <div className="relative mt-2 text-white">
+                <div className="text-foreground relative mt-2">
                   <input
                     ref={endDateRef}
                     id="history-end-date"
@@ -601,7 +604,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                       setSelectedPreset("custom");
                       scheduleReplacement({ start: dateRange?.start ?? "", end: event.target.value }, selectedMuscles);
                     }}
-                    className="calendar-date-input min-h-11 w-full rounded-lg border border-white/15 bg-black/20 py-2 pr-10 pl-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+                    className="calendar-date-input border-border bg-background/60 text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border py-2 pr-10 pl-3 focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
                   <button
                     type="button"
@@ -609,7 +612,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                     onClick={() => {
                       openDatePicker(endDateRef.current);
                     }}
-                    className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-current focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-purple-300"
+                    className="focus-visible:outline-ring absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-current focus-visible:outline-2 focus-visible:outline-offset-1"
                   >
                     <CalendarDays aria-hidden="true" className="size-4" />
                   </button>
@@ -620,13 +623,13 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
 
           {muscleFacet(muscles)}
 
-          <details className="mt-4 rounded-xl border border-white/10 bg-slate-950/25 p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-white">
+          <details className="border-border bg-background mt-4 rounded-xl border p-4">
+            <summary className="text-foreground cursor-pointer text-sm font-semibold">
               {text.filters.equipmentSelected(selectedEquipment.length)}
             </summary>
             <div className="mt-3 grid gap-2">
               {HISTORY_EQUIPMENT_OPTIONS.map((equipment) => (
-                <label key={equipment} className="flex min-h-11 items-center gap-3 text-sm text-blue-100/80">
+                <label key={equipment} className="text-muted-foreground flex min-h-11 items-center gap-3 text-sm">
                   <input
                     type="checkbox"
                     checked={selectedEquipment.includes(equipment)}
@@ -636,7 +639,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                         : [...selectedEquipment, equipment];
                       scheduleReplacement(dateRange, selectedMuscles, true, next);
                     }}
-                    className="size-4 accent-purple-500"
+                    className="accent-primary size-4"
                   />
                   {equipmentLabels[equipment]}
                 </label>
@@ -645,7 +648,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
           </details>
 
           {filtersActive && (
-            <p className="mt-4 text-sm text-blue-100/70">
+            <p className="text-muted-foreground mt-4 text-sm">
               {text.filters.active(
                 [
                   ...visibleMuscles,
@@ -664,7 +667,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
             onClick={() => {
               setFiltersOpen(true);
             }}
-            className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 lg:hidden"
+            className="border-border text-foreground mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold lg:hidden"
           >
             <SlidersHorizontal aria-hidden="true" className="size-4" /> {text.filters.open}
           </button>
@@ -687,21 +690,23 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
           )}
 
           <div className="mt-5 flex items-baseline justify-between gap-3">
-            <p className="text-sm text-blue-100/65">
+            <p className="text-muted-foreground text-sm">
               {isReplacing ? text.status.updating : text.status.shown(page.entries.length)}
             </p>
           </div>
 
           {page.entries.length === 0 && !isReplacing ? (
-            <div className="mt-5 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
-              <p className="font-semibold text-white">{initialView ? text.empty.heading : text.noMatches.heading}</p>
-              <p className="mt-2 text-sm leading-6 text-blue-100/65">
+            <div className="border-border mt-5 rounded-xl border border-dashed px-4 py-8 text-center">
+              <p className="text-foreground font-semibold">
+                {initialView ? text.empty.heading : text.noMatches.heading}
+              </p>
+              <p className="text-muted-foreground mt-2 text-sm leading-6">
                 {initialView ? text.empty.text : text.noMatches.text}
               </p>
               {initialView ? (
                 <a
                   href="/dashboard"
-                  className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+                  className="bg-primary text-primary-foreground hover:bg-primary focus-visible:outline-ring mt-5 inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {text.empty.goToDashboard}
                 </a>
@@ -712,7 +717,7 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
                     scheduleReplacement(null, [], true);
                     window.requestAnimationFrame(() => clearFiltersRef.current?.focus());
                   }}
-                  className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+                  className="border-border text-foreground hover:bg-muted focus-visible:outline-ring mt-5 inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   {text.noMatches.clear}
                 </button>
@@ -736,23 +741,23 @@ function HistoryView({ initialFilters, initialPage, muscleOptions }: Omit<Props,
               {appendFailure && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
+                  className="border-destructive/35 bg-destructive/8 text-destructive rounded-xl border px-4 py-3 text-sm"
                 >
                   <p>{text.failures[appendFailure.key]}</p>
                   {appendFailure.requestId && (
-                    <p className="mt-1 text-xs text-red-100/70">
+                    <p className="text-destructive mt-1 text-xs">
                       {text.supportRequestId} {appendFailure.requestId}
                     </p>
                   )}
-                  <p className="mt-2 text-xs text-red-100/70">{text.scrollToRetry}</p>
+                  <p className="text-destructive mt-2 text-xs">{text.scrollToRetry}</p>
                 </div>
               )}
               {page.nextCursor && <div ref={sentinelRef} aria-hidden="true" className="mt-3 h-px" />}
               {isAppending && (
-                <div className="mt-3 flex items-center gap-2 text-sm text-blue-100/70">
+                <div className="text-muted-foreground mt-3 flex items-center gap-2 text-sm">
                   <span
                     aria-hidden="true"
-                    className="size-4 animate-spin rounded-full border-2 border-purple-200/30 border-t-purple-200"
+                    className="border-primary/40 border-t-primary size-4 animate-spin rounded-full border-2"
                   />
                   {text.status.loadingMore}
                 </div>

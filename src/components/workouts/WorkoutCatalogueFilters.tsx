@@ -1,18 +1,16 @@
-import { ArrowLeft, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useLocale } from "@/components/i18n";
 import { commonMessages } from "@/lib/i18n/messages/common";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import type { EquipmentType } from "@/lib/manual-workout-builder";
 
 interface Props {
-  open: boolean;
   active: boolean;
   search: string;
   selectedMuscles: string[];
   selectedEquipment: EquipmentType[];
   muscles: [string, string][];
   equipment: EquipmentType[];
-  onClose: () => void;
   onReset: () => void;
   onSearchChange: (value: string) => void;
   onToggleMuscle: (code: string) => void;
@@ -33,21 +31,21 @@ function OptionGroup({
   onToggle: (value: string) => void;
 }) {
   return (
-    <details className="rounded-xl border border-white/10 bg-black/10 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-white">
+    <details className="bg-background/60 rounded-2xl px-4 open:col-span-2 open:pb-3">
+      <summary className="text-foreground flex min-h-11 cursor-pointer items-center text-sm font-medium">
         {summary(options.filter(([value]) => selected.includes(value)).length)}
       </summary>
       <fieldset>
         <legend className="sr-only">{label}</legend>
         {options.map(([value, name]) => (
-          <label key={value} className="mt-2 flex min-h-10 items-center gap-3 text-sm text-blue-100/75">
+          <label key={value} className="text-muted-foreground flex min-h-11 items-center gap-3 text-sm">
             <input
               type="checkbox"
               checked={selected.includes(value)}
               onChange={() => {
                 onToggle(value);
               }}
-              className="size-4 accent-purple-500"
+              className="accent-primary size-5"
             />
             {name}
           </label>
@@ -58,14 +56,12 @@ function OptionGroup({
 }
 
 export default function WorkoutCatalogueFilters({
-  open,
   active,
   search,
   selectedMuscles,
   selectedEquipment,
   muscles,
   equipment,
-  onClose,
   onReset,
   onSearchChange,
   onToggleMuscle,
@@ -75,70 +71,52 @@ export default function WorkoutCatalogueFilters({
   const text = workoutsMessages[locale].filters;
 
   return (
-    <>
-      {open && (
-        <button aria-label={text.close} className="fixed inset-0 z-[100] bg-black/60 lg:hidden" onClick={onClose} />
+    <div className="grid gap-2">
+      <label className="relative block">
+        <span className="sr-only">{text.searchLabel}</span>
+        <Search
+          aria-hidden="true"
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
+        />
+        <input
+          type="search"
+          value={search}
+          autoComplete="off"
+          enterKeyHint="search"
+          onChange={(event) => {
+            onSearchChange(event.target.value);
+          }}
+          className="bg-secondary text-foreground placeholder:text-muted-foreground min-h-12 w-full rounded-2xl pr-4 pl-12 text-base"
+          placeholder={text.searchPlaceholder}
+        />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <OptionGroup
+          label={text.muscles}
+          summary={text.musclesSelected}
+          options={muscles}
+          selected={selectedMuscles}
+          onToggle={onToggleMuscle}
+        />
+        <OptionGroup
+          label={text.equipment}
+          summary={text.equipmentSelected}
+          options={equipment.map((value) => [value, commonMessages[locale].equipment[value]])}
+          selected={selectedEquipment}
+          onToggle={(value) => {
+            onToggleEquipment(value as EquipmentType);
+          }}
+        />
+      </div>
+      {active && (
+        <button
+          type="button"
+          onClick={onReset}
+          className="press text-primary min-h-11 justify-self-start rounded-lg text-sm font-medium"
+        >
+          {text.reset}
+        </button>
       )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-[110] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-r-2xl border border-white/10 bg-slate-950 p-4 shadow-2xl transition-transform duration-300 lg:static lg:w-auto lg:translate-x-0 lg:overflow-visible lg:rounded-2xl lg:bg-white/5 lg:p-6 lg:shadow-none ${open ? "translate-x-0" : "-translate-x-full"}`}
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-          <button
-            type="button"
-            aria-label={text.close}
-            onClick={onClose}
-            className="inline-flex size-10 items-center justify-center rounded-lg border border-white/15 text-blue-50 lg:hidden"
-          >
-            <ArrowLeft aria-hidden="true" className="size-5" />
-          </button>
-          <h2 className="mr-auto text-xl font-bold text-white">{text.heading}</h2>
-          <button
-            type="button"
-            disabled={!active}
-            onClick={onReset}
-            className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-white/15 px-2 py-1 text-xs font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {text.reset}
-          </button>
-        </div>
-        <label htmlFor="exercise-search" className="mt-4 block text-sm font-medium text-blue-50">
-          {text.searchLabel}
-        </label>
-        <div className="relative mt-2">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/35"
-          />
-          <input
-            id="exercise-search"
-            type="search"
-            value={search}
-            onChange={(event) => {
-              onSearchChange(event.target.value);
-            }}
-            className="min-h-11 w-full rounded-lg border border-white/15 bg-black/20 py-2 pr-3 pl-10 text-white"
-            placeholder={text.searchPlaceholder}
-          />
-        </div>
-        <div className="mt-4 grid gap-4">
-          <OptionGroup
-            label={text.muscles}
-            summary={text.musclesSelected}
-            options={muscles}
-            selected={selectedMuscles}
-            onToggle={onToggleMuscle}
-          />
-          <OptionGroup
-            label={text.equipment}
-            summary={text.equipmentSelected}
-            options={equipment.map((value) => [value, commonMessages[locale].equipment[value]])}
-            selected={selectedEquipment}
-            onToggle={(value) => {
-              onToggleEquipment(value as EquipmentType);
-            }}
-          />
-        </div>
-      </aside>
-    </>
+    </div>
   );
 }

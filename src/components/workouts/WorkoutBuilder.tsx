@@ -38,7 +38,8 @@ import {
   type CatalogueExercise,
   type ManualWorkoutDraftItem,
 } from "@/lib/manual-workout-builder";
-import { openDashboard } from "@/lib/open-dashboard";
+import { cn } from "@/lib/utils";
+import { openDashboard, openSession } from "@/lib/open-dashboard";
 import { PLANNED_WORKOUT_API_PATH, parseCurrentPlanResponse } from "@/lib/planned-workout-client";
 import { resolvePlannedWorkoutConflict } from "@/lib/planned-workout-conflict";
 import type { CurrentPlannedWorkout } from "@/lib/planned-workouts";
@@ -113,6 +114,7 @@ export default function WorkoutBuilder({
   const [saveError, setSaveError] = useState<SaveErrorKey | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [replacementPlan, setReplacementPlan] = useState<CurrentPlannedWorkout | null>(null);
+  const [startAfterSave, setStartAfterSave] = useState(false);
   const [replacementDialogOpen, setReplacementDialogOpen] = useState(false);
   const [reducedConfirmation, setReducedConfirmation] = useState<ReducedConfirmationState | null>(null);
   const [activeProposal, setActiveProposal] = useState<ActiveProposal | null>(null);
@@ -240,7 +242,7 @@ export default function WorkoutBuilder({
     }
   }
 
-  async function submitSave(replaceExisting: boolean, expectedPlan: CurrentPlannedWorkout | null) {
+  async function submitSave(replaceExisting: boolean, expectedPlan: CurrentPlannedWorkout | null, startNow: boolean) {
     if (!draftValid || operationsPending || (replaceExisting && !expectedPlan)) return;
     let saved = false;
     setPending("save");
@@ -271,7 +273,7 @@ export default function WorkoutBuilder({
       });
       if (response.ok) {
         saved = true;
-        void openDashboard();
+        void (startNow ? openSession() : openDashboard());
         return;
       }
       let parsed: AiWorkoutGenerationResponse | null = null;
@@ -299,14 +301,15 @@ export default function WorkoutBuilder({
     }
   }
 
-  function startSave() {
+  function startSave(startNow: boolean) {
     if (!draftValid || operationsPending) return;
+    setStartAfterSave(startNow);
     if (currentPlan) {
       setReplacementPlan(currentPlan);
       setReplacementDialogOpen(true);
       return;
     }
-    void submitSave(false, null);
+    void submitSave(false, null, startNow);
   }
 
   const feedback: AiWorkoutFeedbackControls | undefined =
@@ -314,78 +317,61 @@ export default function WorkoutBuilder({
       ? undefined
       : { preferences: aiPreferences.preferences, onPreferenceChange: aiPreferences.queue.toggle };
 
-  return (
-    <LocaleProvider locale={locale}>
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-white">{aiText.heading}</p>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-blue-100/65">{aiText.description}</p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              {selectionEnabled && (
-                <button
-                  type="button"
-                  disabled={operationsPending}
-                  onClick={() => {
-                    if (allMarked) reroll.clearSelection();
-                    else reroll.markAll(draft);
-                  }}
-                  className="min-h-11 rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {allMarked ? aiText.unmarkAll : aiText.markAll}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={operationsPending || !aiButton.enabled}
-                onClick={() =>
-                  void generateWorkout(
-                    buildAiGenerationCommand({
-                      draft,
-                      selectedIds: reroll.selected,
-                      excludedIds: reroll.excluded,
-                      activeProposal,
-                    }),
-                  )
-                }
-                className="min-h-11 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {pending === "generate" ? aiText.generating : aiButtonLabel}
-              </button>
-            </div>
-          </div>
-          {aiButtonHint && <p className="mt-3 text-sm text-blue-100/70">{aiButtonHint}</p>}
-          {!credentialConfigured && (
-            <p className="mt-4 text-sm text-amber-100">
-              {aiText.keyPrompt(
-                <a key="account" className="underline underline-offset-2" href="/account">
-                  {aiText.accountLink}
-                </a>,
-              )}
+  const generateButton = (className: string) => (
+    <button
+      type="button"
+      disabled={operationsPending || !aiButton.enabled}
+      onClick={() =>
+        void generateWorkout(
+          buildAiGenerationCommand({
+            draft,
+            selectedIds: reroll.selected,
+            excludedIds: reroll.excluded,
+            activeProposal,
+          }),
+        )
+      }
+      className={cn(
+        "press bg-primary text-primary-foreground px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-45",
+        className,
+      )}
+    >
+      {pending === "generate" ? aiText.generating : aiButtonLabel}
+    </button>
+  );
+
+  const aiFeedback = (
+    <>
+      {!credentialConfigured && (
+        <p className="text-muted-foreground text-sm leading-snug">
+          {aiText.keyPrompt(
+            <a key="account" className="text-primary underline underline-offset-4" href="/account">
+              {aiText.accountLink}
+            </a>,
+          )}
+        </p>
+      )}
+      {generationError && (
+        <div role="alert" className="text-caution mt-2 text-sm leading-snug">
+          <p>{aiText.errors[generationError]}</p>
+          {getAiPlannerRecoveryAction(generationError) === "account" && (
+            <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/account">
+              {aiText.goToAccount}
+            </a>
+          )}
+          {requestId && (
+            <p className="mt-1 text-xs">
+              {messages.supportRequestId} {requestId}
             </p>
           )}
-          {generationError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-50"
-            >
-              <p>{aiText.errors[generationError]}</p>
-              {getAiPlannerRecoveryAction(generationError) === "account" && (
-                <a className="mt-2 inline-flex underline underline-offset-2" href="/account">
-                  {aiText.goToAccount}
-                </a>
-              )}
-              {requestId && (
-                <p className="mt-2 text-xs text-amber-100/70">
-                  {messages.supportRequestId} {requestId}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
+        </div>
+      )}
+    </>
+  );
 
+  return (
+    <LocaleProvider locale={locale}>
+      <div>
         <ReducedWorkoutConfirmationDialog
           confirmation={reducedConfirmation}
           pending={operationsPending}
@@ -430,13 +416,76 @@ export default function WorkoutBuilder({
           onExerciseCreated={addExercise}
           onExerciseUpdated={updateExercise}
           onExerciseDeleted={markExerciseDeleted}
-          onSave={startSave}
+          onSave={() => {
+            startSave(false);
+          }}
+          onSaveAndStart={() => {
+            startSave(true);
+          }}
+          start={(openCatalogue) => (
+            <div className="flex min-h-[calc(100dvh-16rem)] flex-col justify-end gap-3 sm:min-h-0 sm:pt-6">
+              {pending === "generate" && (
+                <div aria-hidden="true" className="mb-auto animate-pulse motion-reduce:animate-none">
+                  {[68, 52, 74, 60, 48].map((width) => (
+                    <div key={width} className="border-border flex h-16 items-center border-b">
+                      <span className="bg-muted h-4 rounded-full" style={{ width: `${String(width)}%` }} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* With no key, the manual way leads, and the missing key is only a remark. */}
+              {credentialConfigured && pending !== "generate" && (
+                <p className="text-muted-foreground text-lg leading-snug">{aiText.description}</p>
+              )}
+              {aiFeedback}
+              {credentialConfigured && generateButton("min-h-18 rounded-3xl text-xl")}
+              <button
+                type="button"
+                disabled={operationsPending}
+                onClick={openCatalogue}
+                className={cn(
+                  "press rounded-3xl px-5 font-semibold disabled:opacity-45",
+                  credentialConfigured
+                    ? "bg-secondary text-secondary-foreground min-h-14"
+                    : "bg-primary text-primary-foreground min-h-18 text-xl",
+                )}
+              >
+                {messages.draft.chooseMyself}
+              </button>
+            </div>
+          )}
+          tools={
+            draft.length > 0 && (
+              <section aria-label={aiText.heading} className="border-border mt-3 border-t pt-3 pb-1">
+                {aiButtonHint && <p className="text-muted-foreground text-sm leading-snug">{aiButtonHint}</p>}
+                {aiFeedback}
+                {credentialConfigured && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectionEnabled && (
+                      <button
+                        type="button"
+                        disabled={operationsPending}
+                        onClick={() => {
+                          if (allMarked) reroll.clearSelection();
+                          else reroll.markAll(draft);
+                        }}
+                        className="press bg-secondary min-h-11 rounded-xl px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {allMarked ? aiText.unmarkAll : aiText.markAll}
+                      </button>
+                    )}
+                    {generateButton("min-h-11 rounded-xl text-sm")}
+                  </div>
+                )}
+              </section>
+            )
+          }
           onCancel={() => {
             if (!operationsPending) void openDashboard();
           }}
         />
         {requestId && !generationError && (
-          <p className="text-xs text-red-100/70">
+          <p className="text-destructive text-xs">
             {messages.supportRequestId} {requestId}
           </p>
         )}
@@ -450,7 +499,7 @@ export default function WorkoutBuilder({
             setReplacementDialogOpen(false);
           }}
           onConfirm={(plan) => {
-            void submitSave(true, plan);
+            void submitSave(true, plan, startAfterSave);
           }}
         />
       </div>

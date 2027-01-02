@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WorkoutBuilder from "@/components/workouts/WorkoutBuilder";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
 import { EXERCISE_IDS, recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
+import { openCatalogue } from "@/test/ui/planning";
 
 // Tests run outside Astro, so its client router cannot load here.
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
@@ -56,7 +57,7 @@ afterEach(() => {
 });
 
 function renderBuilder(initialPreferences: Record<string, "liked" | "dont_suggest"> | null = {}) {
-  return render(
+  const view = render(
     <WorkoutBuilder
       locale="en"
       catalogue={recoveryCatalogueExercises}
@@ -66,6 +67,8 @@ function renderBuilder(initialPreferences: Record<string, "liked" | "dont_sugges
       initialPreferences={initialPreferences}
     />,
   );
+  openCatalogue();
+  return view;
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
