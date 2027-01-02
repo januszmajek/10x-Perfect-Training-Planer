@@ -53,7 +53,7 @@ interface Failure {
 /** Without a limit, a request that never ends would lock the dialog and the unsaved workout behind it. */
 const SAVE_TIMEOUT_MS = 15_000;
 
-const FIELD_CLASS = "mt-2 min-h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-white";
+const FIELD_CLASS = "mt-2 min-h-11 w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-ink";
 
 function readFailure(value: unknown): Failure {
   if (typeof value !== "object" || value === null) return { message: { error: "retry" }, requestId: null };
@@ -84,7 +84,7 @@ function MuscleGroupField({
 }) {
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-white">{legend}</legend>
+      <legend className="text-ink text-sm font-semibold">{legend}</legend>
       <div className="mt-1 grid grid-cols-2 gap-x-3 sm:grid-cols-3">
         {muscles.map(([code, name]) => {
           const disabled = unavailable?.includes(code) ?? false;
@@ -92,7 +92,7 @@ function MuscleGroupField({
             <label
               key={code}
               className={cn(
-                "flex min-h-11 cursor-pointer items-center gap-2 text-sm text-blue-100/85",
+                "text-ink/70 flex min-h-11 cursor-pointer items-center gap-2 text-sm",
                 disabled && "cursor-not-allowed opacity-45",
               )}
             >
@@ -103,7 +103,7 @@ function MuscleGroupField({
                 onChange={() => {
                   onToggle(code);
                 }}
-                className="size-5 shrink-0 accent-purple-500"
+                className="accent-track size-5 shrink-0"
               />
               {name}
             </label>
@@ -127,13 +127,13 @@ function MovementField({
 
   return (
     <fieldset aria-describedby="custom-exercise-movement-help">
-      <legend className="text-sm font-semibold text-white">{text.movement}</legend>
-      <p id="custom-exercise-movement-help" className="mt-1 text-xs text-blue-100/70">
+      <legend className="text-ink text-sm font-semibold">{text.movement}</legend>
+      <p id="custom-exercise-movement-help" className="text-ink/70 mt-1 text-xs">
         {text.movementHelp}
       </p>
       <div className="mt-1 grid grid-cols-[repeat(3,minmax(max-content,1fr))] gap-x-3">
         {MOVEMENT_PATTERN_OPTIONS.map((option, index) => (
-          <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-blue-100/85">
+          <label key={option} className="text-ink/70 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <input
               ref={index === 0 ? firstOptionRef : undefined}
               type="radio"
@@ -143,7 +143,7 @@ function MovementField({
               onChange={() => {
                 onSelect(option);
               }}
-              className="size-5 shrink-0 accent-purple-500"
+              className="accent-track size-5 shrink-0"
             />
             {text.movements[option]}
           </label>
@@ -306,7 +306,7 @@ export default function CustomExerciseDialog(props: Props) {
     <dialog
       ref={dialogRef}
       aria-labelledby="custom-exercise-title"
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-[36rem] scroll-pb-48 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-slate-950 p-0 text-white shadow-2xl backdrop:bg-black/70"
+      className="border-ink/15 text-ink backdrop:bg-ink/60 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-[36rem] scroll-pb-48 overflow-y-auto overscroll-contain rounded-2xl border bg-white p-0"
       onKeyDown={(event) => {
         if (event.key === "Escape" && savingRef.current) event.preventDefault();
       }}
@@ -325,7 +325,7 @@ export default function CustomExerciseDialog(props: Props) {
           {exercise ? text.editTitle : text.createTitle}
         </h2>
         <fieldset disabled={saving} className="min-w-0 space-y-5">
-          <label className="block text-sm font-semibold text-white">
+          <label className="text-ink block text-sm font-semibold">
             {text.name}
             <input
               type="text"
@@ -337,7 +337,7 @@ export default function CustomExerciseDialog(props: Props) {
               className={FIELD_CLASS}
             />
           </label>
-          <label className="block text-sm font-semibold text-white">
+          <label className="text-ink block text-sm font-semibold">
             {text.equipment}
             <select
               value={equipment}
@@ -375,15 +375,15 @@ export default function CustomExerciseDialog(props: Props) {
           />
         </fieldset>
         {/* Stays in view at the end of a long form, but not on a short screen, where it would cover the fields. */}
-        <div className="sticky bottom-0 -mx-5 -mb-5 space-y-3 border-t border-white/10 bg-slate-950 p-5 sm:-mx-6 sm:-mb-6 sm:px-6 [@media(max-height:32rem)]:static">
+        <div className="border-ink/15 sticky bottom-0 -mx-5 -mb-5 space-y-3 border-t bg-white p-5 sm:-mx-6 sm:-mb-6 sm:px-6 [@media(max-height:32rem)]:static">
           {failure && (
             <div
               role="alert"
-              className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
+              className="border-track-deep/40 bg-track/8 text-track-deep rounded-xl border px-4 py-3 text-sm"
             >
               <p>{failureText(failure)}</p>
               {failure.requestId && (
-                <p className="mt-1 text-xs text-red-100/70">
+                <p className="text-track-deep mt-1 text-xs">
                   {messages.supportRequestId} {failure.requestId}
                 </p>
               )}
@@ -393,7 +393,7 @@ export default function CustomExerciseDialog(props: Props) {
             <button
               type="submit"
               disabled={saving}
-              className="min-h-11 flex-1 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold disabled:opacity-45 sm:flex-none"
+              className="bg-ink min-h-11 flex-1 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-45 sm:flex-none"
             >
               {saving ? messages.saving : text.save}
             </button>
@@ -401,7 +401,7 @@ export default function CustomExerciseDialog(props: Props) {
               type="button"
               disabled={saving}
               onClick={onClose}
-              className="min-h-11 flex-1 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold disabled:opacity-45 sm:flex-none"
+              className="border-ink/15 min-h-11 flex-1 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45 sm:flex-none"
             >
               {commonMessages[locale].cancel}
             </button>

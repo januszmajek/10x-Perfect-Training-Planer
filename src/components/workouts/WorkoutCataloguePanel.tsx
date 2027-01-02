@@ -15,6 +15,7 @@ import {
   type RecoveryOrder,
   type RecoveryState,
 } from "@/lib/recovery-aware-catalogue";
+import { boardMessages } from "@/lib/i18n/messages/board";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 
 interface Props {
@@ -36,7 +37,11 @@ interface Props {
   onCreateExercise: (initialName: string, opener: HTMLElement) => void;
   /** The search text, which becomes the first name of an exercise that the search did not find. */
   search?: string;
+  /** The closest alternatives while the user replaces an exercise, best first. */
+  sameMuscleIds?: readonly string[];
 }
+
+const NO_IDS: readonly string[] = [];
 
 function isRecoveryAware(exercise: CatalogueExercise): exercise is RecoveryAwareCatalogueExercise {
   return "recovery" in exercise;
@@ -60,31 +65,49 @@ export default function WorkoutCataloguePanel({
   createNotice = null,
   onCreateExercise,
   search = "",
+  sameMuscleIds = NO_IDS,
 }: Props) {
-  const text = workoutsMessages[useLocale()].catalogue;
-  const selectedIds = useMemo(() => new Set(draft.map(({ exerciseId }) => exerciseId)), [draft]);
+  const locale = useLocale();
+  const text = workoutsMessages[locale].catalogue;
+  const laneNumbers = useMemo(() => new Map(draft.map(({ exerciseId }, index) => [exerciseId, index + 1])), [draft]);
   const recoveryAvailable = catalogue.length > 0 && catalogue.every(isRecoveryAware);
   const recoveryCatalogue = useMemo(() => filteredCatalogue.filter(isRecoveryAware), [filteredCatalogue]);
   const ordered = useMemo(() => orderRecoveryAwareCatalogue(recoveryCatalogue, order), [recoveryCatalogue, order]);
-  const groups = useMemo<{ state: RecoveryState | null; exercises: CatalogueExercise[] }[]>(() => {
-    if (!recoveryAvailable || order === "not-sorted") return [{ state: null, exercises: filteredCatalogue }];
-    const states: RecoveryState[] = order === "ready-first" ? ["ready", "recovering"] : ["recovering", "ready"];
-    return states
-      .map((state) => ({ state, exercises: ordered.filter((exercise) => exercise.recovery.state === state) }))
-      .filter(({ exercises }) => exercises.length > 0);
-  }, [filteredCatalogue, order, ordered, recoveryAvailable]);
+  const groups = useMemo<{ key: string; label: string | null; exercises: CatalogueExercise[] }[]>(() => {
+    const same = new Set(sameMuscleIds);
+    const byId = new Map(filteredCatalogue.map((exercise) => [exercise.id, exercise]));
+    const first = {
+      key: "same",
+      label: boardMessages[locale].picker.same,
+      exercises: sameMuscleIds.flatMap((id) => byId.get(id) ?? []),
+    };
+    const states: (RecoveryState | null)[] =
+      !recoveryAvailable || order === "not-sorted"
+        ? [null]
+        : order === "ready-first"
+          ? ["ready", "recovering"]
+          : ["recovering", "ready"];
+    const rest = states.map((state) => ({
+      key: state ?? "all",
+      label: state ? text.groups[state] : same.size > 0 ? boardMessages[locale].picker.other : null,
+      exercises: (state ? ordered.filter((exercise) => exercise.recovery.state === state) : filteredCatalogue).filter(
+        ({ id }) => !same.has(id),
+      ),
+    }));
+    return [first, ...rest].filter(({ exercises }) => exercises.length > 0);
+  }, [filteredCatalogue, locale, order, ordered, recoveryAvailable, sameMuscleIds, text.groups]);
 
   return (
-    <section className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl sm:p-6">
-      <h2 className="text-2xl font-bold text-white">{text.heading}</h2>
-      <div className="mt-4 flex flex-wrap gap-3">
+    <section className="min-w-0">
+      <h2 className="type-name sr-only text-2xl xl:not-sr-only xl:mt-6 2xl:mt-0">{text.heading}</h2>
+      <div className="flex flex-wrap gap-1.5 sm:gap-2 xl:mt-4">
         <button
           ref={filterTriggerRef}
           type="button"
           onClick={onOpenFilters}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 lg:hidden"
+          className="press border-ink focus-visible:outline-ink inline-flex min-h-11 items-center gap-2 rounded-sm border-2 px-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-2.5 xl:hidden"
         >
-          <SlidersHorizontal aria-hidden="true" className="size-4" /> {text.openFilters}
+          <SlidersHorizontal aria-hidden="true" className="hidden size-4 sm:block" /> {text.openFilters}
         </button>
         {recoveryAvailable && (
           <button
@@ -93,7 +116,7 @@ export default function WorkoutCataloguePanel({
             onClick={() => {
               onOrderChange(nextRecoveryOrder(order));
             }}
-            className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10"
+            className="press border-ink hover:bg-ink focus-visible:outline-ink inline-flex min-h-11 items-center rounded-sm border-2 px-2 text-sm font-bold hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-2.5"
           >
             {text.sort[order]}
           </button>
@@ -105,33 +128,27 @@ export default function WorkoutCataloguePanel({
           onClick={(event) => {
             onCreateExercise("", event.currentTarget);
           }}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-blue-50 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
+          className="press border-ink hover:bg-ink focus-visible:outline-ink inline-flex min-h-11 items-center gap-2 rounded-sm border-2 px-2 text-sm font-bold hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45 sm:px-2.5"
         >
-          <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
+          <Plus aria-hidden="true" className="hidden size-4 sm:block" /> {text.createExercise}
         </button>
       </div>
-      <p className="mt-3 text-sm text-blue-100/60" role="status">
+      <p className="text-ink/75 mt-2.5 text-sm font-medium" role="status">
         {text.shown(filteredCatalogue.length, catalogue.length)}
       </p>
       {createNotice && (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm wrap-break-word text-amber-50"
-        >
+        <p role="alert" className="border-ink mt-3 border-l-4 bg-white px-4 py-3 text-sm wrap-break-word">
           {createNotice}
         </p>
       )}
-      <div className="mt-4 space-y-5" aria-label={text.listLabel}>
-        {groups.map(({ state, exercises }) => (
-          <div key={state ?? "all"}>
-            {state && (
-              <h3 className="mb-3 text-sm font-semibold tracking-wide text-emerald-200 uppercase">
-                {text.groups[state]}
-              </h3>
-            )}
-            <ul className="space-y-3">
+      <div className="mt-2 space-y-5" aria-label={text.listLabel}>
+        {groups.map(({ key, label, exercises }) => (
+          <div key={key}>
+            {label && <h3 className="type-name pt-2 pb-2 text-xl">{label}</h3>}
+            <ul className="border-ink border-y-2 bg-white">
               {exercises.map((exercise) => {
-                const selected = selectedIds.has(exercise.id);
+                const laneNumber = laneNumbers.get(exercise.id);
+                const selected = laneNumber !== undefined;
                 const replacing = replacingIndex !== null;
                 const selectedElsewhere = selected && draft[replacingIndex ?? -1]?.exerciseId !== exercise.id;
                 const current = replacing && draft[replacingIndex]?.exerciseId === exercise.id;
@@ -146,6 +163,7 @@ export default function WorkoutCataloguePanel({
                       replacing ? selectedElsewhere || current : selected || draft.length >= MAX_WORKOUT_EXERCISES
                     }
                     actionLabel={actionLabel}
+                    laneNumber={laneNumber}
                     feedback={
                       feedback
                         ? {
@@ -173,16 +191,16 @@ export default function WorkoutCataloguePanel({
         ))}
       </div>
       {filteredCatalogue.length === 0 && (
-        <div className="mt-4 rounded-xl border border-dashed border-white/15 px-4 py-8 text-center">
-          <Dumbbell aria-hidden="true" className="mx-auto size-8 text-white/30" />
-          <p className="mt-3 font-semibold text-white">{text.noMatches}</p>
+        <div className="border-ink mt-4 border-y-2 bg-white px-4 py-8 text-center">
+          <Dumbbell aria-hidden="true" className="text-ink/50 mx-auto size-8" />
+          <p className="text-ink mt-3 font-semibold">{text.noMatches}</p>
           <button
             type="button"
             disabled={pending}
             onClick={(event) => {
               onCreateExercise(search.trim(), event.currentTarget);
             }}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
+            className="press bg-ink mt-4 inline-flex min-h-11 items-center gap-2 rounded-sm px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus aria-hidden="true" className="size-4" /> {text.createExercise}
           </button>

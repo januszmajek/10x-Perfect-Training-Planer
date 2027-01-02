@@ -1,7 +1,8 @@
 ---
 import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary.tsx";
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
-import { localizePlan } from "@/lib/exercise-names";
+import { localizeCatalogue, localizePlan } from "@/lib/exercise-names";
+import { boardMessages } from "@/lib/i18n/messages/board";
 import { planMessages } from "@/lib/i18n/messages/plan";
 import { loadPageData } from "@/lib/page-reads";
 import { consumeToastStatus, getToastNotification, type ToastStatus } from "@/lib/toast-notifications";
@@ -13,8 +14,12 @@ if (!user || !supabase) {
 }
 
 const text = planMessages[Astro.locals.locale].page;
-const planResult = await loadPageData("/dashboard", Astro.locals.pageRead, supabase, user.id, Astro.url);
-const currentPlan = planResult.ok && planResult.data ? localizePlan(planResult.data, Astro.locals.locale) : null;
+const dashboardResult = await loadPageData("/dashboard", Astro.locals.pageRead, supabase, user.id, Astro.url);
+const savedPlan = dashboardResult.ok ? dashboardResult.data.currentPlan : null;
+const currentPlan = savedPlan && localizePlan(savedPlan, Astro.locals.locale);
+// The board swaps and adds exercises during a workout.
+const catalogue =
+  dashboardResult.ok && currentPlan ? localizeCatalogue(dashboardResult.data.catalogue, Astro.locals.locale) : [];
 const toastStatus = consumeToastStatus(Astro.cookies);
 
 function isVerifiedDashboardStatus(status: ToastStatus | null): status is ToastStatus {
@@ -29,7 +34,7 @@ function isVerifiedDashboardStatus(status: ToastStatus | null): status is ToastS
       return currentPlan?.origin === "ai";
     case "workout-deleted":
     case "workout-completed":
-      return planResult.ok && currentPlan === null;
+      return dashboardResult.ok && currentPlan === null;
     default:
       return false;
   }
@@ -40,24 +45,54 @@ const notification = isVerifiedDashboardStatus(toastStatus)
   : null;
 ---
 
-<AuthenticatedLayout title={text.title} notification={notification}>
-  <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
-  </div>
-
+<AuthenticatedLayout title={text.title} notification={notification} bleed>
+  <h1 class="sr-only">{text.heading}</h1>
   {
-    !planResult.ok ? (
-      <section class="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-red-100 sm:p-7">
-        <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
-        <p class="mt-2 text-sm leading-6 text-red-100/80">{text.loadFailedText}</p>
+    !dashboardResult.ok ? (
+      <section class="text-ink m-4 rounded-sm bg-white p-5 sm:m-8 sm:p-7">
+        <h2 class="type-name text-2xl">{text.loadFailedHeading}</h2>
+        <p class="mt-2 leading-6">{text.loadFailedText}</p>
       </section>
     ) : currentPlan ? (
-      <PlannedWorkoutSummary plan={currentPlan} locale={Astro.locals.locale} client:load />
+      <div class="board-island" data-plan-id={currentPlan.id}>
+        <PlannedWorkoutSummary plan={currentPlan} catalogue={catalogue} locale={Astro.locals.locale} client:load />
+      </div>
     ) : (
-      <section class="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl sm:p-8">
-        <h2 class="text-2xl font-bold tracking-tight text-white">{text.emptyHeading}</h2>
-        <p class="mt-3 max-w-xl text-sm leading-6 text-blue-100/65 sm:text-base">{text.emptyText}</p>
+      <section class="bg-track flex min-h-[calc(100dvh-3.25rem)] flex-col text-white sm:min-h-dvh">
+        <div class="px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
+          <h2 class="type-name text-4xl sm:text-6xl">{text.emptyHeading}</h2>
+          <p class="mt-3 max-w-md leading-6 font-medium">{text.emptyText}</p>
+        </div>
+        <div aria-hidden="true" class="flex flex-1 flex-col border-b-2 border-white">
+          {[1, 2, 3, 4, 5, 6].map((lane) => (
+            <div class="type-numeral flex min-h-12 flex-1 items-center border-t-2 border-white px-4 text-4xl sm:px-6">
+              {lane}
+            </div>
+          ))}
+        </div>
+        <div class="p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6">
+          <a
+            href="/workouts/new"
+            class="press text-ink flex min-h-16 w-full items-center justify-center rounded-sm bg-white px-4 text-2xl font-black tracking-tight [font-stretch:112%] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:max-w-xl"
+          >
+            {boardMessages[Astro.locals.locale].empty.build}
+          </a>
+        </div>
       </section>
     )
   }
+  {/* The server does not know about a workout in progress. Hide the start list until the board is ready. */}
+  <script is:inline data-astro-rerun>
+    (() => {
+      try {
+        const planId = document.querySelector(".board-island")?.dataset.planId;
+        if (!planId || !localStorage.getItem(`ptp-workout-session:${planId}`)) return;
+        const page = document.documentElement;
+        page.setAttribute("data-resume-workout", "");
+        setTimeout(() => page.removeAttribute("data-resume-workout"), 3000);
+      } catch {
+        // Without storage there is no workout in progress.
+      }
+    })();
+  </script>
 </AuthenticatedLayout>

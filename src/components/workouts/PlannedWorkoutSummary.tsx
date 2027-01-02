@@ -1,11 +1,21 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TransitionBeforePreparationEvent } from "astro:transitions/client";
-import { CheckCircle2, LoaderCircle, Trash2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { LocaleProvider } from "@/components/i18n";
+import { useWorkoutSession } from "@/components/hooks/useWorkoutSession";
+import FinishSheet from "@/components/workouts/FinishSheet";
+import WorkoutBoard from "@/components/workouts/WorkoutBoard";
 import { formatDate } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locale";
+import { boardMessages } from "@/lib/i18n/messages/board";
 import { planMessages } from "@/lib/i18n/messages/plan";
+import {
+  areDraftsEqual,
+  createDraftFromCurrentPlan,
+  type CatalogueExercise,
+  type ManualWorkoutDraftItem,
+} from "@/lib/manual-workout-builder";
 import {
   forgetPendingCompletion,
   readPendingCompletion,
@@ -28,9 +38,13 @@ import {
 import { PLANNED_WORKOUT_MUTATION_VERSION } from "@/lib/planned-workout-mutation";
 import type { CurrentPlannedWorkout, WorkoutErrorCode } from "@/lib/planned-workouts";
 import { setClientToastStatus } from "@/lib/toast-notifications";
+import { saveRecordedPlan, type FinishSaveError } from "@/lib/workout-finish";
+import { forgetSession, selectRecordedItems, type Lane } from "@/lib/workout-session";
 
 interface Props {
   plan: CurrentPlannedWorkout;
+  /** For the names, the swaps, and the new lanes of a workout in progress. */
+  catalogue: CatalogueExercise[];
   locale: Locale;
 }
 
@@ -43,7 +57,8 @@ type PlanTexts = (typeof planMessages)["en"];
 /** A key, so that the text follows the language. */
 type PlanError =
   | { action: "completion"; key: keyof PlanTexts["completion"]["errors"] }
-  | { action: "delete"; key: keyof PlanTexts["deleteDialog"]["errors"] };
+  | { action: "delete"; key: keyof PlanTexts["deleteDialog"]["errors"] }
+  | { action: "save"; key: FinishSaveError };
 
 const COMPLETION_TOAST_ID = "workout-completion";
 // Sonner removes a closed toast by its ID after the exit animation, so the next toast needs a different ID.
@@ -86,8 +101,41 @@ function formatCreatedAt(value: string, locale: Locale): string {
   });
 }
 
-export default function PlannedWorkoutSummary({ plan, locale }: Props) {
+/** Ink, so that a message does not look like a lane. */
+function BoardNotice({ alert = false, children }: { alert?: boolean; children: ReactNode }) {
+  return (
+    <div
+      role={alert ? "alert" : "status"}
+      className="bg-ink my-2 px-4 py-3 text-sm leading-snug font-medium text-white sm:px-6"
+    >
+      {children}
+    </div>
+  );
+}
+
+export default function PlannedWorkoutSummary({ plan, catalogue, locale }: Props) {
   const text = planMessages[locale];
+  const boardText = boardMessages[locale];
+  const knownExerciseIds = useMemo(() => new Set(catalogue.map(({ id }) => id)), [catalogue]);
+  const names = useMemo(
+    () =>
+      new Map([
+        ...catalogue.map(({ id, name }) => [id, name] as const),
+        ...plan.exercises.map(({ exerciseId, name }) => [exerciseId, name] as const),
+      ]),
+    [catalogue, plan.exercises],
+  );
+  const planItems = useMemo(() => createDraftFromCurrentPlan(plan.exercises), [plan.exercises]);
+  const workout = useWorkoutSession(plan, knownExerciseIds);
+  const lanes = workout.session?.lanes ?? null;
+  const [includedIds, setIncludedIds] = useState<ReadonlySet<string>>(new Set());
+  const [finishing, setFinishing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [recordedCount, setRecordedCount] = useState(plan.exercises.length);
+  /** What the server has. A finish without some exercises saves a shorter plan before the completion. */
+  const savedPlanRef = useRef({ revision: plan.revision, items: planItems });
+  const savingRef = useRef(false);
+  const mountedRef = useRef(true);
   const [completionState, setCompletionState] = useState<CompletionState>(IDLE_COMPLETION_STATE);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -101,9 +149,14 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
   const leftWithoutAnswerRef = useRef(false);
   const markDoneRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const mutationsLocked = completionState.kind !== "idle" || deleting;
+  const mutationsLocked = completionState.kind !== "idle" || deleting || saving;
   const errorText =
-    error && (error.action === "completion" ? text.completion.errors[error.key] : text.deleteDialog.errors[error.key]);
+    error &&
+    (error.action === "completion"
+      ? text.completion.errors[error.key]
+      : error.action === "save"
+        ? boardText.saveErrors[error.key]
+        : text.deleteDialog.errors[error.key]);
 
   function clearCompletionTimer() {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -292,7 +345,11 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
   }, [plan.id, plan.revision]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    // The script in dashboard.astro hides the board until the workout in progress is ready.
+    document.documentElement.removeAttribute("data-resume-workout");
     return () => {
+      mountedRef.current = false;
       clearCompletionTimer();
       dismissCompletionToasts();
     };
@@ -308,6 +365,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
     const code = response.status === 204 ? null : (await readApiFailure(response))?.code;
     if (!pending || code === undefined) return;
     const answer = code === null ? "completed" : code === "stale_plan" ? "changed" : "failed";
+    if (answer === "completed") forgetSession(plan.id);
     writePendingCompletion({ ...pending, answer, late: leftWithoutAnswerRef.current });
   }
 
@@ -325,8 +383,9 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
       if (!reconciliation) throw new Error("RECONCILIATION_INVALID");
       if (isLeaving()) return;
 
-      switch (classifyCompletionReconciliation(reconciliation, plan.id, plan.revision)) {
+      switch (classifyCompletionReconciliation(reconciliation, plan.id, savedPlanRef.current.revision)) {
         case "completed":
+          forgetSession(plan.id);
           setClientToastStatus("workout-completed");
           void openDashboard();
           return;
@@ -349,7 +408,8 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
   async function submitCompletion() {
     setError(null);
     setRequestId(null);
-    writePendingCompletion({ workoutId: plan.id, revision: plan.revision, sentAt: Date.now() });
+    const { revision } = savedPlanRef.current;
+    writePendingCompletion({ workoutId: plan.id, revision, sentAt: Date.now() });
     try {
       const response = await fetch(PLANNED_WORKOUT_API_PATH, {
         method: "PATCH",
@@ -360,7 +420,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
         body: JSON.stringify({
           version: PLANNED_WORKOUT_MUTATION_VERSION,
           expectedWorkoutId: plan.id,
-          expectedRevision: plan.revision,
+          expectedRevision: revision,
         }),
       });
       if (isLeaving()) {
@@ -368,6 +428,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
         return;
       }
       if (response.status === 204) {
+        forgetSession(plan.id);
         void openDashboard();
         return;
       }
@@ -388,6 +449,79 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
     }
   }
 
+  function clearError() {
+    setError(null);
+    setRequestId(null);
+  }
+
+  function openFinish() {
+    if (mutationsLocked) return;
+    clearError();
+    const included = lanes ? lanes.filter(({ status }) => status === "done") : planItems;
+    setIncludedIds(new Set(included.map(({ exerciseId }) => exerciseId)));
+    setFinishing(true);
+  }
+
+  /** The plan on the server must have exactly the recorded exercises before its completion. */
+  async function saveItems(items: ManualWorkoutDraftItem[]): Promise<boolean> {
+    const recordedIds = new Set(items.map(({ exerciseId }) => exerciseId));
+    // The note goes first. After a lost answer, the board then knows that the shorter plan is its own work.
+    workout.update((session) => ({
+      sentItems: items,
+      // Before the start there is no progress yet, and an undo must still show the exercises that are left out.
+      lanes: lanes
+        ? session.lanes
+        : session.lanes.map(
+            (lane): Lane => ({ ...lane, status: recordedIds.has(lane.exerciseId) ? "done" : "skipped" }),
+          ),
+    }));
+    const result = await saveRecordedPlan({
+      workoutId: plan.id,
+      revision: savedPlanRef.current.revision,
+      items,
+    });
+    if (result.kind === "saved") {
+      savedPlanRef.current = { revision: result.revision, items };
+      workout.update(() => ({ revision: result.revision, sentItems: undefined }));
+      return true;
+    }
+    if (!mountedRef.current) return false;
+    if (result.kind === "changed") {
+      setClientToastStatus("workout-changed");
+      void openDashboard();
+      return false;
+    }
+    setError({ action: "save", key: result.code });
+    setRequestId(result.requestId);
+    return false;
+  }
+
+  function complete(items: ManualWorkoutDraftItem[]) {
+    setRecordedCount(items.length);
+    setFinishing(false);
+    dispatchCompletion({ type: "start", now: Date.now() });
+  }
+
+  async function record() {
+    // A second tap can come before the next render, so the lock is not in the state.
+    if (savingRef.current || completionStateRef.current.kind !== "idle") return;
+    const items = selectRecordedItems(lanes ?? planItems, includedIds);
+    if (items.length === 0) return;
+    clearError();
+    if (areDraftsEqual(items, savedPlanRef.current.items)) {
+      complete(items);
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    const saved = await saveItems(items);
+    savingRef.current = false;
+    // The user can leave during the save. The plan and the progress then stay, and nothing may be completed later.
+    if (!mountedRef.current) return;
+    setSaving(false);
+    if (saved) complete(items);
+  }
+
   async function handleDelete() {
     if (mutationsLocked) return;
     let leaving = false;
@@ -402,11 +536,12 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
         body: JSON.stringify({
           version: PLANNED_WORKOUT_MUTATION_VERSION,
           expectedWorkoutId: plan.id,
-          expectedRevision: plan.revision,
+          expectedRevision: savedPlanRef.current.revision,
         }),
       });
       if (response.status === 204) {
         leaving = true;
+        forgetSession(plan.id);
         void openDashboard();
         return;
       }
@@ -428,6 +563,17 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
     }
   }
 
+  const errorAlert = errorText && (
+    <BoardNotice alert>
+      {errorText}
+      {requestId && (
+        <span className="mt-1 block text-xs">
+          {text.supportRequestId} {requestId}
+        </span>
+      )}
+    </BoardNotice>
+  );
+
   return (
     <LocaleProvider locale={locale}>
       <p aria-atomic="true" aria-live="polite" className="sr-only">
@@ -438,104 +584,79 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             : ""}
       </p>
 
-      <div className={`planned-workout-transition ${completionState.kind !== "idle" ? "is-collapsed" : ""}`}>
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-7">
-          <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight text-white">{text.origin[plan.origin]}</h2>
-              <p className="mt-2 text-sm text-blue-100/60">
-                {text.created} <time dateTime={plan.createdAt}>{formatCreatedAt(plan.createdAt, locale)}</time>
-              </p>
-            </div>
-
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-              <button
-                ref={markDoneRef}
-                type="button"
-                disabled={mutationsLocked}
-                onClick={() => {
-                  setError(null);
-                  setRequestId(null);
-                  dispatchCompletion({ type: "start", now: Date.now() });
-                }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <CheckCircle2 aria-hidden="true" className="size-4" />
-                {text.markDone}
-              </button>
-              <a
-                href="/workouts/edit"
-                aria-disabled={mutationsLocked}
-                tabIndex={mutationsLocked ? -1 : undefined}
-                onClick={(event) => {
-                  if (mutationsLocked) event.preventDefault();
-                }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
-              >
-                {text.editWorkout}
-              </a>
-              <a
-                href="/workouts/new"
-                aria-disabled={mutationsLocked}
-                tabIndex={mutationsLocked ? -1 : undefined}
-                onClick={(event) => {
-                  if (mutationsLocked) event.preventDefault();
-                }}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 aria-disabled:pointer-events-none aria-disabled:opacity-45"
-              >
-                {text.buildReplacement}
-              </a>
-              <button
-                type="button"
-                disabled={mutationsLocked}
-                onClick={() => {
-                  setError(null);
-                  setRequestId(null);
-                  setConfirmingDelete(true);
-                }}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Trash2 aria-hidden="true" className="size-4" />
-                {text.deleteWorkout}
-              </button>
-            </div>
+      <div className="relative">
+        <WorkoutBoard
+          title={text.origin[plan.origin]}
+          created={
+            <>
+              {text.created} <time dateTime={plan.createdAt}>{formatCreatedAt(plan.createdAt, locale)}</time>
+            </>
+          }
+          planItems={planItems}
+          lanes={lanes}
+          catalogue={catalogue}
+          names={names}
+          disabled={mutationsLocked}
+          finishRef={markDoneRef}
+          notices={
+            <>
+              {error?.action !== "save" && !confirmingDelete && errorAlert}
+              {lanes && workout.changedElsewhere && <BoardNotice>{boardText.changedElsewhere}</BoardNotice>}
+              {lanes && !workout.stored && <BoardNotice>{boardText.notStored}</BoardNotice>}
+            </>
+          }
+          onStart={() => {
+            clearError();
+            workout.start();
+          }}
+          onLanesChange={(change) => {
+            workout.update((session) => ({ lanes: change(session.lanes) }));
+          }}
+          onFinish={openFinish}
+          onDelete={() => {
+            clearError();
+            setConfirmingDelete(true);
+          }}
+        />
+        {completionState.kind !== "idle" && (
+          <div
+            aria-hidden="true"
+            className="lane-enter bg-track absolute inset-0 z-30 flex flex-col justify-end px-4 pb-10 text-white sm:px-6"
+          >
+            <span className="type-numeral text-[11rem] sm:text-[20rem]">{recordedCount}</span>
+            <span className="type-name mt-6 max-w-[14ch] text-4xl sm:text-6xl">
+              {boardText.recording(recordedCount)}
+            </span>
           </div>
-
-          {errorText && (
-            <div
-              role="alert"
-              className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
-            >
-              {errorText}
-              {requestId && (
-                <span className="mt-1 block text-xs text-red-100/70">
-                  {text.supportRequestId} {requestId}
-                </span>
-              )}
-            </div>
-          )}
-
-          <ol className="mt-5 space-y-3" aria-label={text.exerciseListLabel}>
-            {plan.exercises.map((exercise, index) => (
-              <li
-                key={exercise.exerciseId}
-                className="flex min-w-0 gap-3 rounded-xl border border-white/10 bg-black/15 p-4"
-              >
-                <span
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-sm font-semibold text-purple-100"
-                  aria-hidden="true"
-                >
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-semibold break-words text-white">{exercise.name}</p>
-                  <p className="mt-1 text-sm text-blue-100/65">{text.prescription(exercise.sets, exercise.reps)}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        )}
       </div>
+
+      <FinishSheet
+        open={finishing}
+        lanes={lanes ?? planItems.map((item): Lane => ({ ...item, status: "todo" }))}
+        names={names}
+        includedIds={includedIds}
+        saving={saving}
+        started={lanes !== null}
+        error={error?.action === "save" && errorAlert}
+        onToggle={(exerciseId) => {
+          setIncludedIds((current) => {
+            const next = new Set(current);
+            if (!next.delete(exerciseId)) next.add(exerciseId);
+            return next;
+          });
+        }}
+        onRecord={() => {
+          void record();
+        }}
+        onClear={() => {
+          setFinishing(false);
+          workout.clear();
+        }}
+        onClose={() => {
+          setFinishing(false);
+        }}
+      />
 
       <dialog
         ref={dialogRef}
@@ -548,28 +669,16 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
         onClose={() => {
           setConfirmingDelete(false);
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
+        className="border-ink/15 text-ink backdrop:bg-ink/60 m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border bg-white p-5"
       >
-        <p className="text-sm font-medium tracking-wide text-red-200 uppercase">{text.deleteDialog.eyebrow}</p>
+        <p className="text-track-deep text-sm font-medium tracking-wide uppercase">{text.deleteDialog.eyebrow}</p>
         <h2 id="delete-workout-title" className="mt-2 text-2xl font-bold">
           {text.deleteDialog.title[plan.origin]}
         </h2>
-        <p id="delete-workout-description" className="mt-3 text-sm leading-6 text-blue-100/70">
+        <p id="delete-workout-description" className="text-ink/70 mt-3 text-sm leading-6">
           {text.deleteDialog.description(plan.exercises.length)}
         </p>
-        {errorText && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
-          >
-            {errorText}
-            {requestId && (
-              <span className="mt-1 block text-xs text-red-100/70">
-                {text.supportRequestId} {requestId}
-              </span>
-            )}
-          </div>
-        )}
+        {error?.action === "delete" && errorAlert}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
           <button
             type="button"
@@ -577,7 +686,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             onClick={() => {
               void handleDelete();
             }}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
+            className="bg-track-deep inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
           >
             {deleting && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
             {deleting ? text.deleteDialog.deleting : text.deleteDialog.confirm}
@@ -588,7 +697,7 @@ export default function PlannedWorkoutSummary({ plan, locale }: Props) {
             onClick={() => {
               setConfirmingDelete(false);
             }}
-            className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
+            className="border-ink/15 text-ink min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
             {text.deleteDialog.cancel}
           </button>

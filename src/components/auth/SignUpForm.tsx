@@ -66,9 +66,7 @@ export default function SignUpForm({ serverError, locale }: Props) {
 
   const passwordHint =
     !errors.password && password.length > 0 && password.length < MIN_PASSWORD_LENGTH ? (
-      <p className="mt-1 text-xs text-blue-100/50">
-        {text.moreCharactersNeeded(MIN_PASSWORD_LENGTH - password.length)}
-      </p>
+      <p className="text-ink/70 mt-1 text-xs">{text.moreCharactersNeeded(MIN_PASSWORD_LENGTH - password.length)}</p>
     ) : undefined;
 
   return (

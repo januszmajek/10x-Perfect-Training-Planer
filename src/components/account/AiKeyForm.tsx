@@ -63,21 +63,19 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
       <div>
         <div
           className={`flex flex-col gap-3 min-[540px]:flex-row min-[540px]:items-center min-[540px]:justify-between ${
-            !configured ? "border-b border-white/10 pb-5" : ""
+            !configured ? "border-ink/15 border-b pb-5" : ""
           }`}
         >
           <div>
-            <h2 className="text-lg font-semibold text-white">OpenRouter</h2>
-            <p className="mt-1 text-sm text-blue-100/60">{text.provider(provider)}</p>
+            <h2 className="text-ink text-lg font-semibold">OpenRouter</h2>
+            <p className="text-ink/70 mt-1 text-sm">{text.provider(provider)}</p>
           </div>
 
           {configured ? (
             <div className="mt-1 flex items-start gap-3 min-[540px]:mt-0">
               <div className="min-w-0 text-left min-[540px]:text-right">
-                <p className="text-sm font-semibold text-emerald-100">{text.configured}</p>
-                {formattedUpdatedAt && (
-                  <p className="mt-1 text-xs text-blue-100/50">{text.updated(formattedUpdatedAt)}</p>
-                )}
+                <p className="text-ink text-sm font-semibold">{text.configured}</p>
+                {formattedUpdatedAt && <p className="text-ink/70 mt-1 text-xs">{text.updated(formattedUpdatedAt)}</p>}
               </div>
               <button
                 type="button"
@@ -86,13 +84,13 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
                 }}
                 aria-label={text.removeSavedKey}
                 title={text.removeSavedKeyTitle}
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-red-300/25 text-red-200 transition-colors hover:bg-red-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
+                className="border-track-deep/40 text-track-deep hover:bg-track/8 focus-visible:outline-ink inline-flex size-10 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <Trash2 aria-hidden="true" className="size-4" />
               </button>
             </div>
           ) : (
-            <span className="mt-2 w-fit rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-blue-100/60 sm:mt-0">
+            <span className="text-ink/70 mt-2 w-fit rounded-full bg-white px-2.5 py-1 text-xs font-medium sm:mt-0">
               {text.notConfigured}
             </span>
           )}
@@ -107,7 +105,7 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
               <div className="relative mt-3">
                 <KeyRound
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/35"
+                  className="text-ink/50 pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
                 <input
                   id="apiKey"
@@ -126,12 +124,12 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
                   spellCheck={false}
                   aria-invalid={error ? "true" : undefined}
                   aria-describedby={error ? "api-key-error" : undefined}
-                  className="w-full rounded-lg border border-white/15 bg-black/20 py-2.5 pr-3 pl-10 text-white placeholder:text-white/30 read-only:cursor-wait focus:border-purple-300 focus:ring-2 focus:ring-purple-400/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="border-ink/15 bg-sheet text-ink placeholder:text-ink/50 focus:border-track focus:ring-track w-full rounded-lg border py-2.5 pr-3 pl-10 read-only:cursor-wait focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   placeholder={text.keyPlaceholder}
                 />
               </div>
               {error && (
-                <p id="api-key-error" role="alert" className="mt-2 text-sm text-red-200">
+                <p id="api-key-error" role="alert" className="text-track-deep mt-2 text-sm">
                   {error}
                 </p>
               )}
@@ -140,7 +138,7 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
             <button
               type="submit"
               disabled={savePending || !encryptionAvailable}
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="bg-ink hover:bg-ink/85 focus-visible:outline-ink inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {savePending ? (
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
@@ -153,8 +151,8 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
         )}
 
         {configured && confirmingRemoval && (
-          <div className="mt-5 rounded-xl border border-red-300/20 bg-red-400/5 p-4">
-            <p className="text-sm font-medium text-red-100">{text.confirmRemovalQuestion}</p>
+          <div className="border-track-deep/40 bg-track/8 mt-5 rounded-xl border p-4">
+            <p className="text-track-deep text-sm font-medium">{text.confirmRemovalQuestion}</p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <form
                 method="POST"
@@ -167,7 +165,7 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
                 <button
                   type="submit"
                   disabled={removePending}
-                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  className="bg-track-deep hover:bg-ink focus-visible:outline-ink inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
                   {removePending ? (
                     <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
@@ -183,7 +181,7 @@ export default function AiKeyForm({ configured, provider, updatedAt, encryptionA
                 onClick={() => {
                   setConfirmingRemoval(false);
                 }}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="border-ink/15 text-ink hover:bg-ink/5 focus-visible:outline-ink inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 <X aria-hidden="true" className="size-4" />
                 {commonMessages[locale].cancel}

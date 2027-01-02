@@ -144,7 +144,7 @@ test("a failed edit can be tried again and still asks about unsaved changes", as
 test("a deleted workout stays locked while the dashboard loads", async () => {
   const user = userEvent.setup();
   fetchMock.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
-  render(<PlannedWorkoutSummary locale="en" plan={plan} />);
+  render(<PlannedWorkoutSummary locale="en" plan={plan} catalogue={[exercise]} />);
   await user.click(screen.getByRole("button", { name: "Delete workout" }));
   const button = screen.getByRole("button", { name: "Delete permanently" });
   await user.click(button);
@@ -160,7 +160,7 @@ test("a deleted workout stays locked while the dashboard loads", async () => {
 test("a failed delete can be tried again", async () => {
   const user = userEvent.setup();
   fetchMock.mockImplementation(() => Promise.resolve(persistenceFailure()));
-  render(<PlannedWorkoutSummary locale="en" plan={plan} />);
+  render(<PlannedWorkoutSummary locale="en" plan={plan} catalogue={[exercise]} />);
   await user.click(screen.getByRole("button", { name: "Delete workout" }));
   const button = screen.getByRole("button", { name: "Delete permanently" });
   await user.click(button);

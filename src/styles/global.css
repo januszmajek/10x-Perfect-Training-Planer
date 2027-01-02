@@ -1,12 +1,25 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-.auth-input {
-  color-scheme: dark;
+/* Archivo (OFL, see src/assets/fonts/OFL.txt): one variable file with the letters of English and Polish only. */
+@font-face {
+  font-family: "Archivo";
+  src: url("../assets/fonts/archivo.woff2") format("woff2");
+  font-weight: 500 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
 }
 
+/* The wide numerals of the fallback have about the same size, so the swap moves almost nothing. */
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Arial"), local("Roboto"), local("Liberation Sans");
+  size-adjust: 98%;
+}
+
+.auth-input,
 .calendar-date-input {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .calendar-date-input::-webkit-calendar-picker-indicator {
@@ -17,10 +30,10 @@
 .auth-input:-webkit-autofill,
 .auth-input:-webkit-autofill:hover,
 .auth-input:-webkit-autofill:focus {
-  -webkit-text-fill-color: white;
-  -webkit-box-shadow: 0 0 0 1000px rgb(60 65 81) inset;
-  box-shadow: 0 0 0 1000px rgb(60 65 81) inset;
-  caret-color: white;
+  -webkit-text-fill-color: var(--color-ink);
+  -webkit-box-shadow: 0 0 0 1000px white inset;
+  box-shadow: 0 0 0 1000px white inset;
+  caret-color: var(--color-ink);
 }
 @custom-variant dark (&:is(.dark *));
 
@@ -93,11 +106,27 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/*
+ * The running track. Red is the workout and nothing else. Ink is an action on a white surface. Everything that is not
+ * the workout is white paper on a light gray sheet.
+ */
+@theme {
+  --color-track: #d2381c;
+  --color-track-deep: #a42a12;
+  --color-ink: #1a1412;
+  --color-sheet: #e9ebed;
+  --font-sans: "Archivo", "Archivo Fallback", ui-sans-serif, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -144,24 +173,229 @@
   }
 }
 
-.planned-workout-transition {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
+/* Lane numbers and results: wide and heavy, like paint on a track. */
+@utility type-numeral {
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.05em;
+  line-height: 0.8;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Exercise names: narrow and heavy, so a long name fits into a lane. */
+@utility type-name {
+  font-weight: 800;
+  font-stretch: 76%;
+  letter-spacing: -0.005em;
+  word-spacing: 0.06em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+@utility type-label {
+  font-weight: 800;
+  font-stretch: 105%;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Every control that the finger presses. */
+@utility press {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
-    grid-template-rows 1s ease,
-    opacity 1s ease;
+    transform 160ms var(--ease-out),
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+      opacity: 0.8;
+    }
+  }
 }
 
-.planned-workout-transition > section {
-  min-height: 0;
+/* A full-width row does not shrink under the finger. It gets darker. */
+@utility press-row {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active:not(:disabled) {
+    background-color: rgb(26 20 18 / 14%);
+  }
+}
+
+.lane {
+  position: relative;
   overflow: hidden;
+  border-top: 2px solid white;
+  background: var(--color-track);
 }
 
-.planned-workout-transition.is-collapsed {
-  grid-template-rows: 0fr;
+.lane[data-current] {
+  background: white;
+  color: var(--color-ink);
+}
+
+.lane[data-state="done"],
+.lane[data-state="skipped"] {
+  background: var(--color-track-deep);
+}
+
+.lane[data-state="skipped"] > .lane-surface {
+  background: repeating-linear-gradient(
+    -55deg,
+    var(--color-track-deep) 0 10px,
+    color-mix(in oklab, var(--color-track-deep), black 14%) 10px 20px
+  );
+}
+
+.lane[data-lifted] {
+  z-index: 10;
+  cursor: grabbing;
+  box-shadow:
+    0 -2px 0 white,
+    0 2px 0 white,
+    0 14px 30px rgb(26 20 18 / 45%);
+}
+
+.lane-surface {
+  position: relative;
+  background: inherit;
+  touch-action: pan-y;
+}
+
+/* The result of a swipe stands under the lane. It gets its full strength at the point where the release counts. */
+.lane-reveal {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  padding-inline: 1.25rem;
+  background: var(--color-ink);
+  color: white;
+  opacity: 0.72;
+}
+
+.lane[data-swipe="right"] > .lane-reveal[data-side="right"],
+.lane[data-swipe="left"] > .lane-reveal[data-side="left"] {
+  display: flex;
+}
+
+.lane[data-armed] > .lane-reveal {
+  opacity: 1;
+}
+
+/* A lane that becomes the current one: its content arrives while the other lanes slide. */
+.lane-enter {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The staggered start of a 400 m race. All lanes become one straight line at the moment when the workout starts. */
+.stagger-start {
+  transition: transform 360ms var(--ease-out);
+
+  @starting-style {
+    transform: translateX(var(--stagger));
+  }
+}
+
+/* The server cannot know about a workout in progress. Do not show the start list before the board is ready. */
+html[data-resume-workout] .board-island {
+  visibility: hidden;
+}
+
+/* The page behind an open sheet must not scroll. */
+@media (width < 80rem) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+.landing-tile {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--color-track);
+  box-shadow: 0 0 0 2px white;
+  color: white;
+  font-size: 1.5rem;
   pointer-events: none;
-  opacity: 0;
+}
+
+/* The lights of the lanes run while the AI chooses. */
+.lane-wait {
+  animation: lane-wait 1.3s var(--ease-in-out) infinite both;
+}
+
+@keyframes lane-wait {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+
+  20% {
+    opacity: 1;
+  }
+}
+
+.sheet-dialog {
+  transition:
+    transform 320ms var(--ease-drawer),
+    opacity 200ms ease,
+    overlay 320ms allow-discrete,
+    display 320ms allow-discrete;
+
+  &::backdrop {
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  &:not([open]) {
+    transform: translateY(100%);
+  }
+
+  &[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    &[open] {
+      transform: translateY(100%);
+    }
+
+    &[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+[data-sonner-toaster] {
+  font-family: inherit !important;
 }
 
 .completion-action-toast {
@@ -179,11 +413,11 @@
 }
 
 .completion-action-toast [data-cancel] {
-  border: 1px solid rgb(110 231 183 / 35%) !important;
-  border-radius: 0.5rem !important;
-  background: rgb(52 211 153 / 14%) !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  background: white !important;
   padding-inline: 0.75rem !important;
-  color: rgb(209 250 229) !important;
+  color: var(--color-ink) !important;
   font-weight: 600 !important;
 }
 
@@ -193,7 +427,7 @@
   bottom: 0;
   left: 0;
   height: 0.1875rem;
-  background: rgb(216 180 254 / 85%);
+  background: var(--color-track);
   transform-origin: left;
   animation: completion-countdown 5s linear forwards;
 }
@@ -213,8 +447,39 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .planned-workout-transition {
-    transition: opacity 1ms linear;
+  .stagger-start {
+    transition: none;
+  }
+
+  .lane-wait {
+    animation: none;
+  }
+
+  .lane-enter {
+    transition: opacity 200ms ease;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+
+  .sheet-dialog {
+    transition:
+      opacity 200ms ease,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+
+    &:not([open]) {
+      transform: none;
+      opacity: 0;
+    }
+
+    @starting-style {
+      &[open] {
+        transform: none;
+        opacity: 0;
+      }
+    }
   }
 
   .completion-action-toast-progress {

@@ -227,6 +227,7 @@ test.describe("a visitor with a Polish browser", () => {
 
     await page.clock.install();
     await page.getByRole("button", { name: "Oznacz jako wykonany" }).click();
+    await page.getByRole("button", { name: /^Zapisz \d+ ćwicz/ }).click();
     await expect(page.getByRole("button", { name: "Cofnij" })).toBeFocused();
     // Skip the real wait for the end of the Undo period.
     await page.clock.fastForward(5_000);

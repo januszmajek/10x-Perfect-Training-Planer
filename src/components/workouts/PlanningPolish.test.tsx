@@ -70,7 +70,7 @@ test("the editor shows Polish text", () => {
 });
 
 test("the plan summary shows Polish text, plural forms, and the date", () => {
-  render(<PlannedWorkoutSummary locale="pl" plan={plan} />);
+  render(<PlannedWorkoutSummary locale="pl" plan={plan} catalogue={recoveryCatalogueExercises} />);
 
   expect(screen.getByRole("heading", { name: "Trening przygotowany przez AI" })).toBeTruthy();
   expect(screen.getByText("2 serie × 5 powtórzeń")).toBeTruthy();

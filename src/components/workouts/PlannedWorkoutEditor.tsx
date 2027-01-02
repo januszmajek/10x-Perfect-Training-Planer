@@ -224,7 +224,18 @@ export default function PlannedWorkoutEditor({
         draft={draft}
         pending={pending}
         saveLabel={conflictPlan ? text.reviewConflict : text.saveChanges}
-        error={error && errorTexts[error]}
+        error={
+          error && (
+            <>
+              {errorTexts[error]}
+              {requestId && (
+                <span className="mt-1 block text-xs">
+                  {messages.supportRequestId} <span className="font-mono">{requestId}</span>
+                </span>
+              )}
+            </>
+          )
+        }
         initialCatalogueNavigation={initialCatalogueNavigation}
         onChange={(nextDraft) => {
           setDraft(nextDraft);
@@ -246,12 +257,6 @@ export default function PlannedWorkoutEditor({
         }}
       />
 
-      {requestId && (
-        <p className="mt-3 text-xs text-red-100/70">
-          {messages.supportRequestId} <span className="font-mono">{requestId}</span>
-        </p>
-      )}
-
       {conflictPlan && (
         <dialog
           ref={conflictDialogRef}
@@ -264,22 +269,22 @@ export default function PlannedWorkoutEditor({
           onClose={() => {
             setConflictDialogOpen(false);
           }}
-          className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-amber-300/30 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80 sm:p-6"
+          className="border-ink/40 text-ink backdrop:bg-ink/60 m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border bg-white p-5 sm:p-6"
         >
-          <p className="text-sm font-medium tracking-wide text-amber-200 uppercase">{text.conflict.eyebrow}</p>
-          <h2 id="workout-conflict-title" className="mt-2 text-xl font-bold text-white">
+          <p className="text-ink text-sm font-medium tracking-wide uppercase">{text.conflict.eyebrow}</p>
+          <h2 id="workout-conflict-title" className="text-ink mt-2 text-xl font-bold">
             {text.conflict.title}
           </h2>
-          <p id="workout-conflict-description" className="mt-2 text-sm leading-6 text-blue-100/70">
+          <p id="workout-conflict-description" className="text-ink/70 mt-2 text-sm leading-6">
             {text.conflict.description}
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border border-white/10 bg-black/15 p-4">
-              <h3 className="text-sm font-semibold text-white">{text.conflict.localDraft}</h3>
-              <ol className="mt-2 space-y-2 text-sm leading-6 text-blue-100/70">
+            <div className="border-ink/15 bg-sheet rounded-xl border p-4">
+              <h3 className="text-ink text-sm font-semibold">{text.conflict.localDraft}</h3>
+              <ol className="text-ink/70 mt-2 space-y-2 text-sm leading-6">
                 {draft.map((item, index) => (
                   <li key={item.exerciseId} className="flex gap-2 wrap-break-word">
-                    <span className="shrink-0 text-blue-100/45">{index + 1}.</span>
+                    <span className="text-ink/70 shrink-0">{index + 1}.</span>
                     <span>
                       {exerciseNamesById.get(item.exerciseId) ?? messages.draft.unknownExercise} ({item.sets} ×{" "}
                       {item.reps})
@@ -288,12 +293,12 @@ export default function PlannedWorkoutEditor({
                 ))}
               </ol>
             </div>
-            <div className="rounded-xl border border-white/10 bg-black/15 p-4">
-              <h3 className="text-sm font-semibold text-white">{text.conflict.latestPlan}</h3>
-              <ol className="mt-2 space-y-2 text-sm leading-6 text-blue-100/70">
+            <div className="border-ink/15 bg-sheet rounded-xl border p-4">
+              <h3 className="text-ink text-sm font-semibold">{text.conflict.latestPlan}</h3>
+              <ol className="text-ink/70 mt-2 space-y-2 text-sm leading-6">
                 {conflictPlan.exercises.map((exercise, index) => (
                   <li key={exercise.exerciseId} className="flex gap-2 wrap-break-word">
-                    <span className="shrink-0 text-blue-100/45">{index + 1}.</span>
+                    <span className="text-ink/70 shrink-0">{index + 1}.</span>
                     <span>
                       {exercise.name} ({exercise.sets} × {exercise.reps})
                     </span>
@@ -307,7 +312,7 @@ export default function PlannedWorkoutEditor({
               type="button"
               disabled={pending || !draftValid}
               onClick={handleSave}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 disabled:cursor-not-allowed disabled:opacity-45"
+              className="bg-ink inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
             >
               {pending ? messages.saving : text.conflict.overwrite}
             </button>
@@ -315,7 +320,7 @@ export default function PlannedWorkoutEditor({
               type="button"
               disabled={pending}
               onClick={handleLoadLatest}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:opacity-45"
+              className="border-ink/15 text-ink inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:opacity-45"
             >
               {text.conflict.loadLatest}
             </button>
@@ -325,13 +330,13 @@ export default function PlannedWorkoutEditor({
               onClick={() => {
                 setConflictDialogOpen(false);
               }}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
+              className="border-ink/15 text-ink inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
             >
               {messages.keepEditing}
             </button>
           </div>
           {requestId && (
-            <p className="mt-4 text-xs text-amber-100/70">
+            <p className="text-ink mt-4 text-xs">
               {messages.supportRequestId} {requestId}
             </p>
           )}
@@ -349,13 +354,13 @@ export default function PlannedWorkoutEditor({
         onClose={() => {
           setConfirmingDiscard(false);
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-white/15 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80"
+        className="border-ink/15 text-ink backdrop:bg-ink/60 m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border bg-white p-5"
       >
-        <p className="text-sm font-medium tracking-wide text-amber-300 uppercase">{text.discard.eyebrow}</p>
+        <p className="text-ink text-sm font-medium tracking-wide uppercase">{text.discard.eyebrow}</p>
         <h2 id="discard-title" className="mt-2 text-2xl font-bold">
           {text.discard.title}
         </h2>
-        <p id="discard-description" className="mt-3 text-sm leading-6 text-blue-100/70">
+        <p id="discard-description" className="text-ink/70 mt-3 text-sm leading-6">
           {text.discard.description}
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
@@ -365,7 +370,7 @@ export default function PlannedWorkoutEditor({
             onClick={() => {
               returnToDashboard();
             }}
-            className="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
+            className="bg-track-deep min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
           >
             {text.discard.confirm}
           </button>
@@ -375,7 +380,7 @@ export default function PlannedWorkoutEditor({
             onClick={() => {
               setConfirmingDiscard(false);
             }}
-            className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
+            className="border-ink/15 text-ink min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
           >
             {messages.keepEditing}
           </button>

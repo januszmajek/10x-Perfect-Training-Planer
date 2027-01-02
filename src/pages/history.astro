@@ -47,12 +47,12 @@ if (optionsResult.ok) {
 
 <AuthenticatedLayout title={text.title}>
   <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
+    <h1 class="type-name text-3xl sm:text-5xl">{text.heading}</h1>
   </div>
 
   {
     optionsResult.ok && historyResult?.ok && initialFilters ? (
-      <section class="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
+      <section class="border-ink/15 rounded-2xl border bg-white p-5 sm:p-7">
         <WorkoutHistory
           locale={locale}
           initialFilters={initialFilters}
@@ -62,19 +62,19 @@ if (optionsResult.ok) {
         />
       </section>
     ) : (
-      <section class="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-red-100 sm:p-7">
-        <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
-        <p class="mt-2 text-sm leading-6 text-red-100/80">{text.loadFailedText}</p>
+      <section class="border-track-deep/40 bg-track/8 text-track-deep rounded-2xl border p-5 sm:p-7">
+        <h2 class="type-name text-xl">{text.loadFailedHeading}</h2>
+        <p class="text-track-deep mt-2 text-sm leading-6">{text.loadFailedText}</p>
         <div class="mt-5 flex flex-col gap-3 sm:flex-row">
           <a
             href="/history"
-            class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
+            class="bg-ink focus-visible:outline-ink inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {text.tryAgain}
           </a>
           <a
             href="/dashboard"
-            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-red-100/25 px-4 py-2 text-sm font-semibold text-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
+            class="border-track-deep/40 text-track-deep focus-visible:outline-ink inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {text.returnToDashboard}
           </a>

@@ -38,11 +38,12 @@ function wait(milliseconds: number) {
 /** Sonner mounts its toast list apart from the card, as on the real page. */
 function renderDashboard() {
   render(<StatusToast locale="en" />);
-  return render(<PlannedWorkoutSummary locale="en" plan={plan} />);
+  return render(<PlannedWorkoutSummary locale="en" plan={plan} catalogue={[]} />);
 }
 
 function markDone() {
   fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
+  fireEvent.click(screen.getByRole("button", { name: "Record 1 exercise" }));
   wait(100);
 }
 
@@ -66,6 +67,13 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   // The request stays open, so each test sees only what was sent.
   fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
+  // jsdom does not implement modal dialogs.
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+  };
   // jsdom does not implement pointer capture.
   Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: () => undefined });
 });

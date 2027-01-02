@@ -1,5 +1,6 @@
 ---
 import appStylesheet from "../styles/global.css?url";
+import archivo from "../assets/fonts/archivo.woff2?url";
 import sonnerStylesheet from "sonner/dist/styles.css?url";
 import { ClientRouter } from "astro:transitions";
 import Banner from "@/components/Banner.astro";
@@ -27,6 +28,8 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
     <meta charset="UTF-8" />
     <slot name="head" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a1412" />
+    <link rel="preload" as="font" type="font/woff2" href={archivo} crossorigin />
     <link rel="stylesheet" href={sonnerStylesheet} />
     <link rel="stylesheet" href={appStylesheet} />
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -61,8 +64,8 @@ const visibleMissingConfigs = Astro.isPrerendered ? [] : missingConfigs;
     margin: 0;
     width: 100%;
     height: 100%;
-    background: #020617;
-    color: #f8fafc;
+    background: #e9ebed;
+    color: #1a1412;
   }
 
   html {

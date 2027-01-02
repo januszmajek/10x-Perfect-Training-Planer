@@ -37,12 +37,15 @@ const notification = toastStatus && accountStatuses.has(toastStatus) ? getToastN
 <AuthenticatedLayout title={text.pageTitle} notification={notification}>
   <div>
     <div class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
+      <h1 class="type-name text-3xl sm:text-5xl">{text.heading}</h1>
     </div>
 
     {
       !credentialResult.ok && (
-        <p role="alert" class="mb-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+        <p
+          role="alert"
+          class="border-track-deep/40 bg-track/8 text-track-deep mb-4 rounded-xl border px-4 py-3 text-sm"
+        >
           {text.credentialsLoadFailed}
         </p>
       )
@@ -50,27 +53,22 @@ const notification = toastStatus && accountStatuses.has(toastStatus) ? getToastN
 
     {
       !encryptionAvailable && (
-        <p
-          role="status"
-          class="mb-4 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100"
-        >
+        <p role="status" class="border-ink/40 bg-sheet text-ink mb-4 rounded-xl border px-4 py-3 text-sm">
           {text.encryptionUnavailable}
         </p>
       )
     }
 
-    <section class="mb-6 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
-      <h2 class="text-lg font-semibold text-white">{text.emailHeading}</h2>
-      <p class="mt-2 text-sm leading-6 break-words text-blue-100/65">{accountEmail}</p>
+    <section class="border-ink/15 mb-6 rounded-2xl border bg-white p-5 sm:p-7">
+      <h2 class="type-name text-xl">{text.emailHeading}</h2>
+      <p class="text-ink/70 mt-2 text-sm leading-6 break-words">{accountEmail}</p>
     </section>
 
-    <section class="mb-6 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
+    <section class="border-ink/15 mb-6 rounded-2xl border bg-white p-5 sm:p-7">
       <LanguageForm />
     </section>
 
-    <section
-      class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-7"
-    >
+    <section class="border-ink/15 rounded-2xl border bg-white p-5 sm:p-7">
       <AiKeyForm
         configured={credential !== null}
         provider={credential?.provider ?? "openrouter"}
@@ -81,16 +79,16 @@ const notification = toastStatus && accountStatuses.has(toastStatus) ? getToastN
       />
     </section>
 
-    <section class="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-7">
+    <section class="border-ink/15 mt-6 rounded-2xl border bg-white p-5 sm:p-7">
       <div class="flex flex-col gap-4 min-[540px]:flex-row min-[540px]:items-center min-[540px]:justify-between">
         <div>
-          <h2 class="text-lg font-semibold text-white">{text.signOut.heading}</h2>
-          <p class="mt-2 text-sm leading-6 text-blue-100/65">{text.signOut.description}</p>
+          <h2 class="type-name text-xl">{text.signOut.heading}</h2>
+          <p class="text-ink/70 mt-2 text-sm leading-6">{text.signOut.description}</p>
         </div>
         <form method="POST" action="/api/auth/signout" class="shrink-0">
           <button
             type="submit"
-            class="inline-flex min-h-10 items-center justify-center rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+            class="border-ink/15 text-ink hover:bg-ink/5 focus-visible:outline-ink inline-flex min-h-10 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {text.signOut.button}
           </button>

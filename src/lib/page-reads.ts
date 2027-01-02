@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMaskedAiProviderKey } from "@/lib/ai-provider-keys";
 import { loadAiExercisePreferences } from "@/lib/history-aware-ai-profile";
 import { loadWorkoutBuilderData } from "@/lib/manual-workouts";
-import { loadCurrentPlannedWorkout } from "@/lib/planned-workouts";
 import { createEarlyReadClient } from "@/lib/supabase";
 import { loadHistoryWithMuscleOptions } from "@/lib/workout-history";
 import type { Database } from "@/types/database.types";
@@ -14,7 +13,7 @@ type ReadClient = SupabaseClient<Database>;
  * With the Auth call, /workouts/new makes 6 calls at the same time. Cloudflare Workers queues a seventh.
  */
 const PAGE_READS = {
-  "/dashboard": (client: ReadClient, userId: string) => loadCurrentPlannedWorkout(client, userId),
+  "/dashboard": (client: ReadClient, userId: string) => loadWorkoutBuilderData(client, userId),
   "/account": (client: ReadClient, userId: string) => getMaskedAiProviderKey(client, userId),
   "/workouts/new": (client: ReadClient, userId: string) =>
     Promise.all([

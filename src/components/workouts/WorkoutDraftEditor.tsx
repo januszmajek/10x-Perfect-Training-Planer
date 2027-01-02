@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "@/components/i18n";
+import { useIsWide } from "@/components/hooks/useIsWide";
+import { useLandingTile } from "@/components/hooks/useLandingTile";
+import { useSheetDrag } from "@/components/hooks/useSheetDrag";
 import CustomExerciseDeleteDialog from "@/components/workouts/CustomExerciseDeleteDialog";
 import CustomExerciseDialog from "@/components/workouts/CustomExerciseDialog";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
 import WorkoutCataloguePanel from "@/components/workouts/WorkoutCataloguePanel";
+import LineUpDock from "@/components/workouts/LineUpDock";
 import WorkoutDraftPanel, { type RerollSelectionControls } from "@/components/workouts/WorkoutDraftPanel";
 import { getAiWorkoutDraftInteraction, type AiWorkoutDraftInteraction } from "@/lib/ai-workout-planner-state";
 import {
@@ -20,6 +24,8 @@ import {
 import type { AiWorkoutFeedbackControls } from "@/lib/ai-workout-feedback-client";
 import type { CustomExerciseUpdate } from "@/lib/custom-exercises";
 import { getMuscleLabel } from "@/lib/i18n/labels";
+import { boardMessages } from "@/lib/i18n/messages/board";
+import { rankAlternatives } from "@/lib/exercise-alternatives";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
 import {
   DEFAULT_WORKOUT_CATALOGUE_NAVIGATION,
@@ -32,11 +38,19 @@ interface Props<T extends CatalogueExercise> {
   draft: ManualWorkoutDraftItem[];
   pending: boolean;
   saveLabel: string;
-  error?: string | null;
+  error?: ReactNode;
   originalProposalExerciseIds?: readonly string[];
   feedback?: AiWorkoutFeedbackControls;
   preferenceError?: ReactNode;
   rerollSelection?: RerollSelectionControls;
+  ai?: {
+    /** All controls of the AI proposal, for the panel. */
+    controls: ReactNode;
+    /** The first action of an empty line-up, for the dock. */
+    start: ReactNode;
+    error: ReactNode;
+    generating: boolean;
+  };
   initialCatalogueNavigation: WorkoutCatalogueNavigationState;
   onChange: (draft: ManualWorkoutDraftItem[]) => void;
   onInteraction?: (interaction: AiWorkoutDraftInteraction) => void;
@@ -55,6 +69,14 @@ type ExerciseDialog =
   | { kind: "create"; initialName: string }
   | { kind: "edit" | "delete"; exercise: CatalogueExercise };
 
+function DockNotice({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="bg-ink px-4 py-3 text-sm leading-snug font-medium text-white">
+      {children}
+    </div>
+  );
+}
+
 export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   catalogue,
   draft,
@@ -65,6 +87,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   feedback,
   preferenceError = null,
   rerollSelection,
+  ai,
   initialCatalogueNavigation,
   onChange,
   onInteraction,
@@ -77,6 +100,12 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
 }: Props<T>) {
   const locale = useLocale();
   const text = workoutsMessages[locale].builder;
+  const draftText = workoutsMessages[locale].draft;
+  const isWide = useIsWide();
+  const prepareLanding = useLandingTile();
+  const sheetRef = useRef<HTMLDialogElement>(null);
+  const dockRef = useRef<HTMLButtonElement>(null);
+  const catalogueRef = useRef<HTMLDivElement>(null);
   const [catalogueNavigation, setCatalogueNavigation] = useState(initialCatalogueNavigation);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -130,6 +159,25 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
     [originalProposalExerciseIds],
   );
 
+  // The closest alternatives stand at the top of the list while the user replaces an exercise.
+  const sameMuscleIds = useMemo(() => {
+    const target = replacingExercise && exercisesById.get(replacingExercise.exerciseId);
+    if (!target) return [];
+    return rankAlternatives(filteredCatalogue, {
+      target,
+      usedIds: new Set(draft.map(({ exerciseId }) => exerciseId)),
+      search: "",
+    })
+      .filter(({ sameMuscles }) => sameMuscles)
+      .map(({ exercise }) => exercise.id);
+  }, [replacingExercise, exercisesById, filteredCatalogue, draft]);
+
+  function closeSheet() {
+    if (sheetRef.current?.open) sheetRef.current.close();
+  }
+
+  const sheetHeaderProps = useSheetDrag(sheetRef, closeSheet);
+
   useEffect(() => {
     if (!filtersOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -160,6 +208,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   }, [selectableCatalogue, catalogueNavigation]);
 
   function selectExercise(exerciseId: string) {
+    prepareLanding(exerciseId);
     if (replacingIndex !== null) {
       const replacedExerciseId = draft[replacingIndex]?.exerciseId;
       if (replacedExerciseId) {
@@ -264,19 +313,109 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
     else if (replacingIndex !== null && replacingIndex > index) setReplacingIndex(replacingIndex - 1);
   }
 
+  function toggleReplace(index: number) {
+    const starts = replacingIndex !== index;
+    setReplacingIndex(starts ? index : null);
+    if (!starts) return;
+    closeSheet();
+    const top = catalogueRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollTo({ top: window.scrollY + top });
+  }
+
+  const notices =
+    (error ?? preferenceError ?? ai?.error) ? (
+      <>
+        {error && <DockNotice>{error}</DockNotice>}
+        {preferenceError && <DockNotice>{preferenceError}</DockNotice>}
+        {ai?.error && <DockNotice>{ai.error}</DockNotice>}
+      </>
+    ) : null;
+
+  const renderPanel = (sheet: boolean) => (
+    <WorkoutDraftPanel
+      draft={draft}
+      exercisesById={exercisesById}
+      replacingIndex={replacingIndex}
+      replacingExerciseName={replacingExerciseName ?? null}
+      pending={pending}
+      draftValid={draftValid}
+      saveLabel={saveLabel}
+      rerollSelection={rerollSelection}
+      notices={notices}
+      aiControls={ai?.controls}
+      sheet={sheet ? { headerProps: sheetHeaderProps, onClose: closeSheet } : undefined}
+      onCancelReplace={() => {
+        setReplacingIndex(null);
+      }}
+      onToggleReplace={toggleReplace}
+      onUpdateItem={(index, update) => {
+        onChange(draft.map((item, itemIndex) => (itemIndex === index ? { ...item, ...update } : item)));
+      }}
+      onMoveItem={(index, direction) => {
+        onChange(moveDraftItem(draft, index, direction));
+      }}
+      onReorderItem={(from, to) => {
+        const next = [...draft];
+        next.splice(to, 0, ...next.splice(from, 1));
+        onChange(next);
+      }}
+      onRemoveItem={removeItem}
+      onSave={onSave}
+      onCancel={onCancel}
+    />
+  );
+
+  const dockButton =
+    "press type-name inline-flex min-h-12 items-center justify-center rounded-sm border-2 border-white px-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50";
+  const dockActions =
+    replacingIndex !== null ? (
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <p role="status" className="type-name min-w-0 text-base">
+          {replacingExerciseName
+            ? boardMessages[locale].dock.swapping(replacingExerciseName)
+            : draftText.replacingUnnamed}
+        </p>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setReplacingIndex(null);
+          }}
+          className={`${dockButton} shrink-0`}
+        >
+          {draftText.cancelReplace}
+        </button>
+      </div>
+    ) : draft.length === 0 && ai ? (
+      ai.start
+    ) : (
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            sheetRef.current?.showModal();
+          }}
+          className={`${dockButton} flex-1`}
+        >
+          {boardMessages[locale].dock.edit}
+        </button>
+        <button
+          type="button"
+          disabled={!draftValid || pending}
+          onClick={onSave}
+          className={`${dockButton} text-ink flex-1 bg-white`}
+        >
+          {saveLabel}
+        </button>
+      </div>
+    );
+
   return (
-    <div className="space-y-6">
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-          {error}
-        </div>
-      )}
-      {preferenceError && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-          {preferenceError}
-        </div>
-      )}
-      <div className="grid gap-6 xl:grid-cols-[17rem_minmax(0,1fr)_minmax(20rem,0.85fr)] xl:items-start">
+    <div>
+      <div
+        ref={catalogueRef}
+        className="px-4 pb-72 sm:px-6 xl:mr-[25rem] xl:pb-10 2xl:grid 2xl:grid-cols-[15rem_minmax(0,1fr)] 2xl:items-start 2xl:gap-8"
+      >
         <WorkoutCatalogueFilters
           open={filtersOpen}
           active={filtersActive}
@@ -336,38 +475,44 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
           createTriggerRef={createTriggerRef}
           onCreateExercise={openCreateDialog}
           search={catalogueNavigation.search}
+          sameMuscleIds={sameMuscleIds}
           createNotice={
             listOnlyName !== null && draft.length >= MAX_WORKOUT_EXERCISES
               ? text.listOnlyNotice(MAX_WORKOUT_EXERCISES, listOnlyName)
               : null
           }
         />
-        <WorkoutDraftPanel
-          draft={draft}
-          exercisesById={exercisesById}
-          replacingIndex={replacingIndex}
-          replacingExerciseName={replacingExerciseName ?? null}
-          pending={pending}
-          draftValid={draftValid}
-          saveLabel={saveLabel}
-          rerollSelection={rerollSelection}
-          onCancelReplace={() => {
-            setReplacingIndex(null);
-          }}
-          onToggleReplace={(index) => {
-            setReplacingIndex((current) => (current === index ? null : index));
-          }}
-          onUpdateItem={(index, update) => {
-            onChange(draft.map((item, itemIndex) => (itemIndex === index ? { ...item, ...update } : item)));
-          }}
-          onMoveItem={(index, direction) => {
-            onChange(moveDraftItem(draft, index, direction));
-          }}
-          onRemoveItem={removeItem}
-          onSave={onSave}
-          onCancel={onCancel}
-        />
       </div>
+      {isWide !== false && (
+        <div className="fixed inset-y-0 right-0 z-30 hidden w-[25rem] xl:block">{renderPanel(false)}</div>
+      )}
+      {isWide !== true && (
+        <>
+          <LineUpDock
+            draft={draft}
+            exercisesById={exercisesById}
+            replacingIndex={replacingIndex}
+            waiting={ai?.generating ?? false}
+            openerRef={dockRef}
+            notices={notices}
+            actions={dockActions}
+            onOpen={() => {
+              sheetRef.current?.showModal();
+            }}
+          />
+          <dialog
+            ref={sheetRef}
+            aria-label={boardMessages[locale].dock.label}
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeSheet();
+            }}
+            className="sheet-dialog bg-track backdrop:bg-ink/70 mx-0 mt-auto mb-0 h-[calc(100dvh-1.5rem)] max-h-none w-full max-w-none overflow-hidden p-0 sm:mx-auto sm:max-w-2xl xl:hidden"
+          >
+            {/* Before the width is known, the column already has these controls. */}
+            {isWide === false && renderPanel(true)}
+          </dialog>
+        </>
+      )}
       {exerciseDialog?.kind === "create" && (
         <CustomExerciseDialog
           initialName={exerciseDialog.initialName}

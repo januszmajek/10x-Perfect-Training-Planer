@@ -48,11 +48,11 @@ function accountLink(text: NavigationMessages, compact: boolean) {
       aria-label={compact ? text.account : undefined}
       className={
         compact
-          ? "group relative inline-flex size-11 items-center justify-center rounded-xl text-blue-100/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
-          : "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-blue-100/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+          ? "group relative inline-flex size-11 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          : "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       }
     >
-      <span className="inline-flex size-8 items-center justify-center rounded-full bg-purple-500/25 text-purple-100">
+      <span className="text-ink inline-flex size-8 items-center justify-center rounded-full bg-white">
         <UserRound aria-hidden="true" className="size-4" />
       </span>
 
@@ -73,11 +73,11 @@ function primaryLinks(text: NavigationMessages, currentPath: string, compact: bo
         aria-label={compact ? text[label] : undefined}
         className={
           compact
-            ? `group relative inline-flex size-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 ${
-                active ? "bg-purple-500/20 text-purple-100" : "text-blue-100/75 hover:bg-white/10 hover:text-white"
+            ? `group relative inline-flex size-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                active ? "text-ink bg-white" : "text-white/80 hover:bg-white/15 hover:text-white"
               }`
-            : `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 ${
-                active ? "bg-purple-500/20 text-purple-100" : "text-blue-100/75 hover:bg-white/10 hover:text-white"
+            : `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                active ? "text-ink bg-white" : "text-white/80 hover:bg-white/15 hover:text-white"
               }`
         }
       >
@@ -96,14 +96,14 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
     <>
       {/* Expanded desktop sidebar */}
       <aside
-        className="sticky top-0 hidden h-dvh w-64 shrink-0 self-start overflow-hidden border-r border-white/10 bg-slate-950/70 px-4 py-5 backdrop-blur-xl xl:flex"
+        className="bg-ink sticky top-0 hidden h-dvh w-64 shrink-0 self-start overflow-hidden px-4 py-5 text-white xl:flex"
         style={{
           flexDirection: "column",
         }}
       >
         <a
           href={landingPath(locale)}
-          className="mt-8 block w-full rounded-sm pr-2 pl-3 text-left text-lg font-semibold tracking-tight whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-purple-300"
+          className="type-name mt-8 block w-full rounded-sm pr-2 pl-3 text-left text-lg whitespace-nowrap text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           Perfect Training Planner
         </a>
@@ -112,12 +112,12 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
           {primaryLinks(text, currentPath, false)}
         </nav>
 
-        <div className="mt-auto border-t border-white/10 pt-4">{accountLink(text, false)}</div>
+        <div className="mt-auto border-t border-white/25 pt-4">{accountLink(text, false)}</div>
       </aside>
 
       {/* Compact tablet sidebar */}
       <aside
-        className="sticky top-0 hidden h-dvh w-20 shrink-0 self-start overflow-hidden border-r border-white/10 bg-slate-950/70 px-3 py-5 backdrop-blur-xl sm:flex xl:hidden"
+        className="bg-ink sticky top-0 hidden h-dvh w-20 shrink-0 self-start overflow-hidden px-3 py-5 text-white sm:flex xl:hidden"
         style={{
           flexDirection: "column",
         }}
@@ -126,7 +126,7 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
           <a
             href={landingPath(locale)}
             aria-label="Perfect Training Planner"
-            className="inline-flex size-11 items-center justify-center self-center rounded-xl bg-purple-500/20 text-xs font-extrabold tracking-tight text-purple-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+            className="bg-track inline-flex size-11 items-center justify-center self-center rounded-xl text-xs font-extrabold tracking-tight text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             PTP
           </a>
@@ -136,7 +136,7 @@ export default function SidebarNavigation({ currentPath, locale }: Props) {
           {primaryLinks(text, currentPath, true)}
         </nav>
 
-        <div className="mt-auto flex justify-center border-t border-white/10 pt-4">{accountLink(text, true)}</div>
+        <div className="mt-auto flex justify-center border-t border-white/25 pt-4">{accountLink(text, true)}</div>
       </aside>
     </>
   );

@@ -36,13 +36,13 @@ export default function PlanReplacementDialog({ plan, open, pending, draftValid,
         else onCancel();
       }}
       onClose={onCancel}
-      className="m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl border border-amber-300/30 bg-slate-950 p-5 text-white shadow-2xl backdrop:bg-slate-950/80 sm:p-6"
+      className="border-ink/40 text-ink backdrop:bg-ink/60 m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl border bg-white p-5 sm:p-6"
     >
-      <p className="text-sm font-medium tracking-wide text-amber-200 uppercase">{text.eyebrow}</p>
+      <p className="text-ink text-sm font-medium tracking-wide uppercase">{text.eyebrow}</p>
       <h2 id="replacement-title" className="mt-2 text-xl font-bold">
         {text.title}
       </h2>
-      <p id="replacement-description" className="mt-2 text-sm leading-6 text-blue-100/70">
+      <p id="replacement-description" className="text-ink/70 mt-2 text-sm leading-6">
         {text.description}
       </p>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row-reverse">
@@ -52,7 +52,7 @@ export default function PlanReplacementDialog({ plan, open, pending, draftValid,
           onClick={() => {
             onConfirm(plan);
           }}
-          className="min-h-11 rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-45"
+          className="bg-ink min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-45"
         >
           {pending ? text.replacing : text.confirm}
         </button>
@@ -60,7 +60,7 @@ export default function PlanReplacementDialog({ plan, open, pending, draftValid,
           type="button"
           disabled={pending}
           onClick={onCancel}
-          className="min-h-11 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-blue-50 disabled:opacity-45"
+          className="border-ink/15 text-ink min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-45"
         >
           {messages.keepEditing}
         </button>

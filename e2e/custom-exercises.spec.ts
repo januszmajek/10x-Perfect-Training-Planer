@@ -60,6 +60,7 @@ test("uses a new exercise in a workout, in History, and for recovery, and hides 
   await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
 
   await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: /^Record \d+ exercise/ }).click();
   await page.getByRole("button", { name: "Finish now" }).click();
   await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
 
@@ -106,6 +107,7 @@ test("creates an exercise in the plan editor and replaces the selected one", asy
 
 async function markDone(page: Page) {
   await page.getByRole("button", { name: "Mark done" }).click();
+  await page.getByRole("button", { name: /^Record \d+ exercise/ }).click();
   await page.getByRole("button", { name: "Finish now" }).click();
   await expect(page.getByRole("heading", { name: "No planned workout yet" })).toBeVisible();
 }
@@ -294,10 +296,15 @@ test.describe("on a phone", () => {
     await nameField.press("Enter");
     await expect(dialog(page)).toBeHidden();
     await expect(trigger).toBeFocused();
+    // On a phone, the dock shows the names, and the sheet has the full list.
+    const dock = page.getByRole("region", { name: "Line-up" });
+    await expect(dock).toContainText("Paused Bench Press");
+    await dock.getByRole("button", { name: "Edit line-up" }).press("Enter");
     await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText([
       "1. Barbell Bench Press",
       "2. Paused Bench Press",
     ]);
+    await page.keyboard.press("Escape");
 
     // Both card actions work with the keyboard, and their dialogs stay on the screen.
     const edit = page.getByRole("button", { name: "Edit Paused Bench Press" });
