@@ -318,4 +318,4 @@ the Worker is small.
 
 #### Automated
 
-- [x] 3.1 No document says that preset names are only in English
+- [x] 3.1 No document says that preset names are only in English — 5d35470

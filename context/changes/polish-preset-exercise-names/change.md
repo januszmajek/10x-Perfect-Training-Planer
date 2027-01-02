@@ -1,7 +1,7 @@
 ---
 change_id: polish-preset-exercise-names
 title: Show and search preset exercise names in the selected language
-status: implementing
+status: implemented
 created: 2027-01-02
 updated: 2027-01-02
 archived_at: null
