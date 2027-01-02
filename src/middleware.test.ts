@@ -268,7 +268,8 @@ test("drops the early reads and reads again when Auth confirms another user than
   const { locals } = await request("/dashboard", sessionCookie());
   expect(locals.pageRead).toBeNull();
   expect(locals.user?.id).toBe("00000000-0000-4000-8000-000000000009");
-  expect(reads().map(({ signal }) => signal?.aborted ?? false)).toEqual([true, false]);
+  // The page reads the plan, the catalogue, and the recovery. The first set is for the wrong user.
+  expect(reads().map(({ signal }) => signal?.aborted ?? false)).toEqual([true, true, true, false, false, false]);
 });
 
 test("waits for a token refresh, then uses only the new token and sends the new cookies", async () => {
@@ -346,7 +347,7 @@ test("opens at most 6 connections, and a lower limit changes only the time", asy
     }
   }
   expect(peaks).toEqual({
-    "/dashboard": 2,
+    "/dashboard": 4,
     "/account": 2,
     "/workouts/new": 6,
     "/workouts/edit": 4,
