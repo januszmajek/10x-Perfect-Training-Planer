@@ -31,6 +31,7 @@ import {
 import type { AiGenerationErrorCode } from "@/lib/ai-workouts";
 import type { Locale } from "@/lib/i18n/locale";
 import { workoutsMessages } from "@/lib/i18n/messages/workouts";
+import { cn } from "@/lib/utils";
 import { AI_WORKOUT_SAVE_REQUEST_VERSION } from "@/lib/ai-workout-save-request";
 import {
   MANUAL_WORKOUT_REQUEST_VERSION,
@@ -314,78 +315,45 @@ export default function WorkoutBuilder({
       ? undefined
       : { preferences: aiPreferences.preferences, onPreferenceChange: aiPreferences.queue.toggle };
 
+  const generateButton = (
+    <button
+      type="button"
+      disabled={operationsPending || !aiButton.enabled}
+      onClick={() =>
+        void generateWorkout(
+          buildAiGenerationCommand({
+            draft,
+            selectedIds: reroll.selected,
+            excludedIds: reroll.excluded,
+            activeProposal,
+          }),
+        )
+      }
+      className={cn(
+        "press type-name inline-flex min-h-12 min-w-0 flex-[1.6] items-center justify-center rounded-sm px-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50",
+        draft.length === 0 ? "text-ink bg-white" : "border-2 border-white",
+      )}
+    >
+      {pending === "generate" ? aiText.generating : aiButtonLabel}
+    </button>
+  );
+  const keyPrompt = !credentialConfigured && (
+    <p className="text-sm leading-snug font-medium">
+      {aiText.keyPrompt(
+        <a
+          key="account"
+          className="-my-2 inline-block py-2 font-bold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-white"
+          href="/account"
+        >
+          {aiText.accountLink}
+        </a>,
+      )}
+    </p>
+  );
+
   return (
     <LocaleProvider locale={locale}>
-      <div className="space-y-6">
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-2xl shadow-black/10 backdrop-blur-xl sm:p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-white">{aiText.heading}</p>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-blue-100/65">{aiText.description}</p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              {selectionEnabled && (
-                <button
-                  type="button"
-                  disabled={operationsPending}
-                  onClick={() => {
-                    if (allMarked) reroll.clearSelection();
-                    else reroll.markAll(draft);
-                  }}
-                  className="min-h-11 rounded-lg border border-white/20 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {allMarked ? aiText.unmarkAll : aiText.markAll}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={operationsPending || !aiButton.enabled}
-                onClick={() =>
-                  void generateWorkout(
-                    buildAiGenerationCommand({
-                      draft,
-                      selectedIds: reroll.selected,
-                      excludedIds: reroll.excluded,
-                      activeProposal,
-                    }),
-                  )
-                }
-                className="min-h-11 rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {pending === "generate" ? aiText.generating : aiButtonLabel}
-              </button>
-            </div>
-          </div>
-          {aiButtonHint && <p className="mt-3 text-sm text-blue-100/70">{aiButtonHint}</p>}
-          {!credentialConfigured && (
-            <p className="mt-4 text-sm text-amber-100">
-              {aiText.keyPrompt(
-                <a key="account" className="underline underline-offset-2" href="/account">
-                  {aiText.accountLink}
-                </a>,
-              )}
-            </p>
-          )}
-          {generationError && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-50"
-            >
-              <p>{aiText.errors[generationError]}</p>
-              {getAiPlannerRecoveryAction(generationError) === "account" && (
-                <a className="mt-2 inline-flex underline underline-offset-2" href="/account">
-                  {aiText.goToAccount}
-                </a>
-              )}
-              {requestId && (
-                <p className="mt-2 text-xs text-amber-100/70">
-                  {messages.supportRequestId} {requestId}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-
+      <div>
         <ReducedWorkoutConfirmationDialog
           confirmation={reducedConfirmation}
           pending={operationsPending}
@@ -408,11 +376,72 @@ export default function WorkoutBuilder({
           draft={draft}
           pending={operationsPending}
           saveLabel={pending === "save" ? messages.saving : text.saveWorkout}
-          error={saveError && text.saveErrors[saveError]}
+          error={
+            saveError && (
+              <>
+                {text.saveErrors[saveError]}
+                {requestId && (
+                  <span className="mt-1 block text-xs">
+                    {messages.supportRequestId} {requestId}
+                  </span>
+                )}
+              </>
+            )
+          }
           originalProposalExerciseIds={activeProposal?.originalExerciseIds}
           feedback={feedback}
           preferenceError={preferenceLoadError ?? preferenceSaveError}
           rerollSelection={selectionEnabled ? { selectedIds: reroll.selected, onToggle: reroll.toggle } : undefined}
+          ai={{
+            generating: pending === "generate",
+            controls: (
+              <>
+                <p className="sr-only">{aiText.heading}</p>
+                {draft.length === 0 && credentialConfigured && (
+                  <p className="mb-3 text-sm leading-snug font-medium">{aiText.description}</p>
+                )}
+                <div className="flex gap-2">
+                  {selectionEnabled && (
+                    <button
+                      type="button"
+                      disabled={operationsPending}
+                      onClick={() => {
+                        if (allMarked) reroll.clearSelection();
+                        else reroll.markAll(draft);
+                      }}
+                      className="press type-name min-h-12 flex-1 rounded-sm border-2 border-white px-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {allMarked ? aiText.unmarkAll : aiText.markAll}
+                    </button>
+                  )}
+                  {(credentialConfigured || draft.length === 0) && generateButton}
+                </div>
+                {aiButtonHint && credentialConfigured && (
+                  <p className="mt-2 text-sm leading-snug font-medium">{aiButtonHint}</p>
+                )}
+                {keyPrompt && <div className="mt-3">{keyPrompt}</div>}
+              </>
+            ),
+            start: credentialConfigured ? <div className="flex">{generateButton}</div> : keyPrompt,
+            error: generationError && (
+              <>
+                <p>{aiText.errors[generationError]}</p>
+                {getAiPlannerRecoveryAction(generationError) === "account" && (
+                  <a
+                    className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"
+                    href="/account"
+                  >
+                    {aiText.goToAccount}
+                  </a>
+                )}
+                {requestId && (
+                  <p className="mt-1 text-xs">
+                    {messages.supportRequestId} {requestId}
+                  </p>
+                )}
+              </>
+            ),
+          }}
           initialCatalogueNavigation={initialCatalogueNavigation}
           onChange={(nextDraft) => {
             setDraft(nextDraft);
@@ -435,12 +464,6 @@ export default function WorkoutBuilder({
             if (!operationsPending) void openDashboard();
           }}
         />
-        {requestId && !generationError && (
-          <p className="text-xs text-red-100/70">
-            {messages.supportRequestId} {requestId}
-          </p>
-        )}
-
         <PlanReplacementDialog
           plan={replacementPlan}
           open={replacementDialogOpen}
