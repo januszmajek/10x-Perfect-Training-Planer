@@ -102,6 +102,11 @@ upper-body muscle until its next edit through the application. A check allows `n
 - `exercises.name` of a preset is its English name, and `exercises.name_pl` is its Polish name. A check requires
   `name_pl` for a preset and forbids it for a custom exercise. It has the length and spacing rules of a custom name.
   Polish names are unique without regard to letter case. A new preset needs both names.
+- Loaders keep the English `name`, because they can run before the language is known. A loader puts the Polish name
+  in `namePl`. Pages and API routes then select the name with `src/lib/exercise-names.ts`. This covers the catalogue,
+  the planned workout, and the history. `namePl` never goes to the browser.
+- English keeps the database order of the catalogue. Polish sorts it by the shown name with the `pl` rules, then by
+  ID. A new custom exercise takes its place by the same comparison, in the app language.
 - The update function rejects the Polish name of a preset only when the stored name changes. Thus the owner of an
   older exercise with such a name can still edit it. A change of letter case only is also a change.
 - Apply migration 32 before you release a Worker that reads `name_pl`. An earlier Worker works with this schema.
@@ -154,6 +159,7 @@ p_primary_muscles text[], p_secondary_muscles text[], p_movement_pattern public.
   start, a failed read of the preferences fails the generation only when the user has a custom exercise.
 - When the cold-start prompt context is over 64 KB, custom exercises are left out until it fits: liked ones stay the
   longest, then the lowest IDs.
+- The AI provider gets the English names of presets in every app language. It never gets a Polish preset name.
 - Custom exercise names are user text that goes to the AI provider. They stay inside the JSON context, and each system
   prompt says that names are data and not instructions.
 
@@ -167,6 +173,8 @@ p_primary_muscles text[], p_secondary_muscles text[], p_movement_pattern public.
   fixed recovery window.
 - The manual-builder catalogue applies search, muscle, and equipment filters independently of recovery state. Its
   ready/recovering presentation is advisory: every matching exercise remains available to add or replace.
+- Search ignores letter case and diacritics, and treats `ł` as `l`. It matches the shown name. In Polish, it also
+  matches the English name of a preset, which only a Polish catalogue carries as `englishName`.
 - A dynamic recovery score is out of scope until the product records additional inputs such as actual load, RIR,
   failure, and user-reported recovery.
 

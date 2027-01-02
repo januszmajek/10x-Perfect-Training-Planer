@@ -303,11 +303,11 @@ the Worker is small.
 
 #### Automated
 
-- [x] 2.1 Node tests pass
-- [x] 2.2 UI tests pass
-- [x] 2.3 Browser tests pass
-- [x] 2.4 Lint and build pass
-- [x] 2.5 `pnpm astro check` shows no more errors than `master`
+- [x] 2.1 Node tests pass — b0934ea
+- [x] 2.2 UI tests pass — b0934ea
+- [x] 2.3 Browser tests pass — b0934ea
+- [x] 2.4 Lint and build pass — b0934ea
+- [x] 2.5 `pnpm astro check` shows no more errors than `master` — b0934ea
 
 #### Manual
 
@@ -318,4 +318,4 @@ the Worker is small.
 
 #### Automated
 
-- [ ] 3.1 No document says that preset names are only in English
+- [x] 3.1 No document says that preset names are only in English

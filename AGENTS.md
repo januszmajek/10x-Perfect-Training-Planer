@@ -97,6 +97,9 @@ The interface is in English (`en`) and Polish (`pl`). The sources of the languag
 - Text with a value is a function. For a count, use `selectPlural` with one full text for each form. Format dates with `src/lib/i18n/format.ts`.
 - State, URLs, cookies, and API responses hold codes, not sentences. Select the text when you show it.
 - Every island with a `client:` directive has a required `locale` prop and renders `LocaleProvider`. Nested components use `useLocale()`. Astro files use `Astro.locals.locale`. Do not read the language from `document` or `navigator` during rendering.
+- A new preset exercise needs `name` (English) and `name_pl` (Polish) in its migration.
+- Loaders keep the English `name`, because they can run before the language is known.
+- Pages and API routes select the preset name with `src/lib/exercise-names.ts`. `namePl` never goes to the browser.
 - `/` and `/pl/` give their language to `Layout` and `Welcome`. The redirect script in `src/pages/index.astro` must follow the same rule as `resolveLocale`.
 - `pnpm test:node` fails when the two languages of an area do not have the same keys, value kinds, and parameter counts, or when a text is empty.
 - `pnpm lint` reports literal text in `src/components/**/*.tsx` and `.astro` files. It does not check `.ts` files, message tables, `toast` calls, or strings in variables and conditions. Check these by hand.

@@ -3,7 +3,7 @@ project: "Perfect Training Planner"
 version: 4
 status: locked
 created: 2026-05-30
-updated: 2027-01-01
+updated: 2027-01-02
 context_type: greenfield
 product_type: web_app
 target_scale:
@@ -111,7 +111,7 @@ The end-to-end planning loop works:
 - **Then** all interface text, messages, muscle group names, equipment names, dates, and numbers are in Polish
 - **And** the app is also in Polish when I log in on another device
 
-### US-09: See preset exercise names in my language (post-MVP, planned for M-03)
+### US-09: See preset exercise names in my language (post-MVP, M-03)
 
 - **Given** I am logged in and my language is Polish
 - **When** I browse or search the preset catalogue, or open a workout that contains preset exercises
@@ -146,7 +146,7 @@ The end-to-end planning loop works:
 - FR-023: User can select Polish or English as the app language in account settings. The choice is saved with the account and applies on every device. Priority: must-have
 - FR-024: All interface text is available in Polish and English. This includes validation and error messages, notifications, accessibility labels, muscle group names, equipment names, and the format of dates and numbers. Priority: must-have
 - FR-025: When no account choice is available, the app uses the language last selected on this device, then the browser language if it is Polish or English, and English otherwise. This applies to visitors who are not logged in and to users who have not selected a language. Priority: must-have
-- FR-026: Preset exercise names are available in Polish and English in the catalogue, workouts, history, and AI proposals. Search finds a preset exercise by its name in the selected language. Custom exercise names are not translated. Until this requirement is delivered, preset exercise names stay in English. Priority: must-have
+- FR-026: Preset exercise names are available in Polish and English in the catalogue, workouts, history, and AI proposals. Search finds a preset exercise by its name in the selected language. Custom exercise names are not translated. Priority: must-have
 
 ### Workout planning — AI proposer
 
