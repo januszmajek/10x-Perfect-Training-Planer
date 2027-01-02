@@ -28,6 +28,8 @@ export interface CatalogueMuscleTag {
 export interface CatalogueExercise {
   id: string;
   name: string;
+  /** Only in a Polish catalogue, and only on a preset. The search also matches it. */
+  englishName?: string;
   equipment: EquipmentType;
   movementPattern: ExerciseMovementPattern | null;
   muscles: CatalogueMuscleTag[];
@@ -78,12 +80,24 @@ export function isCanonicalUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
+/** Lower case without diacritics, so "sciaganie" finds "Ściąganie". Unicode does not split "ł", so it has a rule. */
+function toSearchText(value: string): string {
+  return value
+    .toLocaleLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replaceAll("ł", "l");
+}
+
 export function filterCatalogue<T extends CatalogueExercise>(catalogue: readonly T[], filters: CatalogueFilters): T[] {
-  const search = filters.search.trim().toLocaleLowerCase();
+  const search = toSearchText(filters.search.trim());
   const selectedEquipment = new Set(filters.equipment);
 
   return catalogue.filter((exercise) => {
-    const matchesName = search.length === 0 || exercise.name.toLocaleLowerCase().includes(search);
+    const matchesName =
+      search.length === 0 ||
+      toSearchText(exercise.name).includes(search) ||
+      (exercise.englishName !== undefined && toSearchText(exercise.englishName).includes(search));
     const matchesMuscle = matchesAllSelectedMuscles(exercise.muscles, filters.muscleGroups);
     const matchesEquipment = selectedEquipment.size === 0 || selectedEquipment.has(exercise.equipment);
 

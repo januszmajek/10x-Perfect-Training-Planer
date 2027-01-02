@@ -1,6 +1,7 @@
 ---
 import AuthenticatedLayout from "@/layouts/AuthenticatedLayout.astro";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory.tsx";
+import { localizeHistoryPage } from "@/lib/exercise-names";
 import { historyMessages } from "@/lib/i18n/messages/history";
 import { loadPageData } from "@/lib/page-reads";
 import { parseWorkoutHistorySearchParams, toWorkoutHistoryPageUrl } from "@/lib/workout-history-client";
@@ -55,7 +56,7 @@ if (optionsResult.ok) {
         <WorkoutHistory
           locale={locale}
           initialFilters={initialFilters}
-          initialPage={historyResult.data}
+          initialPage={localizeHistoryPage(historyResult.data, locale)}
           muscleOptions={optionsResult.data}
           client:load
         />

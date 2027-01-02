@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { localizeHistoryPage } from "@/lib/exercise-names";
 import { parseWorkoutHistorySearchParams } from "@/lib/workout-history-client";
 import { failureResponse, requireAuthenticatedLocals, successJson } from "@/lib/workout-api";
 import { loadHistoryWithMuscleOptions } from "@/lib/workout-history";
@@ -49,5 +50,5 @@ export const GET: APIRoute = async (context) => {
     );
   }
 
-  return successJson(requestId, historyResult.data);
+  return successJson(requestId, localizeHistoryPage(historyResult.data, context.locals.locale));
 };

@@ -291,23 +291,23 @@ the Worker is small.
 
 #### Automated
 
-- [x] 1.1 `pnpm db:reset` applies all migrations
-- [x] 1.2 Database tests pass
-- [x] 1.3 The generated types match `src/types/database.types.ts`
+- [x] 1.1 `pnpm db:reset` applies all migrations — b27dd77
+- [x] 1.2 Database tests pass — b27dd77
+- [x] 1.3 The generated types match `src/types/database.types.ts` — b27dd77
 
 #### Manual
 
-- [x] 1.4 The user confirms that the 58 Polish names are the names that lifters use
+- [x] 1.4 The user confirms that the 58 Polish names are the names that lifters use — b27dd77
 
 ### Phase 2: Names on the screen
 
 #### Automated
 
-- [ ] 2.1 Node tests pass
-- [ ] 2.2 UI tests pass
-- [ ] 2.3 Browser tests pass
-- [ ] 2.4 Lint and build pass
-- [ ] 2.5 `pnpm astro check` shows no more errors than `master`
+- [x] 2.1 Node tests pass
+- [x] 2.2 UI tests pass
+- [x] 2.3 Browser tests pass
+- [x] 2.4 Lint and build pass
+- [x] 2.5 `pnpm astro check` shows no more errors than `master`
 
 #### Manual
 

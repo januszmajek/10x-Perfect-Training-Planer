@@ -104,7 +104,7 @@ export default function WorkoutBuilder({
   const messages = workoutsMessages[locale];
   const text = messages.builder;
   const aiText = messages.ai;
-  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
+  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue, locale);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>([]);
   const [draftOrigin, setDraftOrigin] = useState<DraftOrigin>("manual");
   const [currentPlan, setCurrentPlan] = useState(initialCurrentPlan);

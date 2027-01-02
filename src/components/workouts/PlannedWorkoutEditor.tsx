@@ -67,7 +67,7 @@ export default function PlannedWorkoutEditor({
   const messages = workoutsMessages[locale];
   const text = messages.editor;
   const errorTexts = { ...text.apiErrors, ...text.localErrors };
-  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue);
+  const { catalogue, addExercise, updateExercise, markExerciseDeleted } = useWorkoutCatalogue(initialCatalogue, locale);
   const initialDraft = useMemo(() => createDraftFromCurrentPlan(initialPlan.exercises), [initialPlan.exercises]);
   const [draft, setDraft] = useState<ManualWorkoutDraftItem[]>(initialDraft);
   const [baseline, setBaseline] = useState<ManualWorkoutDraftItem[]>(initialDraft);

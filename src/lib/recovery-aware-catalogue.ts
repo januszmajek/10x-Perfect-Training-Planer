@@ -84,11 +84,11 @@ export function projectRecoveringMuscles(
   });
 }
 
-export function projectRecoveryAwareCatalogue(
-  catalogue: readonly CatalogueExercise[],
+export function projectRecoveryAwareCatalogue<T extends CatalogueExercise>(
+  catalogue: readonly T[],
   completedWorkouts: readonly CompletedRecoveryWorkout[],
   now: Date = new Date(),
-): RecoveryAwareCatalogueExercise[] {
+): (T & RecoveryAwareCatalogueExercise)[] {
   const recovering = new Map(projectRecoveringMuscles(completedWorkouts, now).map((muscle) => [muscle.code, muscle]));
 
   return catalogue.map((exercise) => {

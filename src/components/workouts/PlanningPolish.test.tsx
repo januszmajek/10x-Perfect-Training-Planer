@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import { useWorkoutCatalogue } from "@/components/hooks/useWorkoutCatalogue";
 import PlannedWorkoutEditor from "@/components/workouts/PlannedWorkoutEditor";
 import PlannedWorkoutSummary from "@/components/workouts/PlannedWorkoutSummary";
 import WorkoutBuilder from "@/components/workouts/WorkoutBuilder";
@@ -79,4 +80,17 @@ test("the plan summary shows Polish text, plural forms, and the date", () => {
   expect(
     screen.getByRole("heading", { name: "Trwale usunąć ten trening przygotowany przez AI?", hidden: true }),
   ).toBeTruthy();
+});
+
+test("a new custom exercise takes its place in the Polish order", () => {
+  const preset = (id: string, name: string) => ({ ...recoveryCatalogueExercises[0], id, name });
+  const { result } = renderHook(() =>
+    useWorkoutCatalogue([preset(EXERCISE_IDS.cableRow, "Pompki"), preset(EXERCISE_IDS.squat, "Wymachy")], "pl"),
+  );
+
+  act(() => {
+    result.current.addExercise({ ...preset(EXERCISE_IDS.benchPress, "Śruba"), isCustom: true });
+  });
+
+  expect(result.current.catalogue.map(({ name }) => name)).toEqual(["Pompki", "Śruba", "Wymachy"]);
 });
