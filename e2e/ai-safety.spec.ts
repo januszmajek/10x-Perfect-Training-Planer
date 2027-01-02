@@ -1,5 +1,5 @@
 import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
-import { configureAiProviderKey, expect, loadWorkoutFixture, test } from "./fixtures";
+import { addExercise, configureAiProviderKey, expect, loadWorkoutFixture, openDraftRow, test } from "./fixtures";
 
 const APP_ORIGIN = "http://127.0.0.1:4321";
 const GENERATE_PATH = "/api/workouts/ai/generate";
@@ -148,7 +148,8 @@ test("failed generation keeps an edited manual draft editable and saves it manua
 
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
+  await openDraftRow(page, "Barbell Bench Press");
   await page.getByLabel("Sets").fill("4");
   // A non-empty draft has no implicit full re-roll: mark every exercise once; the selection survives failures.
   await page.getByRole("button", { name: "Mark all" }).click();
@@ -178,5 +179,6 @@ test("failed generation keeps an edited manual draft editable and saves it manua
 
   await page.getByRole("button", { name: "Replace selected (1)" }).click();
   await expect(page.getByRole("list", { name: "Workout draft exercises" })).toContainText(exercises[1].name);
+  await openDraftRow(page, exercises[0].name);
   await expect(page.getByLabel("Reps").first()).toHaveValue("10");
 });

@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
-import { configureAiProviderKey, expect, loadWorkoutFixture, signUp, test } from "./fixtures";
+import {
+  closeCatalogue,
+  configureAiProviderKey,
+  expect,
+  loadWorkoutFixture,
+  openCatalogue,
+  openDraftRow,
+  signUp,
+  test,
+} from "./fixtures";
 
 async function waitForHydration(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -9,6 +18,7 @@ async function waitForHydration(page: Page) {
 async function openPage(page: Page, path: string) {
   await page.goto(path);
   await waitForHydration(page);
+  if (path.startsWith("/workouts/")) await openCatalogue(page);
 }
 
 function dialog(page: Page) {
@@ -36,6 +46,7 @@ function catalogueCard(page: Page, name: string) {
 }
 
 async function saveWorkout(page: Page) {
+  await closeCatalogue(page);
   await page.getByRole("button", { name: "Save workout" }).click();
   await expect(page).toHaveURL("/dashboard");
   await waitForHydration(page);
@@ -91,12 +102,14 @@ test("creates an exercise in the plan editor and replaces the selected one", asy
   await saveWorkout(page);
 
   await openPage(page, "/workouts/edit");
+  await closeCatalogue(page);
+  await openDraftRow(page, "Barbell Bench Press");
   await page.getByRole("button", { name: "Replace Barbell Bench Press" }).click();
   await page.getByRole("button", { name: "Create exercise" }).click();
   await dialog(page).getByLabel("Exercise name").fill("Hammer Strength Press");
   await fillAndSave(page, "Chest");
 
-  await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText(["1. Hammer Strength Press"]);
+  await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText(["Hammer Strength Press"]);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL("/dashboard");
   const plan = page.getByRole("list", { name: "Planned workout exercises" });
@@ -176,6 +189,7 @@ test("keeps workouts complete when exercises are deleted", async ({ page, authen
   await deleteExercise(page, name, "It stays in this workout, because your saved plan contains it.");
   await expect(draft(page)).toContainText(name);
   await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await closeCatalogue(page);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL("/dashboard");
   await waitForHydration(page);
@@ -194,7 +208,7 @@ test("keeps workouts complete when exercises are deleted", async ({ page, authen
   await expect(page.getByRole("button", { name: "Create exercise" })).toBeFocused();
 
   await createExercise(page, name, "Calves");
-  await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText([`1. ${name}`]);
+  await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText([name]);
   await saveWorkout(page);
   await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
 });
@@ -241,8 +255,10 @@ test("saves an AI proposal with a custom exercise, marks it done, and keeps the 
   });
   await configureAiProviderKey(authenticatedPage.email);
   await openPage(page, "/workouts/new");
+  await closeCatalogue(page);
   await page.getByRole("button", { name: "Generate workout" }).click();
   await expect(draft(page)).toContainText(name);
+  await openCatalogue(page);
   await saveWorkout(page);
   await expect(page.getByRole("list", { name: "Planned workout exercises" })).toContainText(name);
   await markDone(page);
@@ -295,8 +311,8 @@ test.describe("on a phone", () => {
     await expect(dialog(page)).toBeHidden();
     await expect(trigger).toBeFocused();
     await expect(draft(page).getByRole("heading", { level: 3 })).toHaveText([
-      "1. Barbell Bench Press",
-      "2. Paused Bench Press",
+      "Barbell Bench Press",
+      "Paused Bench Press",
     ]);
 
     // Both card actions work with the keyboard, and their dialogs stay on the screen.

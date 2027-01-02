@@ -1,4 +1,13 @@
-import { configureAiProviderKey, expect, loadWorkoutFixture, test } from "./fixtures";
+import {
+  addExercise,
+  closeCatalogue,
+  configureAiProviderKey,
+  expect,
+  loadWorkoutFixture,
+  openCatalogue,
+  openDraftRow,
+  test,
+} from "./fixtures";
 
 async function waitForHydration(page: import("@playwright/test").Page) {
   await page.waitForLoadState("networkidle");
@@ -15,7 +24,7 @@ async function expectDashboardToast(page: import("@playwright/test").Page, messa
 async function saveManualWorkout(page: import("@playwright/test").Page) {
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.getByRole("button", { name: "Save workout" }).click();
   await expectDashboardToast(page, "Your manual workout was saved successfully.");
   await waitForHydration(page);
@@ -87,7 +96,7 @@ test("persists a manual workout through edit, completion, and History", async ({
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await expect(page.getByRole("list", { name: "Workout draft exercises" })).toContainText("Barbell Bench Press");
   await page.getByRole("button", { name: "Save workout" }).click();
   await expectDashboardToast(page, "Your manual workout was saved successfully.");
@@ -96,6 +105,7 @@ test("persists a manual workout through edit, completion, and History", async ({
   await page.getByRole("link", { name: "Edit workout" }).click();
   await expect(page).toHaveURL("/workouts/edit");
   await waitForHydration(page);
+  await openDraftRow(page, "Barbell Bench Press");
   await page.getByLabel("Sets").fill("4");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expectDashboardToast(page, "Your planned workout was updated successfully.");
@@ -123,6 +133,7 @@ test("persists a routed AI proposal through edit, completion, and History", asyn
   await waitForHydration(page);
   await page.getByRole("button", { name: "Generate workout" }).click();
   await expect(page.getByRole("list", { name: "Workout draft exercises" })).toContainText(exercises[0].name);
+  await openDraftRow(page, exercises[0].name);
   await page.getByLabel("Sets").first().fill("4");
   await page.getByRole("button", { name: "Save workout" }).click();
   await expectDashboardToast(page, "Your AI-generated workout was saved successfully.");
@@ -131,6 +142,7 @@ test("persists a routed AI proposal through edit, completion, and History", asyn
   await page.getByRole("link", { name: "Edit workout" }).click();
   await expect(page).toHaveURL("/workouts/edit");
   await waitForHydration(page);
+  await openDraftRow(page, exercises[0].name);
   await page.getByLabel("Reps").first().fill("12");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expectDashboardToast(page, "Your planned workout was updated successfully.");
@@ -143,7 +155,7 @@ test("closing the Undo message completes the workout at once and only once", asy
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.getByRole("button", { name: "Save workout" }).click();
   await expectDashboardToast(page, "Your manual workout was saved successfully.");
   await waitForHydration(page);
@@ -172,7 +184,7 @@ test("closing the Undo message completes the workout at once and only once", asy
 async function planWorkoutAndMarkDone(page: import("@playwright/test").Page) {
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.getByRole("button", { name: "Save workout" }).click();
   await expectDashboardToast(page, "Your manual workout was saved successfully.");
   await waitForHydration(page);
@@ -230,10 +242,10 @@ test("a reload during the Undo time completes the workout and shows the result",
 test("discards an unsaved create draft on navigation", async ({ page, authenticatedPage }) => {
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
   await page.getByRole("link", { name: "Workout", exact: true }).click();
-  await expect(page.getByText("Your draft is empty")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose exercises myself" })).toBeVisible();
 });
 
 test("saves once on a double tap, opens the dashboard without a reload, and Back shows an empty draft", async ({
@@ -243,10 +255,12 @@ test("saves once on a double tap, opens the dashboard without a reload, and Back
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   // A search changes the history entry of this page. Back must still work after that.
+  await openCatalogue(page);
   await page.getByRole("searchbox").fill("bench");
   await expect(page).toHaveURL(/search=bench/u);
+  await closeCatalogue(page);
   await markDocument(page);
   const saves = countRequests(page, "POST");
   const releaseDashboard = await holdDashboard(page);
@@ -266,7 +280,7 @@ test("saves once on a double tap, opens the dashboard without a reload, and Back
 
   await page.goBack();
   await expect(page).toHaveURL(/\/workouts\/new/u);
-  await expect(page.getByText("Your draft is empty")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose exercises myself" })).toBeVisible();
   // The toast belongs to the dashboard, so it does not come back on the page behind it.
   await waitForHydration(page);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
@@ -305,7 +319,7 @@ test("loads the full dashboard page when the first request for it fails after a 
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.route("**/dashboard", (route) => route.abort("connectionreset"), { times: 1 });
   await page.getByRole("button", { name: "Save workout" }).click();
 
@@ -320,7 +334,7 @@ test("loads the full dashboard page when it does not answer in time, and never s
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   const saves = countRequests(page, "POST");
   // The first request never gets an answer.
   await page.route("**/dashboard", () => undefined, { times: 1 });
@@ -343,7 +357,7 @@ test("stays on the page that the user opens while the dashboard does not answer"
   expect(authenticatedPage.email).toContain("@example.test");
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await page.route("**/dashboard", () => undefined, { times: 1 });
   await page.clock.install();
   const saved = page.waitForResponse("**/api/workouts/manual");

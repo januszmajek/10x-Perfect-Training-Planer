@@ -35,6 +35,40 @@ export const test = base.extend<{ authenticatedPage: E2eUser }>({
   },
 });
 
+const catalogue = (page: Page) => page.getByRole("dialog", { name: /^(Add exercise|Dodaj ćwiczenie)$/u });
+
+/** Opens the exercise catalogue over the plan. */
+export async function openCatalogue(page: Page) {
+  if (await catalogue(page).isVisible()) return;
+  await page
+    .getByRole("button", {
+      name: /^(Choose exercises myself|Add exercise|Wybiorę ćwiczenia samodzielnie|Dodaj ćwiczenie)$/u,
+    })
+    .click();
+  await expect(catalogue(page)).toBeVisible();
+}
+
+/** Goes back from the catalogue to the plan. */
+export async function closeCatalogue(page: Page) {
+  await page.getByRole("button", { name: /^(Show my plan|Pokaż mój plan)/u }).click();
+  await expect(catalogue(page)).toBeHidden();
+}
+
+/** Adds one exercise and goes back to the plan. */
+export async function addExercise(page: Page, name: string) {
+  await openCatalogue(page);
+  await page.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+  await closeCatalogue(page);
+}
+
+/** Shows the sets, the reps, and the actions of one exercise in the plan. */
+export async function openDraftRow(page: Page, name: string) {
+  const row = page
+    .getByRole("list", { name: /^(Workout draft exercises|Ćwiczenia w szkicu treningu)$/u })
+    .getByRole("button", { name, exact: true });
+  if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+}
+
 export { configureAiProviderKey };
 export { loadCatalogueExercises, loadWorkoutFixture };
 export type { WorkoutFixtureExercise } from "./local-fixtures";

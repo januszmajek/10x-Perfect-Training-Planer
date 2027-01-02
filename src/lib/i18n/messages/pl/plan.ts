@@ -12,8 +12,8 @@ export const plan = {
     loadFailedHeading: "Nie udało się wczytać zaplanowanego treningu",
     loadFailedText: "Odśwież stronę i spróbuj ponownie. Żadne dane treningu się nie zmieniły.",
     emptyHeading: "Nie masz jeszcze zaplanowanego treningu",
-    emptyText:
-      "Wygeneruj z AI zbalansowany trening na start albo wybierz ćwiczenia samodzielnie i ułóż plan z seriami i powtórzeniami.",
+    emptyAction: "Zaplanuj trening",
+    emptyText: "Wybierz ćwiczenia samodzielnie albo poproś AI o propozycję.",
   },
   origin: { manual: "Trening ułożony ręcznie", ai: "Trening przygotowany przez AI" },
   created: "Utworzono",

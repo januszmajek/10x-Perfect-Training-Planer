@@ -1,4 +1,4 @@
-import { createRef, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
@@ -16,9 +16,7 @@ function renderPanel(overrides: Partial<ComponentProps<typeof WorkoutCataloguePa
     <WorkoutCataloguePanel
       catalogue={recoveryCatalogueExercises}
       draft={selectedDraft}
-      filterTriggerRef={createRef<HTMLButtonElement>()}
       filteredCatalogue={recoveryCatalogueExercises}
-      onOpenFilters={callbacks.onOpenFilters}
       onOrderChange={callbacks.onOrderChange}
       onSelectExercise={callbacks.onSelectExercise}
       onCreateExercise={callbacks.onCreateExercise}
@@ -59,13 +57,18 @@ test("uses replacement labels and renders the independent no-match output", () =
   expect(screen.getByRole("button", { name: "Current Barbell Bench Press" }).disabled).toBe(true);
   expect(screen.getByRole("button", { name: "Replace Cable Row" }).disabled).toBe(false);
 
+  // The ones for the same muscles come first.
+  const groups = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  expect(groups.filter((name) => name === "Same muscles" || name === "Other exercises")).toEqual([
+    "Same muscles",
+    "Other exercises",
+  ]);
+
   rerender(
     <WorkoutCataloguePanel
       catalogue={recoveryCatalogueExercises}
       draft={selectedDraft}
-      filterTriggerRef={createRef<HTMLButtonElement>()}
       filteredCatalogue={[]}
-      onOpenFilters={() => undefined}
       onOrderChange={() => undefined}
       onDeleteExercise={() => undefined}
       onEditExercise={() => undefined}

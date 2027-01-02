@@ -1,9 +1,11 @@
 import type { Page, Route } from "@playwright/test";
 import {
+  addExercise,
   configureAiProviderKey,
   expect,
   loadCatalogueExercises,
   loadWorkoutFixture,
+  openDraftRow,
   test,
   type WorkoutFixtureExercise,
 } from "./fixtures";
@@ -45,9 +47,7 @@ function draftList(page: Page) {
 }
 
 async function expectDraftNames(page: Page, exercises: WorkoutFixtureExercise[]) {
-  await expect(draftList(page).getByRole("heading", { level: 3 })).toHaveText(
-    exercises.map(({ name }, index) => `${index + 1}. ${name}`),
-  );
+  await expect(draftList(page).getByRole("heading", { level: 3 })).toHaveText(exercises.map(({ name }) => name));
 }
 
 function markCheckbox(page: Page, exercise: WorkoutFixtureExercise) {
@@ -92,6 +92,7 @@ test("partially re-rolls marked exercises, excludes earlier replacements, and re
   await expect(page.getByRole("button", { name: "Replace selected", exact: true })).toBeDisabled();
   await expect(page.getByText("Mark exercises to replace them, or use Mark all for a new workout.")).toBeVisible();
 
+  await openDraftRow(page, a1.name);
   await page.getByLabel("Sets").first().fill("4");
   await markCheckbox(page, a2).check();
   await markCheckbox(page, a3).check();
@@ -109,6 +110,7 @@ test("partially re-rolls marked exercises, excludes earlier replacements, and re
       ],
     },
   });
+  await openDraftRow(page, a1.name);
   await expect(page.getByLabel("Sets").first()).toHaveValue("4");
   await expect(page.getByRole("button", { name: "Replace selected", exact: true })).toBeDisabled();
 
@@ -167,7 +169,7 @@ test("replaces a manual draft with Mark all", async ({ page, authenticatedPage }
   await page.goto("/workouts/new");
   await waitForHydration(page);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
+  await addExercise(page, "Barbell Bench Press");
   await expect(markCheckbox(page, benchPress)).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate workout" })).toHaveCount(0);
 
@@ -199,8 +201,8 @@ test("closes the reduced-size dialog when the confirmed partial re-roll fails", 
 
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Add Barbell Bench Press" }).click();
-  await page.getByRole("button", { name: `Add ${pushUp.name}` }).click();
+  await addExercise(page, "Barbell Bench Press");
+  await addExercise(page, pushUp.name);
   await markCheckbox(page, pushUp).check();
   await page.getByRole("button", { name: "Replace selected (1)" }).click();
 

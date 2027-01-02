@@ -29,8 +29,8 @@ export const plan = {
     loadFailedHeading: "Your planned workout could not be loaded",
     loadFailedText: "Refresh the page to try again. No workout data was changed.",
     emptyHeading: "No planned workout yet",
-    emptyText:
-      "Generate a balanced starter with AI or choose exercises yourself to create an ordered sets-and-reps plan.",
+    emptyAction: "Plan a workout",
+    emptyText: "Pick the exercises yourself, or let AI propose them.",
   },
   origin: { manual: "Manual plan", ai: "AI-generated plan" },
   created: "Created",

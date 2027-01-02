@@ -1,0 +1,49 @@
+---
+import WorkoutSessionView from "@/components/workouts/session/WorkoutSessionView.tsx";
+import SessionLayout from "@/layouts/SessionLayout.astro";
+import { localizeCatalogue, localizePlan } from "@/lib/exercise-names";
+import { sessionMessages } from "@/lib/i18n/messages/session";
+import { workoutsMessages } from "@/lib/i18n/messages/workouts";
+import { loadPageData } from "@/lib/page-reads";
+
+const { user, supabase, locale } = Astro.locals;
+const text = sessionMessages[locale];
+const messages = workoutsMessages[locale];
+
+if (!user || !supabase) {
+  return Astro.redirect("/auth/signin");
+}
+
+const result = await loadPageData("/workouts/session", Astro.locals.pageRead, supabase, user.id, Astro.url);
+
+if (result.ok && result.data.currentPlan === null) {
+  return Astro.redirect("/dashboard");
+}
+---
+
+<SessionLayout title={text.title}>
+  {
+    result.ok && result.data.currentPlan ? (
+      <WorkoutSessionView
+        plan={localizePlan(result.data.currentPlan, locale)}
+        catalogue={localizeCatalogue(result.data.catalogue, locale)}
+        locale={locale}
+        client:load
+      />
+    ) : (
+      <section class="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5">
+        <h1 class="text-4xl leading-none font-medium tracking-tight">{text.loadFailedHeading}</h1>
+        <p class="text-muted-foreground mt-4 text-lg leading-snug">{text.loadFailedText}</p>
+        <a
+          href="/workouts/session"
+          class="press bg-primary text-primary-foreground mt-8 inline-flex min-h-16 items-center justify-center rounded-3xl text-xl font-semibold"
+        >
+          {messages.tryAgain}
+        </a>
+        <a href="/dashboard" class="press text-muted-foreground mt-1 inline-flex min-h-12 items-center justify-center">
+          {messages.returnToDashboard}
+        </a>
+      </section>
+    )
+  }
+</SessionLayout>

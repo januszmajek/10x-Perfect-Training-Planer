@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { configureAiProviderKey, expect, test } from "./fixtures";
+import { closeCatalogue, configureAiProviderKey, expect, openCatalogue, openDraftRow, test } from "./fixtures";
 
 /** Collects console errors and uncaught errors, which include hydration errors. */
 function watchErrors(page: Page): string[] {
@@ -182,13 +182,14 @@ test.describe("a visitor with a Polish browser", () => {
     await expect(page.getByRole("heading", { name: "Nie masz jeszcze zaplanowanego treningu" })).toBeVisible();
 
     await openForm(page, "/workouts/new");
-    await expect(page.getByRole("heading", { level: 1, name: "Kreator treningu" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Następny trening" })).toBeVisible();
     const created = await createCustomExercise(page, customName);
     expect(Object.keys(created)).not.toContain("namePl");
     expect(Object.keys(created)).not.toContain("englishName");
     await page.reload();
     await expectIslandsHydrated(page);
 
+    await openCatalogue(page);
     const search = page.getByRole("searchbox");
     const addButton = (name: string) => page.getByRole("button", { name: `Dodaj ${name}`, exact: true });
     for (const query of ["sciaganie", "Ściąganie", "lat pulldown"]) {
@@ -204,6 +205,7 @@ test.describe("a visitor with a Polish browser", () => {
     await addButton(benchPress).click();
     await search.fill(customName);
     await addButton(customName).click();
+    await closeCatalogue(page);
     await page.getByRole("button", { name: "Zapisz trening" }).click();
     await expect(page).toHaveURL("/dashboard");
     await toast("Twój ręcznie ułożony trening został zapisany.");
@@ -215,6 +217,7 @@ test.describe("a visitor with a Polish browser", () => {
     await expect(page).toHaveURL("/workouts/edit");
     await page.waitForLoadState("networkidle");
     await expectIslandsHydrated(page);
+    await openDraftRow(page, benchPress);
     await expect(page.getByRole("button", { name: `Usuń z treningu: ${benchPress}` })).toBeVisible();
     await expect(page.getByText("Barbell Bench Press")).toHaveCount(0);
     await page.getByLabel("Serie").first().fill("4");

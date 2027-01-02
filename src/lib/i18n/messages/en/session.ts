@@ -1,0 +1,82 @@
+import type { FinishErrorCode } from "../../../finish-workout.ts";
+
+const errors: Record<FinishErrorCode, string> = {
+  validation_failed:
+    "The workout could not be validated. If you deleted one of these exercises elsewhere, leave it out and try again.",
+  confirmation_required: "The workout could not be recorded. Nothing is lost; try again.",
+  unauthenticated: "Your session has ended. Sign in again on this device; your workout stays here.",
+  origin_rejected: "The request was rejected by the security check. Reload this page and try again.",
+  persistence_failed: "The workout could not be recorded. Nothing is lost; try again.",
+  network: "No connection. Nothing is lost; try again when you have signal.",
+  unconfirmed: "We could not check if the workout was recorded. Try again; it is never recorded twice.",
+};
+
+export const session = {
+  title: "Workout in progress | Perfect Training Planner",
+  loadFailedHeading: "Your workout could not be loaded",
+  loadFailedText: "Nothing was changed. Check your connection and try again.",
+  dashboard: {
+    start: "Start workout",
+    resume: "Continue workout",
+    inProgress: "Workout in progress",
+    marked: (marked: number, total: number) => `${marked} of ${total} behind you`,
+    startOver: "Start over",
+  },
+  close: "Close and keep the progress",
+  plan: "Plan",
+  position: (position: number, total: number) => `${position} of ${total}`,
+  progress: (done: number, skipped: number, total: number) => `${done} done, ${skipped} skipped, ${total} in total`,
+  sets: (sets: number) => (sets === 1 ? "set" : "sets"),
+  reps: (reps: number) => (reps === 1 ? "rep" : "reps"),
+  next: "Next",
+  last: "This is the last one",
+  done: "Done",
+  skip: "Skip",
+  later: "Later",
+  replace: "Replace",
+  undo: "Undo",
+  undone: "Undone.",
+  events: {
+    done: (name: string) => `Done: ${name}`,
+    skipped: (name: string) => `Skipped: ${name}`,
+    later: (name: string) => `Later: ${name}`,
+    replaced: (name: string) => `Now: ${name}`,
+    added: (name: string) => `Added: ${name}`,
+    moved: (name: string, position: number) => `${name}: now number ${position} to do`,
+  },
+  noStorage: "This browser blocks storage. Keep this page open, or your progress is lost.",
+  changedElsewhere: "The plan changed elsewhere. Everything that you marked as done is still here.",
+  sheet: {
+    title: "Your plan",
+    add: "Add",
+    finish: "Finish workout",
+    now: "Now",
+    done: "Done",
+    skipped: "Skipped",
+    doNow: (name: string) => `Do ${name} now`,
+    reorder: (name: string) => `Move ${name}. Drag it, or use the up and down arrow keys.`,
+    full: (maximum: number) => `A workout has at most ${maximum} exercises.`,
+  },
+  picker: {
+    replaceTitle: (name: string) => `Instead of ${name}`,
+    addTitle: "Add an exercise",
+  },
+  finish: {
+    headingDone: "That was everything.",
+    headingEarly: "Finish here?",
+    headingNone: "Nothing to record.",
+    summary: (count: number, total: number) => `${count} of ${total} will go into your history.`,
+    explanation: "Only the ticked exercises are recorded and count toward recovery.",
+    noneExplanation: "Every exercise is left out. Tick what you did, or close the workout and keep the plan for later.",
+    listLabel: "What will be recorded",
+    record: (name: string) => `Record ${name}`,
+    leftOut: "Left out",
+    confirm: (count: number) => `Record ${count} ${count === 1 ? "exercise" : "exercises"}`,
+    saving: "Recording…",
+    back: "Back to the workout",
+    keep: "Keep the plan for later",
+    errors,
+  },
+};
+
+export type SessionMessages = typeof session;

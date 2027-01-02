@@ -39,42 +39,42 @@ if (builderResult.ok && initialCatalogueNavigation) {
 ---
 
 <AuthenticatedLayout title={text.title}>
-  <div class="mb-8">
-    <h1 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">{text.heading}</h1>
-  </div>
+  <div class="mx-auto max-w-xl">
+    <h1 class="mb-3 text-4xl leading-none font-medium tracking-tight">{text.heading}</h1>
 
-  {
-    builderResult.ok ? (
-      <WorkoutBuilder
-        catalogue={localizeCatalogue(builderResult.data.catalogue, Astro.locals.locale)}
-        initialCurrentPlan={
-          builderResult.data.currentPlan && localizePlan(builderResult.data.currentPlan, Astro.locals.locale)
-        }
-        credentialConfigured={credentialResult.ok && credentialResult.data !== null}
-        initialPreferences={preferencesResult.ok ? Object.fromEntries(preferencesResult.data) : null}
-        initialCatalogueNavigation={initialCatalogueNavigation!}
-        locale={Astro.locals.locale}
-        client:load
-      />
-    ) : (
-      <section class="rounded-2xl border border-red-400/30 bg-red-500/10 p-5 text-red-100 sm:p-7">
-        <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
-        <p class="mt-2 text-sm leading-6 text-red-100/80">{text.loadFailedText}</p>
-        <div class="mt-5 flex flex-col gap-3 sm:flex-row">
-          <a
-            href="/workouts/new"
-            class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
-          >
-            {messages.tryAgain}
-          </a>
-          <a
-            href="/dashboard"
-            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-red-100/25 px-4 py-2 text-sm font-semibold text-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-100"
-          >
-            {messages.returnToDashboard}
-          </a>
-        </div>
-      </section>
-    )
-  }
+    {
+      builderResult.ok ? (
+        <WorkoutBuilder
+          catalogue={localizeCatalogue(builderResult.data.catalogue, Astro.locals.locale)}
+          initialCurrentPlan={
+            builderResult.data.currentPlan && localizePlan(builderResult.data.currentPlan, Astro.locals.locale)
+          }
+          credentialConfigured={credentialResult.ok && credentialResult.data !== null}
+          initialPreferences={preferencesResult.ok ? Object.fromEntries(preferencesResult.data) : null}
+          initialCatalogueNavigation={initialCatalogueNavigation!}
+          locale={Astro.locals.locale}
+          client:load
+        />
+      ) : (
+        <section class="border-destructive/35 bg-destructive/8 text-destructive rounded-2xl border p-5 sm:p-7">
+          <h2 class="text-lg font-semibold">{text.loadFailedHeading}</h2>
+          <p class="text-destructive mt-2 text-sm leading-6">{text.loadFailedText}</p>
+          <div class="mt-5 flex flex-col gap-3 sm:flex-row">
+            <a
+              href="/workouts/new"
+              class="bg-destructive text-destructive-foreground focus-visible:outline-ring inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {messages.tryAgain}
+            </a>
+            <a
+              href="/dashboard"
+              class="border-destructive/35 text-destructive focus-visible:outline-ring inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {messages.returnToDashboard}
+            </a>
+          </div>
+        </section>
+      )
+    }
+  </div>
 </AuthenticatedLayout>

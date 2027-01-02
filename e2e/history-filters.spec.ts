@@ -1,4 +1,4 @@
-import { expect, loadWorkoutFixture, seedCompletedHistoryFixture, test } from "./fixtures";
+import { expect, loadWorkoutFixture, seedCompletedHistoryFixture, test, openCatalogue } from "./fixtures";
 
 async function waitForHydration(page: import("@playwright/test").Page) {
   await page.waitForLoadState("networkidle");
@@ -15,7 +15,7 @@ test("keeps all-selected catalogue and History filters in canonical URLs across 
   await page.setViewportSize({ width: 360, height: 1200 });
   await page.goto("/workouts/new");
   await waitForHydration(page);
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await openCatalogue(page);
   await page.locator("summary").filter({ hasText: "Muscles" }).click();
   await page.locator("details").filter({ hasText: "Muscles" }).getByLabel("Chest").check();
   await expect(page).toHaveURL(/\/workouts\/new\?muscle=chest/u);
@@ -27,6 +27,7 @@ test("keeps all-selected catalogue and History filters in canonical URLs across 
   await expect(page.getByRole("button", { name: `Add ${fixtureExercise.name}` })).toBeVisible();
   await page.reload();
   await waitForHydration(page);
+  await openCatalogue(page);
   await expect(page.locator("details").filter({ hasText: "Muscles" }).getByLabel("Chest")).toBeChecked();
   await expect(page.locator("details").filter({ hasText: "Equipment" }).getByLabel("Barbell")).toBeChecked();
 

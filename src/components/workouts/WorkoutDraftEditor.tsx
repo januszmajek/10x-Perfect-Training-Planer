@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "@/components/i18n";
+import { Sheet } from "@/components/ui/sheet";
+import { sessionMessages } from "@/lib/i18n/messages/session";
 import CustomExerciseDeleteDialog from "@/components/workouts/CustomExerciseDeleteDialog";
 import CustomExerciseDialog from "@/components/workouts/CustomExerciseDialog";
 import WorkoutCatalogueFilters from "@/components/workouts/WorkoutCatalogueFilters";
@@ -41,6 +43,11 @@ interface Props<T extends CatalogueExercise> {
   onChange: (draft: ManualWorkoutDraftItem[]) => void;
   onInteraction?: (interaction: AiWorkoutDraftInteraction) => void;
   onSave: () => void;
+  onSaveAndStart?: () => void;
+  /** Shown in place of the plan while it is empty. */
+  start?: (openCatalogue: () => void) => ReactNode;
+  /** Shown under the plan. */
+  tools?: ReactNode;
   onCancel: () => void;
   /** The parent adds the exercise to `catalogue` in the same update as the draft change. */
   onExerciseCreated: (exercise: CatalogueExercise) => void;
@@ -69,6 +76,9 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   onChange,
   onInteraction,
   onSave,
+  onSaveAndStart,
+  start,
+  tools,
   onCancel,
   onExerciseCreated,
   onExerciseUpdated,
@@ -77,10 +87,10 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
 }: Props<T>) {
   const locale = useLocale();
   const text = workoutsMessages[locale].builder;
+  const draftText = workoutsMessages[locale].draft;
   const [catalogueNavigation, setCatalogueNavigation] = useState(initialCatalogueNavigation);
   const [replacingIndex, setReplacingIndex] = useState<number | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
   const [exerciseDialog, setExerciseDialog] = useState<ExerciseDialog | null>(null);
   const [listOnlyName, setListOnlyName] = useState<string | null>(null);
   const createTriggerRef = useRef<HTMLButtonElement>(null);
@@ -131,22 +141,6 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   );
 
   useEffect(() => {
-    if (!filtersOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFiltersOpen(false);
-    };
-    const previousOverflow = document.body.style.overflow;
-    const trigger = filterTriggerRef.current;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-      trigger?.focus();
-    };
-  }, [filtersOpen]);
-
-  useEffect(() => {
     const url = toWorkoutCatalogueNavigationUrl(
       window.location.pathname,
       new URLSearchParams(window.location.search),
@@ -172,6 +166,7 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
       }
       onChange(replaceDraftItem(draft, replacingIndex, exerciseId));
       setReplacingIndex(null);
+      setCatalogueOpen(false);
       return;
     }
     onChange(addDraftItem(draft, exerciseId));
@@ -256,6 +251,11 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
     return exerciseId;
   }
 
+  function openCatalogue(index: number | null = null) {
+    setReplacingIndex(index);
+    setCatalogueOpen(true);
+  }
+
   function removeItem(index: number, exerciseId: string) {
     const interaction = getAiWorkoutDraftInteraction(originalProposalExerciseIdSet, { type: "remove", exerciseId });
     if (interaction) onInteraction?.(interaction);
@@ -265,109 +265,131 @@ export default function WorkoutDraftEditor<T extends CatalogueExercise>({
   }
 
   return (
-    <div className="space-y-6">
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-          {error}
-        </div>
-      )}
-      {preferenceError && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+    <div>
+      {preferenceError && !catalogueOpen && (
+        <div role="alert" className="text-destructive mb-3 text-sm leading-snug">
           {preferenceError}
         </div>
       )}
-      <div className="grid gap-6 xl:grid-cols-[17rem_minmax(0,1fr)_minmax(20rem,0.85fr)] xl:items-start">
-        <WorkoutCatalogueFilters
-          open={filtersOpen}
-          active={filtersActive}
-          search={catalogueNavigation.search}
-          selectedMuscles={activeMuscles}
-          selectedEquipment={activeEquipment}
-          muscles={muscleOptions}
-          equipment={equipmentOptions}
-          onClose={() => {
-            setFiltersOpen(false);
-          }}
-          onReset={() => {
-            setCatalogueNavigation(DEFAULT_WORKOUT_CATALOGUE_NAVIGATION);
-          }}
-          onSearchChange={(search) => {
-            setCatalogueNavigation((current) => ({ ...current, search }));
-          }}
-          onToggleMuscle={(code) => {
-            setCatalogueNavigation((current) => ({
-              ...current,
-              muscles: current.muscles.includes(code)
-                ? current.muscles.filter((item) => item !== code)
-                : [...current.muscles, code],
-            }));
-          }}
-          onToggleEquipment={(equipment) => {
-            setCatalogueNavigation((current) => ({
-              ...current,
-              equipment: current.equipment.includes(equipment)
-                ? current.equipment.filter((item) => item !== equipment)
-                : [...current.equipment, equipment],
-            }));
-          }}
-        />
-        <WorkoutCataloguePanel
-          catalogue={selectableCatalogue}
-          filteredCatalogue={filteredCatalogue}
-          draft={draft}
-          replacingIndex={replacingIndex}
-          pending={pending}
-          feedback={feedback}
-          order={catalogueNavigation.recoveryOrder}
-          filterTriggerRef={filterTriggerRef}
-          onOpenFilters={() => {
-            setFiltersOpen(true);
-          }}
-          onOrderChange={(recoveryOrder) => {
-            setCatalogueNavigation((current) => ({ ...current, recoveryOrder }));
-          }}
-          onSelectExercise={selectExercise}
-          onEditExercise={(exercise, opener) => {
-            openExerciseDialog({ kind: "edit", exercise }, opener);
-          }}
-          onDeleteExercise={(exercise, opener) => {
-            openExerciseDialog({ kind: "delete", exercise }, opener);
-          }}
-          createTriggerRef={createTriggerRef}
-          onCreateExercise={openCreateDialog}
-          search={catalogueNavigation.search}
-          createNotice={
-            listOnlyName !== null && draft.length >= MAX_WORKOUT_EXERCISES
-              ? text.listOnlyNotice(MAX_WORKOUT_EXERCISES, listOnlyName)
-              : null
-          }
-        />
-        <WorkoutDraftPanel
-          draft={draft}
-          exercisesById={exercisesById}
-          replacingIndex={replacingIndex}
-          replacingExerciseName={replacingExerciseName ?? null}
-          pending={pending}
-          draftValid={draftValid}
-          saveLabel={saveLabel}
-          rerollSelection={rerollSelection}
-          onCancelReplace={() => {
-            setReplacingIndex(null);
-          }}
-          onToggleReplace={(index) => {
-            setReplacingIndex((current) => (current === index ? null : index));
-          }}
-          onUpdateItem={(index, update) => {
-            onChange(draft.map((item, itemIndex) => (itemIndex === index ? { ...item, ...update } : item)));
-          }}
-          onMoveItem={(index, direction) => {
-            onChange(moveDraftItem(draft, index, direction));
-          }}
-          onRemoveItem={removeItem}
-          onSave={onSave}
-          onCancel={onCancel}
-        />
-      </div>
+      <WorkoutDraftPanel
+        draft={draft}
+        exercisesById={exercisesById}
+        pending={pending}
+        draftValid={draftValid}
+        saveLabel={saveLabel}
+        error={error ?? null}
+        rerollSelection={rerollSelection}
+        start={start?.(() => {
+          openCatalogue();
+        })}
+        tools={tools}
+        onOpenCatalogue={() => {
+          openCatalogue();
+        }}
+        onReplace={openCatalogue}
+        onUpdateItem={(index, update) => {
+          onChange(draft.map((item, itemIndex) => (itemIndex === index ? { ...item, ...update } : item)));
+        }}
+        onMoveItem={(index, direction) => {
+          onChange(moveDraftItem(draft, index, direction));
+        }}
+        onRemoveItem={removeItem}
+        onSave={onSave}
+        onSaveAndStart={onSaveAndStart}
+        onCancel={onCancel}
+      />
+      <Sheet
+        open={catalogueOpen}
+        onClose={() => {
+          setCatalogueOpen(false);
+        }}
+        title={
+          replacingExerciseName
+            ? sessionMessages[locale].picker.replaceTitle(replacingExerciseName)
+            : draftText.addExercise
+        }
+        footer={
+          <>
+            {preferenceError && (
+              <div role="alert" className="text-destructive mb-3 text-sm leading-snug">
+                {preferenceError}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setCatalogueOpen(false);
+              }}
+              className="press bg-primary text-primary-foreground flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl px-5 font-semibold"
+            >
+              <span>{draftText.showPlan}</span>
+              <span role="status" className="text-sm font-medium">
+                {draftText.inPlan(draft.length)}
+              </span>
+            </button>
+          </>
+        }
+      >
+        <div className="min-h-[65dvh]">
+          <WorkoutCatalogueFilters
+            active={filtersActive}
+            search={catalogueNavigation.search}
+            selectedMuscles={activeMuscles}
+            selectedEquipment={activeEquipment}
+            muscles={muscleOptions}
+            equipment={equipmentOptions}
+            onReset={() => {
+              setCatalogueNavigation(DEFAULT_WORKOUT_CATALOGUE_NAVIGATION);
+            }}
+            onSearchChange={(search) => {
+              setCatalogueNavigation((current) => ({ ...current, search }));
+            }}
+            onToggleMuscle={(code) => {
+              setCatalogueNavigation((current) => ({
+                ...current,
+                muscles: current.muscles.includes(code)
+                  ? current.muscles.filter((item) => item !== code)
+                  : [...current.muscles, code],
+              }));
+            }}
+            onToggleEquipment={(equipment) => {
+              setCatalogueNavigation((current) => ({
+                ...current,
+                equipment: current.equipment.includes(equipment)
+                  ? current.equipment.filter((item) => item !== equipment)
+                  : [...current.equipment, equipment],
+              }));
+            }}
+          />
+          <WorkoutCataloguePanel
+            catalogue={selectableCatalogue}
+            filteredCatalogue={filteredCatalogue}
+            draft={draft}
+            replacingIndex={replacingIndex}
+            pending={pending}
+            feedback={feedback}
+            order={catalogueNavigation.recoveryOrder}
+            onOrderChange={(recoveryOrder) => {
+              setCatalogueNavigation((current) => ({ ...current, recoveryOrder }));
+            }}
+            onSelectExercise={selectExercise}
+            onEditExercise={(exercise, opener) => {
+              openExerciseDialog({ kind: "edit", exercise }, opener);
+            }}
+            onDeleteExercise={(exercise, opener) => {
+              openExerciseDialog({ kind: "delete", exercise }, opener);
+            }}
+            createTriggerRef={createTriggerRef}
+            onCreateExercise={openCreateDialog}
+            search={catalogueNavigation.search}
+            createNotice={
+              listOnlyName !== null && draft.length >= MAX_WORKOUT_EXERCISES
+                ? text.listOnlyNotice(MAX_WORKOUT_EXERCISES, listOnlyName)
+                : null
+            }
+          />
+        </div>
+      </Sheet>
       {exerciseDialog?.kind === "create" && (
         <CustomExerciseDialog
           initialName={exerciseDialog.initialName}

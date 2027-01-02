@@ -6,6 +6,7 @@ import type { CustomExerciseRequest } from "@/lib/custom-exercises";
 import type { RecoveryAwareCatalogueExercise } from "@/lib/recovery-aware-catalogue";
 import { DEFAULT_WORKOUT_CATALOGUE_NAVIGATION } from "@/lib/workout-catalogue-navigation";
 import { recoveryCatalogueExercises } from "@/test/ui/workout-fixtures";
+import { openCatalogue, openDraftRow } from "@/test/ui/planning";
 
 // Tests run outside Astro, so its client router cannot load here.
 vi.mock("astro:transitions/client", () => ({ navigate: vi.fn() }));
@@ -59,13 +60,6 @@ beforeEach(() => {
       });
     }),
   );
-  // jsdom does not implement modal dialogs.
-  HTMLDialogElement.prototype.showModal = function showModal() {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function close() {
-    this.open = false;
-  };
 });
 
 afterEach(() => {
@@ -83,6 +77,7 @@ function renderBuilder(catalogue: RecoveryAwareCatalogueExercise[] = recoveryCat
       initialPreferences={{}}
     />,
   );
+  openCatalogue();
   return userEvent.setup();
 }
 
@@ -129,8 +124,8 @@ test("adds the new exercise to the list in name order and to the workout", async
       movementPattern: "push",
     },
   ]);
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(draftNames()).toEqual(["1. Cable Press"]);
+  expect(screen.queryByRole("dialog", { name: "Create exercise" })).toBeNull();
+  expect(draftNames()).toEqual(["Cable Press"]);
   expect(document.activeElement).toBe(openButton());
   const catalogue = within(screen.getByLabelText("Filtered exercise catalogue"));
   expect(catalogue.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
@@ -203,11 +198,12 @@ test("sends a new ID after the movement changes", async () => {
 test("replaces the selected exercise in replace mode", async () => {
   const user = renderBuilder();
   await user.click(screen.getByRole("button", { name: "Add Cable Row" }));
+  openDraftRow("Cable Row");
   await user.click(screen.getByRole("button", { name: "Replace Cable Row" }));
   await user.click(openButton());
   await fillAndSave(user, "Machine Row");
 
-  expect(draftNames()).toEqual(["1. Machine Row"]);
+  expect(draftNames()).toEqual(["Machine Row"]);
 });
 
 test("only adds to the list when the workout already has 20 exercises", async () => {
@@ -239,7 +235,7 @@ test("keeps the values and the draft when the name is taken", async () => {
   expect(within(dialog()).getByRole("alert").textContent).toContain("An exercise with this name already exists.");
   expect(within(dialog()).getByLabelText<HTMLInputElement>("Exercise name").value).toBe("barbell  bench press");
   expect(primary().getByRole<HTMLInputElement>("checkbox", { name: "Chest" }).checked).toBe(true);
-  expect(draftNames()).toEqual(["1. Cable Row"]);
+  expect(draftNames()).toEqual(["Cable Row"]);
   expect(document.activeElement).toBe(within(dialog()).getByRole("button", { name: "Save exercise" }));
 });
 
@@ -263,7 +259,7 @@ test("sends the same ID on a retry and a new ID after a value changes", async ()
   expect(new Set(ids.slice(0, 3)).size).toBe(1);
   expect(ids[3]).not.toBe(ids[0]);
   expect(ids[4]).toBe(ids[3]);
-  expect(draftNames()).toEqual(["1. Hack Squat"]);
+  expect(draftNames()).toEqual(["Hack Squat"]);
 });
 
 test("unlocks the dialog and keeps the values when the server never answers", async () => {
@@ -286,7 +282,7 @@ test("unlocks the dialog and keeps the values when the server never answers", as
 
   await save(user);
   expect(requests[1].exerciseId).toBe(requests[0].exerciseId);
-  expect(draftNames()).toEqual(["1. Hack Squat"]);
+  expect(draftNames()).toEqual(["Hack Squat"]);
 });
 
 test("says that an earlier attempt was possibly saved when its answer was lost", async () => {
@@ -313,7 +309,7 @@ test("keeps the ID of an unanswered attempt when another exercise is created", a
 
   expect(requests[1].exerciseId).not.toBe(requests[0].exerciseId);
   expect(requests[2].exerciseId).toBe(requests[0].exerciseId);
-  expect(draftNames()).toEqual(["1. Pendulum Squat", "2. Hack Squat"]);
+  expect(draftNames()).toEqual(["Pendulum Squat", "Hack Squat"]);
 });
 
 test("does not say that an attempt was possibly saved when its own retry finds the name taken", async () => {
@@ -337,7 +333,7 @@ test("sends a new ID for the same values after a successful create", async () =>
 
   expect(requests[1].exerciseId).not.toBe(requests[0].exerciseId);
   expect(within(dialog()).getByRole("alert").textContent).toContain("already exists");
-  expect(draftNames()).toEqual(["1. Hack Squat"]);
+  expect(draftNames()).toEqual(["Hack Squat"]);
 });
 
 test("offers to create the searched name when no exercise matches", async () => {
@@ -354,5 +350,5 @@ test("offers to create the searched name when no exercise matches", async () => 
 
   // The button of the empty state is gone, so the other button gets the focus.
   expect(document.activeElement).toBe(openButton());
-  expect(draftNames()).toEqual(["1. Sled Push"]);
+  expect(draftNames()).toEqual(["Sled Push"]);
 });
